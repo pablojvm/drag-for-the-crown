@@ -564,11 +564,12 @@ function render(s: RoomState) {
       if (safe.length) lines.push(["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."]);
       // Por grupos: primero cada grupo, por su nombre
       // En parejas, el jurado valora a cada pareja (no una a una)
-      if (pjW) { s.gcrit!.forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); return lines; }
+      // (solo las parejas que reciben valoración: las salvadas ya se han ido al backstage)
+      if (pjW) { s.gcrit!.filter((g) => g.keys.some((k) => judged.includes(k))).forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); return lines; }
       if (s.gcrit?.length) { lines.push(["host", "Vamos a empezar por los grupos."]); s.gcrit.forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); lines.push(["host", "Y ahora, una a una."]); }
       (s.crit || []).forEach((c) => c.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])));
       return lines;
-    }, () => `<p class="eyebrow">Las críticas del jurado</p>${(s.gcrit || []).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`);
+    }, () => `<p class="eyebrow">Las críticas del jurado</p>${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`);
   }
   if (s.phase === "untucked") return untucked(s);
   if (s.phase === "veredicto") {
@@ -584,7 +585,15 @@ function render(s: RoomState) {
       () => `<p class="eyebrow">👑 Gran final · las decisiones del jurado</p><div class="verdict">${grp(["TOP2"], "👑 Top 2: lip sync por la corona", "win")}${grp(["3ª"], "💐 Finalistas: terceras", "high")}</div>`);
     // All Stars en parejas: se gana y se pierde en pareja (nada de «doble victoria» ni de premios para una sola)
     if (pjPhase(s)) {
-      const grpP = (labs: string[], t: string, cls: string) => { const ks = rows.filter((x) => labs.includes(x.label)).map((x) => x.key); return ks.length ? `<div class="v-row ${cls}"><b>${t}</b><p class="pj-name">${esc(pjList(s, ks))}</p><div class="call-faces">${ks.map((k) => face(s, k)).join("")}</div></div>` : ""; };
+      // Cada pareja en su tarjeta (nombre arriba, las dos debajo), todas iguales; la etiqueta, en una columna fija
+      const grpP = (labs: string[], t: string, cls: string) => {
+        const ks = rows.filter((x) => labs.includes(x.label)).map((x) => x.key);
+        if (!ks.length) return "";
+        const pj = s.pj;
+        const grupos: string[][] = [];
+        ks.forEach((k) => { const p = pj?.pairs.find((x) => x.includes(k)); const g = grupos.find((x) => p && x.some((y) => p.includes(y))); if (g) g.push(k); else grupos.push([k]); });
+        return `<div class="v-row pj-vrow ${cls}"><b>${t}</b><div class="pj-vcards">${grupos.map((g) => `<div class="pj-vcard"><span class="pj-vname">${esc(pjList(s, g))}</span><div class="pj-vfaces">${g.map((k) => face(s, k)).join("")}</div></div>`).join("")}</div></div>`;
+      };
       const nb = pjNames(s, btm).length;
       return watch(s, "panel", () => [["host", "Reinas, he tomado algunas decisiones."], ["host", `${pjList(s, of("WIN"))}, ¡enhorabuena, habéis ganado el reto!`], ...(of("HIGH").length ? [["host", `${pjList(s, of("HIGH"))}: buen trabajo, estáis a salvo.`] as [string, string]] : []), ["host", nb >= 2 ? `${pjList(s, btm)}: sois las dos peores parejas de la semana. Cada pareja elegirá quién hace el lip sync, y la pareja que pierda puede irse a casa.` : `${pjList(s, btm)}: es la hora del lip sync for your life.`]],
         () => `<p class="eyebrow">Las decisiones del jurado</p><div class="verdict">${grpP(["WIN"], "👑 Pareja ganadora del reto", "win")}${grpP(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grpP(["SAFE"], "🙂 A salvo", "high")}${grpP(["LOW"], "😬 A salvo... por los pelos", "low")}${grpP(["BTM2", "BTM3"], "💔 Bottom: las dos peores parejas", "btm")}</div>`);

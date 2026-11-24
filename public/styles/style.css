@@ -3280,3 +3280,18 @@ body.portrait .cc-prev { max-height: 34vh; }
 /* Multijugador: volviendo a la sala tras un corte, y la partida en curso */
 .mp-retry { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9999; background: #3b0d4f; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100vw - 32px); text-align: center; }
 .mp-live { border-color: #ff3d9a; }
+
+/* Veredicto por parejas: columna fija para la etiqueta y una tarjeta igual para cada pareja */
+.v-row.pj-vrow { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; padding: 10px 14px; }
+.v-row.pj-vrow > b { font-size: 14px; line-height: 1.25; }
+.pj-vcards { display: flex; flex-wrap: wrap; gap: 10px; }
+.pj-vcard { width: 190px; min-height: 118px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px 6px; border-radius: 14px; background: rgba(255, 255, 255, .55); }
+.pj-vname { font-family: var(--font-display, inherit); font-size: 15px; font-weight: 700; color: #3b0d4f; text-align: center; line-height: 1.1; min-height: 1.1em; }
+.pj-vfaces { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.pj-vfaces .mp-face { width: auto; min-width: 0; }
+.pj-vfaces .mp-face b { font-size: 12px; max-width: 86px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-row.pj-vrow { min-height: 138px; }
+@media (max-width: 640px) {
+  .v-row.pj-vrow { grid-template-columns: 1fr; }
+  .pj-vcard { width: calc(50% - 5px); }
+}

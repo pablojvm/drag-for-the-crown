@@ -88,6 +88,13 @@ const shortcut = async (p, who) => {
 const end = Date.now() + MIN * 60000;
 let last = "", lastAt = Date.now(), phases = new Set(), stuck = 0;
 while (Date.now() < end) {
+  // SHOT=veredicto: captura de la tarjeta del veredicto (para revisar el diseño) y fin
+  if (process.env.SHOT && (await A.$(".verdict").catch(() => null)) && (await A.evaluate((f) => window.__mpRoom.state?.phase === f, process.env.SHOT))) {
+    await A.waitForTimeout(2500);
+    await A.screenshot({ path: process.env.SHOT_FILE || "/tmp/mp-shot.png" });
+    console.log("📸 captura", process.env.SHOT_FILE || "/tmp/mp-shot.png");
+    break;
+  }
   for (const p of [A, B]) await clicker(p).catch(() => "");
   await shortcut(A, "A").catch(() => {}); await shortcut(B, "B").catch(() => {});
   await A.waitForTimeout(350);
