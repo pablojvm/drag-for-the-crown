@@ -171,14 +171,18 @@
             return `<p class="muted">${w ? `${w} ${w === 1 ? "reto ganado" : "retos ganados"}` : "Aún sin victorias"}</p>`;
           })()}
           <div class="row">
-            <button class="btn btn-ghost" id="story-new">Nueva historia</button>
-            <button class="btn btn-primary" id="story-continue">Continuar</button>
+            <button class="btn btn-ghost" id="story-new">Temporada nueva</button>
+            <button class="btn btn-primary" id="story-continue">Continuar temporada</button>
           </div>
-          <p class="muted small">Si empiezas una nueva, la partida guardada se borrará al comenzar.</p>
         </div>
       </div>`;
     $("#story-continue").addEventListener("click", resume);
-    $("#story-new").addEventListener("click", onNew);
+    // Con una temporada a medias, antes de empezar otra se avisa de que se pierde el progreso
+    $("#story-new").addEventListener("click", () => {
+      const msg = `Tienes una temporada en curso${d.ep ? ` (episodio ${d.ep})` : ""}. Si empiezas una nueva, perderás todo su progreso.`;
+      const q = window.appAsk ? window.appAsk(msg, { title: "¿Empezar una temporada nueva?", ok: "Empezar de cero", icon: "⚠️", danger: true }) : Promise.resolve(window.confirm(msg));
+      q.then((y) => { if (y) onNew(); });
+    });
   }
 
   // Salir sin perder la partida (queda guardada desde el inicio del episodio)

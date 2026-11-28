@@ -13,7 +13,7 @@ import { ATTR_NAMES } from "../../core/reinas";
 import { chooseLook, chooseWalk, chooseMoment, chooseVoice, submitConcept, chooseConceptMoment, answerAna, WALK_OPTS } from "../game/runway";
 import { MOMENT_NAMES } from "../../core/concepto";
 import { queenOf } from "../game/queens";
-import { openHistoria, hasHistoria, backFromScene } from "../game/historia";
+import { openHistoria, hasHistoria, historiaGuardada, backFromScene } from "../game/historia";
 import { HistoriaUI } from "./Historia";
 import { MenuBar } from "./Cuenta";
 import { unlockMusic } from "../game/music";
@@ -96,6 +96,9 @@ function Modos({ onArcade }: { onArcade: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const saved = hasHistoria();
+  // Temporada nueva con una a medias: antes, aviso de que se pierde el progreso
+  const [avisoNueva, setAvisoNueva] = useState(false);
+  const nueva = () => (saved ? setAvisoNueva(true) : openHistoria(""));
   const go = (i: number) => {
     const el = track.current?.children[i] as HTMLElement | undefined;
     el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "center", block: "nearest" });
@@ -117,7 +120,8 @@ function Modos({ onArcade }: { onArcade: () => void }) {
   const open = (i: number) => {
     if (i !== active) return go(i);
     const id = MODOS[i].id;
-    if (id === "historia") openHistoria(saved ? "nueva" : "");
+    // Con una temporada a medias, la tarjeta la continúa; sin ella, empieza una nueva
+    if (id === "historia") openHistoria(saved ? "seguir" : "");
     else if (id === "arcade") onArcade();
     else if (id === "mp") openHistoria("mp");
   };
@@ -134,8 +138,18 @@ function Modos({ onArcade }: { onArcade: () => void }) {
                 <span className="ms-name">{m.name}</span>
                 <span className="ms-desc">{m.desc}</span>
                 <span className="ms-ctas">
-                  <button className="ms-cta" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); if (i !== active) go(i); else open(i); }}>{m.id === "historia" && saved ? "Nueva" : "Jugar"}</button>
-                  {m.id === "historia" && saved && <button className="ms-cta alt" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); openHistoria("seguir"); }}>Seguir<span className="ms-long"> mi temporada</span></button>}
+                  {m.id === "historia" ? (
+                    saved ? (
+                      <>
+                        <button className="ms-cta" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); if (i !== active) go(i); else openHistoria("seguir"); }}>Continuar temporada</button>
+                        <button className="ms-cta alt" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); if (i !== active) go(i); else nueva(); }}>Temporada nueva</button>
+                      </>
+                    ) : (
+                      <button className="ms-cta" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); if (i !== active) go(i); else nueva(); }}>Partida nueva</button>
+                    )
+                  ) : (
+                    <button className="ms-cta" tabIndex={i === active ? 0 : -1} onClick={(e) => { e.stopPropagation(); if (i !== active) go(i); else open(i); }}>Jugar</button>
+                  )}
                 </span>
               </span>
               {m.art.length === 1 ? <img className="ms-art" src={`./${m.art[0]}`} alt="" /> : <span className="ms-art ms-trio" aria-hidden="true">{m.art.map((a) => <img key={a} src={`./${a}`} alt="" />)}</span>}
@@ -144,6 +158,18 @@ function Modos({ onArcade }: { onArcade: () => void }) {
         </div>
         <button className="nx-mode-arrow next" aria-label="Modo siguiente" disabled={active === MODOS.length - 1} onClick={() => go(active + 1)}>›</button>
       </div>
+      {avisoNueva && (
+        <div className="nx-center nx-dim nx-overlay nx-aviso-wrap" onClick={(e) => { if (e.target === e.currentTarget) setAvisoNueva(false); }}>
+          <div className="nx-panel small nx-aviso" role="alertdialog" aria-modal="true" aria-labelledby="nx-aviso-t" aria-describedby="nx-aviso-d">
+            <h2 id="nx-aviso-t">¿Empezar una temporada nueva?</h2>
+            <p id="nx-aviso-d">Tienes una temporada en curso{historiaGuardada()?.ep ? ` (episodio ${historiaGuardada()!.ep})` : ""}. Si empiezas una nueva, perderás todo su progreso.</p>
+            <div className="nx-row">
+              <button className="nx-btn ghost" autoFocus onClick={() => setAvisoNueva(false)}>Cancelar</button>
+              <button className="nx-btn" onClick={() => { setAvisoNueva(false); openHistoria("nueva"); }}>Empezar de cero</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="nx-modes-dots" role="tablist" aria-label="Elegir modo">
         {MODOS.map((m, i) => <button key={m.id} role="tab" aria-selected={i === active} aria-label={m.name} onClick={() => go(i)} />)}
       </div>

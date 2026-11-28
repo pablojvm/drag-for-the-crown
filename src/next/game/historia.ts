@@ -20,8 +20,15 @@ export const historiaModo = () => modo;
 export const setHistoriaFrame = (w: Window | null) => { frame = w; };
 
 /** Hay una temporada del modo historia a medias. */
+/** La temporada guardada del modo historia, si hay una de verdad (al acabar se guarda «null», que no cuenta). */
+export function historiaGuardada(): { ep: number } | null {
+  try {
+    const d = JSON.parse(localStorage.getItem("dftc-story-save") || "null");
+    return d && typeof d === "object" && d.queen && d.season ? { ep: Number(d.ep) || 0 } : null;
+  } catch { return null; }
+}
 export function hasHistoria(): boolean {
-  try { return !!localStorage.getItem("dftc-story-save"); } catch { return false; }
+  return !!historiaGuardada();
 }
 export function openHistoria(m: HistoriaModo = "") {
   modo = m;

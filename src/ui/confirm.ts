@@ -48,3 +48,6 @@ export function ask(msg: string, o: AskOpts = {}): Promise<boolean> {
 export const notice = (msg: string, o: AskOpts = {}) => ask(msg, { ...o, cancel: null, ok: o.ok || "Vale" }).then(() => undefined);
 
 (window as any).DFTC_ASK = ask;
+
+// El modo historia de siempre (js/) también lo usa
+if (typeof window !== "undefined") (window as unknown as { appAsk: typeof ask }).appAsk = ask;
