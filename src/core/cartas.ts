@@ -1,0 +1,152 @@
+// Cartas coleccionables: con ellas se desbloquean las reinas del modo historia (y del multijugador) y se mejoran.
+// Reglas puras (sin guardar nada): rarezas, sobres, niveles y puntos. El estado lo guarda js/cartas.js.
+import { TEMPORADAS_ES } from "./reinas";
+import { REGULARES, ALLSTARS } from "./temporada";
+
+export type Rareza = "comun" | "rara" | "epica" | "legendaria";
+export const RAREZAS: Record<Rareza, { n: string; icon: string; color: string }> = {
+  comun: { n: "Común", icon: "🃏", color: "#8a8fa3" },
+  rara: { n: "Rara", icon: "✨", color: "#3d8bff" },
+  epica: { n: "Épica", icon: "💎", color: "#a23dff" },
+  legendaria: { n: "Legendaria", icon: "👑", color: "#f5b700" },
+};
+export const ORDEN_RAREZA: Rareza[] = ["comun", "rara", "epica", "legendaria"];
+
+/** La temporada normal de una reina (la de su puesto original). */
+export function temporadaDe(id: string): string | null {
+  const t = REGULARES().find((x) => x.cast.includes(id));
+  return t ? t.id : null;
+}
+/** Su puesto en esa temporada (1 = ganadora). En una temporada en emisión, el top 4 aún no tiene puesto fijo. */
+export function puestoDe(id: string): { puesto: number; de: number; emision: boolean } | null {
+  const t = REGULARES().find((x) => x.cast.includes(id));
+  if (!t) return null;
+  return { puesto: t.cast.length - t.cast.indexOf(id), de: t.cast.length, emision: !!t.enEmision };
+}
+/**
+ * Rareza según el puesto en su temporada original: la ganadora, legendaria; del 2º al 4º, épica;
+ * del resto, la mitad alta rara y la otra mitad común. En emisión, el top 4 es épico hasta que haya ganadora.
+ */
+export function rarezaDe(id: string): Rareza {
+  const p = puestoDe(id);
+  if (!p) return "comun";
+  if (p.puesto === 1 && !p.emision) return "legendaria";
+  if (p.puesto <= 4) return "epica";
+  const resto = p.de - 4;
+  return p.puesto <= 4 + Math.ceil(resto / 2) ? "rara" : "comun";
+}
+/** Los All Stars en los que estuvo (tiene carta «versión All Stars»). */
+export const allStarsDe = (id: string) => ALLSTARS().filter((t) => t.cast.includes(id)).map((t) => t.id);
+
+/** Copias que hacen falta (además de la primera) para pasar a los niveles 2, 3, 4 y 5. */
+export const COPIAS: Record<Rareza, number[]> = {
+  comun: [2, 4, 6, 10],
+  rara: [2, 3, 5, 8],
+  epica: [1, 2, 4, 6],
+  legendaria: [1, 2, 3, 5],
+};
+export const NIVEL_MAX = 5;
+/** Cada habilidad se puede subir como mucho dos veces. */
+export const TOPE_HABILIDAD = 2;
+/** Rudollars por cada copia que sobra cuando la reina ya está al máximo. */
+export const SOBRANTE: Record<Rareza, number> = { comun: 40, rara: 80, epica: 160, legendaria: 320 };
+
+/** Nivel con tantas cartas (0 = bloqueada), y cuántas lleva hacia el siguiente. */
+export function nivel(rareza: Rareza, cartas: number): { nivel: number; llevo: number; faltan: number; max: boolean } {
+  if (cartas <= 0) return { nivel: 0, llevo: 0, faltan: 1, max: false };
+  let lv = 1, resto = cartas - 1;
+  for (const c of COPIAS[rareza]) {
+    if (resto < c) return { nivel: lv, llevo: resto, faltan: c, max: false };
+    resto -= c;
+    lv++;
+  }
+  return { nivel: lv, llevo: 0, faltan: 0, max: true };
+}
+/** Cartas necesarias para llegar a un nivel. */
+export const cartasPara = (rareza: Rareza, lv: number) => (lv <= 0 ? 0 : 1 + COPIAS[rareza].slice(0, lv - 1).reduce((t, c) => t + c, 0));
+/** Puntos de mejora: uno por nivel a partir del 2, y uno más con la carta «versión All Stars». */
+export const puntos = (lv: number, cartaAS: boolean) => Math.max(0, lv - 1) + (cartaAS && lv > 0 ? 1 : 0);
+
+// ------------------------------ Sobres ------------------------------
+export type Sobre = "bienvenida" | "diario" | "minirreto" | "reto" | "temporada";
+export const SOBRES: Record<Sobre, { n: string; icon: string; cartas: number; minimo?: Rareza; d: string }> = {
+  bienvenida: { n: "Sobre de bienvenida", icon: "🎁", cartas: 6, minimo: "rara", d: "Seis cartas de la Temporada 1, con una rara o mejor." },
+  diario: { n: "Sobre del día", icon: "📅", cartas: 3, d: "Tres cartas. Uno cada día." },
+  minirreto: { n: "Carta de minirreto", icon: "🎬", cartas: 1, d: "Por ganar un minirreto." },
+  reto: { n: "Sobre de reto", icon: "🏆", cartas: 2, d: "Por ganar un reto." },
+  temporada: { n: "Sobre de temporada", icon: "👑", cartas: 5, minimo: "epica", d: "Por ganar una temporada: cinco cartas, con una épica o mejor." },
+};
+/** Probabilidad de cada rareza al sacar una carta. */
+export const PROB: Record<Rareza, number> = { comun: 0.6, rara: 0.28, epica: 0.1, legendaria: 0.02 };
+/** Con tantos sobres seguidos sin épica, el siguiente la trae seguro. */
+export const PIEDAD = 10;
+/** Probabilidad de que una carta de una reina que fue a un All Stars salga en su versión All Stars (si ese All Stars está abierto). */
+export const PROB_AS = 0.25;
+
+export interface Carta { id: string; rareza: Rareza; as?: boolean }
+
+/** Las reinas que pueden salir: las de las temporadas abiertas. Las «versión All Stars», si ese All Stars está abierto. */
+export function bolsa(abiertas: string[]): { reinas: string[]; as: Set<string> } {
+  const ab = new Set(abiertas);
+  const reinas = [...new Set(REGULARES().filter((t) => ab.has(t.id)).flatMap((t) => t.cast))];
+  const as = new Set(ALLSTARS().filter((t) => ab.has(t.id)).flatMap((t) => t.cast).filter((q) => reinas.includes(q)));
+  return { reinas, as };
+}
+
+function sacaRareza(rnd: () => number, minimo?: Rareza): Rareza {
+  const desde = minimo ? ORDEN_RAREZA.indexOf(minimo) : 0;
+  const ops = ORDEN_RAREZA.slice(desde);
+  const tot = ops.reduce((t, r) => t + PROB[r], 0);
+  let x = rnd() * tot;
+  for (const r of ops) { x -= PROB[r]; if (x < 0) return r; }
+  return ops[ops.length - 1];
+}
+
+export interface Abrir {
+  /** Temporadas abiertas (normales y All Stars). */
+  abiertas: string[];
+  /** Sobres seguidos sin épica (para la piedad). */
+  sinEpica: number;
+  /** Solo de estas reinas (el de bienvenida: la Temporada 1). */
+  solo?: string[];
+  /** Una de estas reinas, asegurada (al abrirse una temporada nueva, para poder jugarla). */
+  asegura?: string[];
+  rnd: () => number;
+}
+/** Abre un sobre: las cartas que salen y cómo queda la piedad. */
+export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: number } {
+  const def = SOBRES[tipo];
+  const B = bolsa(o.abiertas);
+  let pool = o.solo && o.solo.length ? o.solo.slice() : B.reinas;
+  if (!pool.length) pool = B.reinas.length ? B.reinas : REGULARES()[0].cast.slice();
+  const porRareza = (r: Rareza) => pool.filter((q) => rarezaDe(q) === r);
+  // Si no hay reinas de esa rareza en la bolsa, se baja (o se sube) a la más cercana que haya
+  const conRareza = (r: Rareza): Rareza => {
+    if (porRareza(r).length) return r;
+    const i = ORDEN_RAREZA.indexOf(r);
+    for (let d = 1; d < ORDEN_RAREZA.length; d++) for (const j of [i - d, i + d]) if (j >= 0 && j < ORDEN_RAREZA.length && porRareza(ORDEN_RAREZA[j]).length) return ORDEN_RAREZA[j];
+    return r;
+  };
+  const piedad = o.sinEpica + 1 >= PIEDAD && def.cartas > 1;
+  const cartas: Carta[] = [];
+  for (let i = 0; i < def.cartas; i++) {
+    // La primera lleva el mínimo del sobre (o la piedad)
+    const min = i === 0 ? (piedad ? "epica" : def.minimo) : undefined;
+    const r = conRareza(sacaRareza(o.rnd, min));
+    const ops = porRareza(r);
+    const id = ops[Math.floor(o.rnd() * ops.length)];
+    cartas.push({ id, rareza: rarezaDe(id), as: B.as.has(id) && o.rnd() < PROB_AS ? true : undefined });
+  }
+  // Temporada recién abierta: una de sus reinas, asegurada (para poder jugarla)
+  if (o.asegura && o.asegura.length) {
+    const id = o.asegura[Math.floor(o.rnd() * o.asegura.length)];
+    cartas[cartas.length - 1] = { id, rareza: rarezaDe(id) };
+  }
+  // El orden: de menos a más rara (lo mejor, al final)
+  cartas.sort((a, b) => ORDEN_RAREZA.indexOf(a.rareza) - ORDEN_RAREZA.indexOf(b.rareza));
+  const buena = cartas.some((c) => c.rareza === "epica" || c.rareza === "legendaria");
+  return { cartas, sinEpica: buena ? 0 : o.sinEpica + 1 };
+}
+
+/** Las reinas de una temporada (las de su reparto). */
+export const repartoDe = (id: string) => TEMPORADAS_ES.find((t) => t.id === id)?.cast || [];

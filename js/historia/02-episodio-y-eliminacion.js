@@ -321,6 +321,8 @@
           if (team) S.captains = [sc[0].q, sc[1].q];
           else if (win.me) premio.apply();
           if (win.me) earn(100, "Premio del minirreto");
+          // Carta por ganar el minirreto (una vez por episodio)
+          if (win.me && !S.mp && !(S.flags.cMini === S.ep)) { S.flags.cMini = S.ep; Cartas.dar("minirreto"); }
           else S.form[win.q.id] = clamp((S.form[win.q.id] || 0) + 3, -10, 10);
           if (win.me) Confetti.burst(1500);
           header();
@@ -1649,6 +1651,8 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
     store.set(BTM_KEY, d);
   }
   function meWonReto() {
+    // Sobre por ganar el reto (una vez por episodio)
+    if (!S.mp && S.flags.cReto !== S.ep) { S.flags.cReto = S.ep; Cartas.dar("reto"); }
     if (S.flags.lastBtmEp === S.ep - 1) Achievements.unlock("remontada");
     if (S.curTipo === "snatch") Achievements.unlock("snatch");
     const fr = S.season.franchise && (S.season.franchise.id || S.season.franchise);

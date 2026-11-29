@@ -21,6 +21,8 @@ const open = async (who) => {
   p.on("dialog", (d) => d.dismiss());
   await p.goto(new globalThis.URL(`clasico.html?mpserver=${encodeURIComponent(WS)}`, URL).href);
   await p.waitForTimeout(1500);
+  // Las cartas de todas las reinas (para poder presentarse con cualquiera)
+  await p.evaluate(() => { const ids = [...new Set(TEMPORADAS_ES.flatMap((t) => t.cast))]; localStorage.setItem("dftc-cartas", JSON.stringify({ v: 1, cartas: Object.fromEntries(ids.map((id) => [id, 1])), as: {}, puntos: {}, sinEpica: 0, sobres: [], diario: new Date().toLocaleDateString("sv"), bienvenida: true, migrado: true })); });
   for (let i = 0; i < 8 && !(await p.$("#mp-code")); i++) { await p.evaluate(() => document.querySelector("#btn-mp")?.click()); await p.waitForTimeout(900); }
   return p;
 };

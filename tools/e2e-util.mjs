@@ -6,6 +6,8 @@ export const SEED = Number(process.env.SEED || 20261110);
 /** Cambia Math.random de la página por uno con semilla (mulberry32), antes de que cargue el juego. */
 export async function seeded(target, seed = SEED) {
   await target.addInitScript((s) => {
+    // Las pruebas juegan con cualquier reina (sin tener que abrir sobres de cartas)
+    window.__todasLasCartas = true;
     let a = s >>> 0;
     Math.random = () => {
       a = (a + 0x6d2b79f5) >>> 0;

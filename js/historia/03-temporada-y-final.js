@@ -862,6 +862,8 @@
     if (won) {
       const w = store.get("dftc-story-wins", []);
       if (!w.includes(S.season.id)) store.set("dftc-story-wins", [...w, S.season.id]);
+      // Sobre de temporada (con una reina asegurada de la temporada que se abre, si aún no tienes ninguna)
+      if (!S.mp) Cartas.dar("temporada", { ganada: S.season.id });
       // Con qué reina has ganado (y quién fue runner-up): sirve para el All Winners
       {
         const fe3 = Object.keys(S.epNames).map(Number).sort((a, b) => b - a)[0];

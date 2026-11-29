@@ -1291,7 +1291,9 @@ function lobby(s: RoomState) {
   // All Winners: cada una solo se presenta con una de sus ganadoras (las de su modo historia)
   const AWr = s.fmt === "winners";
   const myW = new Map<string, string>(AWr ? (api().myWinners() as { id: string; season: string }[]).map((x) => [x.id, x.season]) : []);
-  const canPick = (id: string) => !AWr || myW.has(id);
+  // Cartas: solo puedes presentarte con reinas de las que tienes carta (las rivales salen igual)
+  const sinCarta = (id: string) => !!W.Cartas && !W.Cartas.tiene(id);
+  const canPick = (id: string) => (!AWr || myW.has(id)) && !sinCarta(id);
   const card = (id: string, mode: "pick" | "rival") => {
     const t = taken.get(id);
     const other = t && t.id !== room.me;
@@ -1299,7 +1301,7 @@ function lobby(s: RoomState) {
     const cls = mode === "pick" ? `${t && t.id === room.me ? "selected" : ""} ${other ? "taken" : ""} ${isRival ? "rival" : ""}` : `${isRival ? "selected" : ""} ${t ? "taken" : ""}`;
     const canonS = canonAW.find((x) => x.id === id)?.season;
     const aw = AWr && mode === "pick" ? (!myW.has(id) && canonS ? `<span class="aw-origin canon" title="Ganadora ${esc(canonS)}">👑 ${esc(canonS.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : myW.has(id) ? `<span class="aw-origin" title="Ganadora ${esc(myW.get(id)!)}">👑 ${esc(myW.get(id)!.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : "") : "";
-    return `<button class="queen-card ${cls} ${AWr && mode === "pick" && !canPick(id) ? "aw-lock" : ""} ${id === lobbyFocus ? "active" : ""}" data-${mode === "pick" ? "q" : "r"}="${id}">${aw}<span class="portrait" style="background-image:url('${Q(id).photo}')"></span><span class="name">${esc(Q(id).name)}</span><span class="check" aria-hidden="true">✓</span>${t && (other || mode === "rival") ? `<span class="mp-taken">🎮 ${esc(t.name)}</span>` : isRival && mode === "pick" ? `<span class="mp-taken">⚔️ Rival</span>` : ""}</button>`;
+    return `<button class="queen-card ${cls} ${mode === "pick" && !canPick(id) ? "aw-lock" : ""}" title="${mode === "pick" && sinCarta(id) ? "🔒 Aún no tienes su carta" : ""} ${id === lobbyFocus ? "active" : ""}" data-${mode === "pick" ? "q" : "r"}="${id}">${aw}<span class="portrait" style="background-image:url('${Q(id).photo}')"></span><span class="name">${esc(Q(id).name)}</span><span class="check" aria-hidden="true">✓</span>${t && (other || mode === "rival") ? `<span class="mp-taken">🎮 ${esc(t.name)}</span>` : isRival && mode === "pick" ? `<span class="mp-taken">⚔️ Rival</span>` : ""}</button>`;
   };
   info(`
     <p class="eyebrow">Sala ${esc(s.code)} · ${custom ? "Personalizada" : esc(se?.name || "")} · ${fmtTxt} · ritmo ${s.ritmo === "rapido" ? "rápido" : s.ritmo === "libre" ? "sin límite" : "normal"}${s.ia ? " · ✍️ con IA" : ""}</p>
@@ -1307,6 +1309,7 @@ function lobby(s: RoomState) {
     <p class="muted">Pásaselo a tus amigas. ${custom ? `${AWr ? "Cada una se presenta con una de sus ganadoras." : "Cada una elige una reina de cualquier temporada."} ${cfg?.pick === "elegidas" ? `La anfitriona elige ${need} rivales.` : `Las ${need} rivales se sortean al empezar.`} ${esc(FORMATOS[(s.fmt || "normal") as Formato].d)}` : "Cada una elige una reina; las que no cojáis las juega el juego."} ${s.ritmo === "libre" ? "Sin límite de tiempo." : `Tope de juego por episodio: ${Math.round(topeEpisodio(s.ritmo) / 60)} minutos.`}</p>
     <div class="mp-players">${s.players.map((p) => `<span class="mp-face ${p.id === room.me ? "me" : ""}"><i style="background-image:url('${p.queen ? Q(p.queen).photo : ""}')"></i><b>${esc(p.name)}${p.id === s.host ? " 👑" : ""}</b><small>${p.queen ? esc(Q(p.queen).name) : "eligiendo..."}</small></span>`).join("")}</div>
     <h4>${mine?.queen ? "Tu reina: " + esc(Q(mine.queen).name) : "Elige tu reina"}</h4>
+    ${!mine?.queen && W.Cartas ? `<p class="muted">🃏 Puedes presentarte con las reinas de las que tienes carta (con sus mejoras). Las demás las juega el juego.${W.Cartas.pendientes() ? ` <button class="btn btn-primary small-btn" id="mp-sobres">🎁 Abrir mis sobres (${W.Cartas.pendientes()})</button>` : ""}</p>` : ""}
     ${AWr ? `<p class="${myW.size ? "gold" : "twist-note"}">${myW.size ? `👑 All Winners: solo puedes presentarte con una de tus ganadoras (${esc([...myW.keys()].map((id) => Q(id).name).join(", "))}).` : "👑 All Winners: aún no has ganado ninguna temporada. Gana una en el modo historia para presentarte con tu ganadora."}</p>` : ""}
     ${custom && !AWr ? `<div class="mp-filter" role="tablist">${["all", ...seasonsIn].map((k) => `<button type="button" class="chip ${k === lobbyFilter ? "on" : ""}" data-fil="${k}">${k === "all" ? "Todas" : esc(W.seasonById(k)?.name || k)}</button>`).join("")}</div>` : ""}
     <div class="mp-select">
@@ -1320,6 +1323,9 @@ function lobby(s: RoomState) {
       <button class="btn btn-ghost" id="mp-exit">Salir</button>
       ${room.isHost ? `<button class="btn btn-primary" id="mp-start" ${ready ? "" : "disabled"}>${ready ? "¡Empezar la temporada!" : custom && cfg?.pick === "elegidas" && rivals.length !== need ? "Faltan rivales por elegir" : "Esperando a que todas elijan"}</button>` : `<p class="muted">La anfitriona empezará cuando estéis todas.</p>`}
     </div>`, () => {
+    // Sin cartas todavía: los sobres se abren aquí mismo y se vuelve a la sala
+    const sb = $("#mp-sobres");
+    if (sb) sb.onclick = () => W.Cartas.abrirSobres(() => { const st = room.state; if (st) lobby(st); });
     // Clic: ver su ficha y, si está libre, elegirla (como en el modo normal)
     document.querySelectorAll<HTMLButtonElement>(".mp-qgrid .queen-card[data-q]").forEach((b) => (b.onclick = () => {
       const id = b.dataset.q!;
@@ -1382,6 +1388,8 @@ function payout(s: RoomState | null) {
   // Tu historial en el multijugador (se guarda de una partida a otra)
   const r = mpRecord();
   W.store?.set("dftc-mp-record", { partidas: r.partidas + 1, coronas: r.coronas + (won ? 1 : 0), victorias: r.victorias + labs.filter((l) => l === "WIN" || l === "BWIN").length });
+  // Cartas: un sobre por cada reto ganado y uno de temporada si te coronas
+  if (W.Cartas) { labs.filter((l) => l === "WIN" || l === "BWIN").forEach(() => W.Cartas.dar("reto")); if (won) W.Cartas.dar("temporada"); }
   api().reward(n, won ? "¡Corona en directo!" : "Por tu temporada en directo");
 }
 function exit() {

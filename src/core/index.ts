@@ -27,3 +27,4 @@ export * from "./charla";
 export * from "./criticas";
 export * as lala from "./lala";
 export * as alianzas from "./alianzas";
+export * as cartas from "./cartas";

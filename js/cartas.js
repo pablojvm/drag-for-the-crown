@@ -1,0 +1,284 @@
+// ------------------------------ Cartas coleccionables ------------------------------
+// Con las cartas se desbloquean las reinas (para jugar con ellas en la historia y en el multijugador) y se mejoran:
+// cada nivel da un punto para la habilidad que quieras (y la carta «versión All Stars», uno más).
+// Las reglas (rarezas, sobres, niveles) están en src/core/cartas.ts; aquí, lo que tienes y el centro de mejoras.
+const Cartas = (() => {
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const KEY = "dftc-cartas";
+  const C = DFTC.cartas;
+  const blank = () => ({ v: 1, cartas: {}, as: {}, puntos: {}, sinEpica: 0, sobres: [], diario: "", bienvenida: false, migrado: false, vistas: {} });
+  const hoy = () => new Date().toLocaleDateString("sv"); // AAAA-MM-DD, en tu hora
+  let D = null;
+  const load = () => (D = { ...blank(), ...(store.get(KEY, null) || {}) });
+  const save = () => store.set(KEY, D);
+  // Siempre lo último guardado (la nube puede haber traído cartas de otro dispositivo)
+  const data = () => load();
+  const reina = (id) => QUEENS.find((q) => q.id === id) || { id, name: id, portrait: "", sprite: "" };
+
+  // Temporadas abiertas en el modo historia (de ahí salen las cartas)
+  const wins = () => store.get("dftc-story-wins", []) || [];
+  const abiertasCon = (w) => [...DFTC.temporada.REGULARES(), ...DFTC.temporada.ALLSTARS()].filter((t) => DFTC.temporada.desbloqueo(t.id, w).ok).map((t) => t.id);
+  const abiertas = () => abiertasCon(wins());
+
+  // Lo de antes: las reinas con las que ya has ganado quedan desbloqueadas, y cada mejora comprada es un nivel
+  function migrar() {
+    const d = data();
+    if (d.migrado) return;
+    const crowns = store.get("dftc-story-crowns", {}) || {};
+    Object.values(crowns).forEach((c) => [c && c.queen, c && c.duo].filter(Boolean).forEach((id) => (d.cartas[id] = Math.max(d.cartas[id] || 0, 1))));
+    const mej = store.get("dftc-mejoras", {}) || {};
+    Object.entries(mej).forEach(([id, ups]) => {
+      const m = DFTC.migraAttrs ? DFTC.migraAttrs(ups || {}) : ups || {};
+      const n = Object.values(m).reduce((t, v) => t + (Number(v) || 0), 0);
+      if (!n) return;
+      const r = C.rarezaDe(id);
+      const lv = Math.min(C.NIVEL_MAX, 1 + n);
+      d.cartas[id] = Math.max(d.cartas[id] || 0, C.cartasPara(r, lv));
+      d.puntos[id] = { ...m };
+    });
+    d.migrado = true;
+    save();
+  }
+  // Sobres que tocan sin jugar: el de bienvenida (una vez) y el del día
+  function pendientesDelDia() {
+    const d = data();
+    let n = 0;
+    if (!d.bienvenida) { d.bienvenida = true; d.sobres.push({ tipo: "bienvenida" }); n++; }
+    if (d.diario !== hoy()) { d.diario = hoy(); d.sobres.push({ tipo: "diario" }); n++; }
+    if (n) save();
+    return n;
+  }
+
+  // (window.__todasLasCartas: solo pruebas automáticas)
+  const tiene = (id) => !!window.__todasLasCartas || (data().cartas[id] || 0) > 0;
+  const rareza = (id) => C.rarezaDe(id);
+  const nivelDe = (id) => C.nivel(rareza(id), data().cartas[id] || 0);
+  const gastados = (id) => Object.values(data().puntos[id] || {}).reduce((t, v) => t + v, 0);
+  const totales = (id) => C.puntos(nivelDe(id).nivel, !!data().as[id]);
+  const libres = (id) => Math.max(0, totales(id) - gastados(id));
+
+  /** Un sobre ganado (se abre en el centro de mejoras). `temporada`: la que acabas de ganar (para asegurar una reina de la que se abre). */
+  function dar(tipo, o = {}) {
+    const d = data();
+    const s = { tipo };
+    if (tipo === "temporada" && o.ganada) {
+      // Lo que se abre con esta victoria: una de sus reinas, asegurada, si aún no tienes ninguna
+      const antes = new Set(abiertasCon(wins().filter((w) => w !== o.ganada)));
+      const nuevas = abiertas().filter((id) => !antes.has(id));
+      const asegura = nuevas.flatMap((id) => { const cast = C.repartoDe(id); return cast.some(tiene) ? [] : cast; });
+      if (asegura.length) s.asegura = asegura;
+    }
+    d.sobres.push(s);
+    save();
+    const def = C.SOBRES[tipo];
+    if (typeof Toast !== "undefined") Toast.show(`${def.icon} ¡${def.n}!`, "Ábrelo en el centro de mejoras 🃏");
+    pintaAviso();
+  }
+
+  /** Abre el primer sobre pendiente: lo que sale y qué cambia en cada reina. */
+  function abrir() {
+    const d = data();
+    const s = d.sobres.shift();
+    if (!s) return null;
+    const solo = s.tipo === "bienvenida" ? C.repartoDe("es1") : undefined;
+    const res = C.abrirSobre(s.tipo, { abiertas: abiertas(), sinEpica: d.sinEpica, solo, asegura: s.asegura, rnd: Math.random });
+    d.sinEpica = res.sinEpica;
+    const out = res.cartas.map((c) => {
+      const r = C.rarezaDe(c.id);
+      const antes = C.nivel(r, d.cartas[c.id] || 0);
+      const nueva = !antes.nivel;
+      const asNueva = !!c.as && !d.as[c.id];
+      let rud = 0;
+      // Al máximo, las copias se cambian por rudollars (la carta All Stars nueva sí cuenta: da su punto)
+      if (antes.max && !asNueva) rud = C.SOBRANTE[r];
+      else d.cartas[c.id] = (d.cartas[c.id] || 0) + 1;
+      if (c.as) d.as[c.id] = true;
+      const despues = C.nivel(r, d.cartas[c.id] || 0);
+      return { ...c, rareza: r, nueva, asNueva, sube: despues.nivel > antes.nivel && !nueva ? despues.nivel : 0, rud };
+    });
+    const rudT = out.reduce((t, c) => t + c.rud, 0);
+    save();
+    if (rudT && typeof Rudollars !== "undefined") Rudollars.add(rudT);
+    return { tipo: s.tipo, cartas: out, rud: rudT };
+  }
+
+  /** Gasta un punto en una habilidad (tope: +2 por habilidad). */
+  function mejorar(id, k) {
+    const d = data();
+    if (!libres(id) || ((d.puntos[id] || {})[k] || 0) >= C.TOPE_HABILIDAD) return false;
+    d.puntos[id] = { ...(d.puntos[id] || {}), [k]: ((d.puntos[id] || {})[k] || 0) + 1 };
+    save();
+    return true;
+  }
+  /** Devuelve los puntos de una reina para repartirlos de nuevo. */
+  function reiniciar(id) {
+    const d = data();
+    delete d.puntos[id];
+    save();
+  }
+
+  // ------------------------------ Centro de mejoras ------------------------------
+  let filtroT = "all", filtroR = "all", abierta = null;
+  const sid = (t) => t.id;
+  const temporadas = () => DFTC.temporada.REGULARES();
+  const nombreT = (id) => (TEMPORADAS_ES.find((t) => t.id === id) || {}).name || id;
+  const corto = (id) => nombreT(id).replace(/^Temporada /, "T").replace(/^All Stars /, "AS");
+  const pend = () => data().sobres.length;
+  const tieneAlguna = () => Object.values(data().cartas).some((n) => n > 0);
+
+  function pintaAviso() {
+    const n = pend();
+    document.querySelectorAll(".cartas-badge").forEach((b) => { b.textContent = n ? String(n) : ""; b.hidden = !n; });
+  }
+
+  function cartaHTML(id, i) {
+    const q = reina(id), r = rareza(id), R = C.RAREZAS[r];
+    const lv = nivelDe(id), has = lv.nivel > 0, asIds = C.allStarsDe(id), asOk = !!data().as[id];
+    const pr = has && !lv.max ? `<span class="kc-bar"><i style="width:${Math.round((lv.llevo / lv.faltan) * 100)}%"></i></span><small>${lv.llevo}/${lv.faltan} para nivel ${lv.nivel + 1}</small>` : has ? `<small>Nivel máximo</small>` : `<small>🔒 Consigue su carta en un sobre</small>`;
+    return `<button class="kc-card r-${r} ${has ? "" : "locked"}" data-id="${esc(id)}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${lv.nivel}` : ", bloqueada"}">
+      <span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span>
+      <span class="kc-rar">${R.icon} ${R.n}</span>
+      ${has ? `<span class="kc-lv">Nv ${lv.nivel}</span>` : ""}
+      ${asIds.length ? `<span class="kc-as ${asOk ? "on" : ""}" title="${asOk ? "Tienes su carta versión All Stars" : "Tiene carta versión All Stars"}">⭐</span>` : ""}
+      ${has && libres(id) ? `<span class="kc-pts" title="Puntos sin usar">+${libres(id)}</span>` : ""}
+      <b class="kc-name">${has ? esc(q.name) : esc(q.name)}</b>
+      <span class="kc-prog">${pr}</span>
+    </button>`;
+  }
+
+  function render() {
+    const el = $("#cartas-body");
+    if (!el) return;
+    const d = data();
+    const ab = new Set(abiertas());
+    const lista = temporadas().filter((t) => filtroT === "all" || t.id === filtroT).flatMap((t) => t.cast.slice().reverse());
+    const shown = lista.filter((id) => filtroR === "all" || rareza(id) === filtroR);
+    const total = temporadas().flatMap((t) => t.cast).length;
+    const mias = temporadas().flatMap((t) => t.cast).filter(tiene).length;
+    const s0 = d.sobres[0];
+    el.innerHTML = `
+      <div class="kc-top">
+        <div class="kc-sum"><b>${mias}</b> de ${total} reinas desbloqueadas</div>
+        ${s0 ? `<button class="btn btn-primary kc-open" id="kc-open">${C.SOBRES[s0.tipo].icon} Abrir ${esc(C.SOBRES[s0.tipo].n.toLowerCase())}${pend() > 1 ? ` <span class="kc-n">+${pend() - 1}</span>` : ""}</button>` : `<span class="kc-none">Sin sobres por abrir. Gana retos, minirretos y temporadas, y vuelve mañana a por el del día.</span>`}
+      </div>
+      <div class="kc-filters" role="toolbar" aria-label="Filtros">
+        <div class="kc-chips">${[["all", "Todas"], ...temporadas().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
+        <div class="kc-chips">${[["all", "Todas las rarezas"], ...C.ORDEN_RAREZA.slice().reverse().map((r) => [r, `${C.RAREZAS[r].icon} ${C.RAREZAS[r].n}`])].map(([k, n]) => `<button class="chip ${k === filtroR ? "on" : ""}" data-fr="${k}">${esc(n)}</button>`).join("")}</div>
+      </div>
+      <div class="kc-grid">${shown.map(cartaHTML).join("") || `<p class="muted">No hay reinas con ese filtro.</p>`}</div>`;
+    el.querySelectorAll("[data-ft]").forEach((b) => (b.onclick = () => { filtroT = b.dataset.ft; render(); }));
+    el.querySelectorAll("[data-fr]").forEach((b) => (b.onclick = () => { filtroR = b.dataset.fr; render(); }));
+    el.querySelectorAll(".kc-card").forEach((b) => (b.onclick = () => ficha(b.dataset.id)));
+    const op = $("#kc-open");
+    if (op) op.onclick = abrirAnimado;
+    pintaAviso();
+  }
+
+  // Ficha de una reina: su carta, sus copias y sus habilidades (aquí se reparten los puntos)
+  function ficha(id) {
+    abierta = id;
+    const q = reina(id), r = rareza(id), R = C.RAREZAS[r], lv = nivelDe(id), p = C.puestoDe(id);
+    const has = lv.nivel > 0;
+    const asIds = C.allStarsDe(id), asOk = !!data().as[id];
+    const P = typeof Story !== "undefined" && Story.preview ? Story.preview(q) : null;
+    const up = data().puntos[id] || {};
+    const lib = libres(id);
+    const filas = P ? Object.entries(P.attrs).map(([k, v]) => `
+      <div class="stat-row story-stat">
+        <span>${esc(P.names[k])}</span>
+        <span class="pips ten">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v - (up[k] || 0) ? "on" : i < v ? "on up" : ""}"></i>`).join("")}</span>
+        <b class="stat-n">${v}</b>
+        ${has && lib && (up[k] || 0) < C.TOPE_HABILIDAD && v < 10 ? `<button class="up-btn" data-k="${k}" aria-label="Subir ${esc(P.names[k])}">+1</button>` : `<span class="up-max">${(up[k] || 0) >= C.TOPE_HABILIDAD ? "MAX" : ""}</span>`}
+      </div>`).join("") : "";
+    const m = document.createElement("div");
+    m.className = "kc-modal";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    m.setAttribute("aria-label", q.name);
+    m.innerHTML = `
+      <div class="story-card kc-ficha r-${r}" style="--rc:${R.color}">
+        <button class="kc-x" aria-label="Cerrar">✕</button>
+        <div class="kc-ficha-l">
+          <div class="kc-card big ${has ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${has ? `<span class="kc-lv">Nv ${lv.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b></div>
+          ${asIds.length ? `<div class="kc-card big as ${asOk ? "" : "locked"}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">⭐ Versión All Stars</span><b class="kc-name">${esc(q.name)}</b></div>` : ""}
+        </div>
+        <div class="kc-ficha-r">
+          <p class="eyebrow">${R.icon} ${R.n}${p ? ` · ${p.emision && p.puesto <= 4 ? "Top 4" : `${p.puesto}º de ${p.de}`} en la ${esc(nombreT(C.temporadaDe(id)))}` : ""}</p>
+          <h3>${esc(q.name)}</h3>
+          ${has
+            ? `<p>Nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el nivel ${lv.nivel + 1}`}</p>
+               ${!lv.max ? `<span class="kc-bar wide"><i style="width:${Math.round((lv.llevo / lv.faltan) * 100)}%"></i></span>` : ""}
+               ${asIds.length ? `<p class="muted">${asOk ? "⭐ Tienes su carta versión All Stars: +1 punto." : `⭐ Estuvo en ${esc(asIds.map(nombreT).join(" y "))}: su carta versión All Stars sale en los sobres cuando tengas ese All Stars abierto (+1 punto).`}</p>` : ""}
+               <p class="kc-lib">${lib ? `🎯 Tienes <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para repartir` : "Sin puntos libres: consigue más copias para subir de nivel"} · cada habilidad sube hasta +${C.TOPE_HABILIDAD}</p>
+               <div class="kc-stats">${filas}</div>
+               ${gastados(id) ? `<button class="btn btn-ghost small-btn" id="kc-reset">Repartir de nuevo</button>` : ""}`
+            : `<p>🔒 Aún no tienes su carta. ${p ? `Sale en los sobres cuando tengas abierta la ${esc(nombreT(C.temporadaDe(id)))}.` : ""}</p><div class="kc-stats">${filas.replace(/<button[^>]*>\+1<\/button>/g, "")}</div>`}
+        </div>
+      </div>`;
+    const close = () => { m.remove(); abierta = null; render(); };
+    m.addEventListener("click", (e) => { if (e.target === m) close(); });
+    m.querySelector(".kc-x").onclick = close;
+    m.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    m.querySelectorAll(".up-btn").forEach((b) => (b.onclick = () => { if (mejorar(id, b.dataset.k)) { if (typeof Music !== "undefined") Music.sfx("coin"); m.remove(); ficha(id); } }));
+    const rs = m.querySelector("#kc-reset");
+    if (rs) rs.onclick = () => { reiniciar(id); m.remove(); ficha(id); };
+    document.body.appendChild(m);
+    m.querySelector(".kc-x").focus();
+  }
+
+  // Abrir un sobre: las cartas salen boca abajo y se dan la vuelta una a una (lo mejor, al final)
+  function abrirAnimado(onFin) {
+    if (typeof onFin !== "function") onFin = null;
+    pendientesDelDia();
+    const res = abrir();
+    if (!res) return onFin ? onFin() : render();
+    const def = C.SOBRES[res.tipo];
+    const m = document.createElement("div");
+    m.className = "kc-modal kc-pack";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    m.setAttribute("aria-label", def.n);
+    m.innerHTML = `
+      <div class="kc-pack-in">
+        <p class="eyebrow">${def.icon} ${esc(def.n)}</p>
+        <div class="kc-pack-row">${res.cartas.map((c, i) => {
+          const q = reina(c.id), R = C.RAREZAS[c.rareza];
+          const tag = c.nueva ? `<span class="kc-tag new">¡NUEVA!</span>` : c.asNueva ? `<span class="kc-tag as">⭐ All Stars</span>` : c.sube ? `<span class="kc-tag up">¡Nivel ${c.sube}!</span>` : c.rud ? `<span class="kc-tag rud">+${c.rud} 💵</span>` : `<span class="kc-tag">+1 copia</span>`;
+          return `<button class="kc-flip r-${c.rareza} ${c.as ? "as" : ""}" style="--rc:${R.color};--i:${i}" aria-label="Carta ${i + 1}">
+            <span class="kc-back">🃏</span>
+            <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${c.as ? "⭐ All Stars" : `${R.icon} ${R.n}`}</span><b class="kc-name">${esc(q.name)}</b>${tag}</span>
+          </button>`;
+        }).join("")}</div>
+        <div class="row"><button class="btn btn-ghost" id="kc-all">Darles la vuelta</button><button class="btn btn-primary" id="kc-done" hidden>${pend() ? `Abrir el siguiente (${pend()})` : "Listo"}</button></div>
+      </div>`;
+    document.body.appendChild(m);
+    const flips = [...m.querySelectorAll(".kc-flip")];
+    const check = () => { if (flips.every((f) => f.classList.contains("on"))) { m.querySelector("#kc-all").hidden = true; m.querySelector("#kc-done").hidden = false; m.querySelector("#kc-done").focus(); } };
+    const flip = (f) => {
+      if (f.classList.contains("on")) return;
+      f.classList.add("on");
+      if (typeof Music !== "undefined") Music.sfx(f.classList.contains("r-legendaria") || f.classList.contains("r-epica") ? "coin" : "whoosh");
+      if (f.classList.contains("r-legendaria") && typeof Confetti !== "undefined") Confetti.burst(1500);
+      check();
+    };
+    flips.forEach((f) => (f.onclick = () => flip(f)));
+    m.querySelector("#kc-all").onclick = () => flips.forEach((f, i) => setTimeout(() => flip(f), i * 260));
+    m.querySelector("#kc-done").onclick = () => { m.remove(); if (pend()) return abrirAnimado(onFin); if (onFin) onFin(); else render(); };
+    m.querySelector("#kc-all").focus();
+  }
+
+  function open() {
+    migrar();
+    pendientesDelDia();
+    UI.show("cartas");
+    render();
+  }
+
+  // Al cargar: lo de antes y los sobres del día
+  setTimeout(() => { migrar(); pendientesDelDia(); pintaAviso(); }, 0);
+
+  /** Abre los sobres pendientes en una ventana (desde cualquier pantalla) y luego llama a `fin`. */
+  const abrirSobres = (fin) => { migrar(); abrirAnimado(fin || null); };
+  return { abrirSobres, tiene, rareza, nivelDe, libres, totales, dar, abrir, mejorar, open, render, puntosDe: (id) => ({ ...(data().puntos[id] || {}) }), migrar, pendientes: () => { pendientesDelDia(); return pend(); }, tieneAlguna, recargar: () => { D = null; } };
+})();

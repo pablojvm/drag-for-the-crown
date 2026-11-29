@@ -121,19 +121,20 @@ export const TEMPORADAS_ES: Temporada[] = [
     "name": "Temporada 6",
     "year": 2026,
     "enEmision": true,
+    // Orden de expulsión hasta el episodio 10; las cuatro últimas son el top 4 (aún sin ganadora)
     "cast": [
       "alex-marteen",
-      "alma-desoul",
-      "buba-anorex",
-      "coco-luna",
       "joan-chevalier",
-      "kim-miller",
-      "liak",
       "liz-dust",
-      "maitetxu-mia",
       "marcus-massalami",
+      "vanessa-artiles",
+      "liak",
+      "coco-luna",
+      "maitetxu-mia",
       "sorny",
-      "vanessa-artiles"
+      "kim-miller",
+      "alma-desoul",
+      "buba-anorex"
     ]
   },
   {

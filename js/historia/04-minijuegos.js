@@ -969,8 +969,8 @@
   function attrsOf(q) {
     const up = q === S.queen ? Wardrobe.statsOf(q) : q.stats;
     const st = q === S.queen ? Object.fromEntries(Object.keys(q.stats).map((k) => [k, Math.min(up[k], q.stats[k] + 1)])) : q.stats;
-    // Tu reina, con las mejoras que le has comprado con rudollars (en el multijugador no cuentan: es otra economía)
-    const a = q === S.queen && !S.mp ? Mejoras.apply(q.id, baseAttrs(q, st)) : baseAttrs(q, st);
+    // Tu reina, con las mejoras de su carta (también en el multijugador)
+    const a = q === S.queen ? Mejoras.apply(q.id, baseAttrs(q, st)) : baseAttrs(q, st);
     if (q === S.queen) Object.entries(DFTC.migraAttrs(S.attrGrowth)).forEach(([k, v]) => (a[k] = clamp(a[k] + v, 1, 10)));
     return a;
   }

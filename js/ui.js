@@ -17,6 +17,7 @@ const UI = (() => {
     scores: $("#screen-scores"),
     end: $("#screen-end"),
     story: $("#screen-story"),
+    cartas: $("#screen-cartas"),
   };
   let mode = "arcade"; // "arcade" | "story"
   const pauseOverlay = $("#overlay-pause");
@@ -193,7 +194,7 @@ const UI = (() => {
       m.innerHTML = `<div class="cc-box">
         <h3>${o.title} · 1/2</h3>
         <p class="muted">Elige la reina con la que vas a participar.</p>
-        <div class="cc-split"><div class="cc-grid">${ids.map((id) => card(id, id === (mine || prev[0]))).join("")}</div><div class="cc-prev" aria-live="polite"></div></div>
+        <div class="cc-split"><div class="cc-grid">${ids.map((id) => card(id, id === (mine || prev[0])).replace('class="cc-q', `class="cc-q ${Cartas.tiene(id) ? "" : "locked"}`)).join("")}</div><div class="cc-prev" aria-live="polite"></div></div>
         <div class="cc-bar"><span>Pulsa una reina para ver sus estadísticas</span><button class="btn btn-ghost" id="cc-x">Cancelar</button><button class="btn btn-primary" id="cc-me" disabled>Participar con ella</button></div>
       </div>`;
       // Al pulsar una reina se ven sus estadísticas; luego se confirma
@@ -203,11 +204,14 @@ const UI = (() => {
         const q = queenById2(id);
         m.querySelector(".cc-prev").innerHTML = statsCard(q);
         const b = m.querySelector("#cc-me");
-        b.disabled = false;
-        b.textContent = `Participar con ${q.name}`;
+        // Solo con las reinas de las que tienes carta (las rivales, cualquiera)
+        const ok = Cartas.tiene(id);
+        b.disabled = !ok;
+        b.textContent = ok ? `Participar con ${q.name}` : `🔒 Aún no tienes la carta de ${q.name}`;
       };
       m.querySelectorAll(".cc-q").forEach((b) => b.addEventListener("click", () => look(b.dataset.id)));
-      if (mine || (prev[0] && ids.includes(prev[0]))) look(mine || prev[0]);
+      const first = [mine, prev[0], ids.find((x) => Cartas.tiene(x))].find((x) => x && ids.includes(x) && Cartas.tiene(x));
+      if (first) look(first);
       m.querySelector("#cc-me").addEventListener("click", () => { if (!mine) return; sel = sel.filter((x) => x !== mine); step2(); });
       m.querySelector("#cc-x").addEventListener("click", () => m.remove());
     };
@@ -343,7 +347,9 @@ const UI = (() => {
   const lockedArcade = (q) => mode === "arcade" && !!currentSeason && currentSeason.cast.indexOf(q.id) >= arcadeUnlocked(currentSeason.id);
   // All Winners: te presentas con una de tus ganadoras (las demás son las ganadoras de las temporadas que no has ganado)
   const lockedAW = (q) => mode === "story" && !!currentSeason && currentSeason.special === "winners" && typeof allWinnersOrigin === "function" && (allWinnersOrigin()[q.id] || {}).how !== "win";
-  const lockedQueen = (q) => lockedArcade(q) || lockedAW(q);
+  // Modo historia: juegas con las reinas de las que tienes carta (las rivales salen igual)
+  const lockedCard = (q) => mode === "story" && !!currentSeason && currentSeason.special !== "winners" && typeof Cartas !== "undefined" && !Cartas.tiene(q.id);
+  const lockedQueen = (q) => lockedArcade(q) || lockedAW(q) || lockedCard(q);
   function unlockNextQueen(season, queenId) {
     const all = store.get("dftc-arcade-queens", {});
     const have = all[season.id] || 1;
@@ -410,19 +416,26 @@ const UI = (() => {
           <span>${P.names[k]}</span>
           <span class="pips ten">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v - (up[k] || 0) ? "on" : i < v ? "on up" : ""}"></i>`).join("")}</span>
           <b class="stat-n">${v}</b>
-          ${locked || !normal ? "" : Mejoras.can(q.id, k, v) ? `<button class="up-btn" data-k="${k}" data-v="${v}" title="Mejorar ${esc(P.names[k])}">+1 · ${Mejoras.cost(q.id, k, v).toLocaleString("es-ES")} 💵</button>` : `<span class="up-max">${(up[k] || 0) ? "MAX" : ""}</span>`}
+          ${locked || !normal ? "" : Mejoras.can(q.id, k, v) ? `<button class="up-btn" data-k="${k}" data-v="${v}" title="Mejorar ${esc(P.names[k])} con un punto">+1</button>` : `<span class="up-max">${(up[k] || 0) >= 2 ? "MAX" : ""}</span>`}
         </div>`)
           .join("") +
-        (normal ? `<p class="wallet-line">💵 Tienes <b class="rudollars">${Rudollars.balance.toLocaleString("es-ES")}</b> rudollars · cada habilidad se puede mejorar dos veces</p>` : `<p class="wallet-line">💡 Las habilidades se mejoran en las temporadas normales</p>`) +
+        (() => {
+          // Cartas: el nivel de la reina da los puntos para mejorar
+          const R = DFTC.cartas.RAREZAS[Cartas.rareza(q.id)], lv = Cartas.nivelDe(q.id), lib = Cartas.libres(q.id);
+          if (!lv.nivel) return `<p class="wallet-line">🔒 ${R.icon} Carta ${esc(R.n.toLowerCase())}: aún no la tienes. Consíguela en los sobres del <button class="link-btn" id="det-cartas">centro de mejoras 🃏</button></p>`;
+          return `<p class="wallet-line">${R.icon} ${esc(R.n)} · nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el siguiente`} · ${normal ? (lib ? `🎯 <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para mejorar` : "sin puntos libres") : "💡 los puntos se reparten en las temporadas normales"} · <button class="link-btn" id="det-cartas">Ver cartas 🃏</button></p>`;
+        })() +
         `<p class="wallet-line">${P.fort ? `${P.fort.icon} Fortaleza: <b>${esc(P.fort.n)}</b> · ${esc(P.fort.d)}` : ""}</p>` +
         (P.titles.length ? `<p class="wallet-line">👑 Coronas en historia: <b>${P.titles.map(esc).join(", ")}</b></p>` : "");
       $("#det-stats").querySelectorAll(".up-btn").forEach((b) =>
         b.addEventListener("click", (e) => {
           e.stopPropagation();
           if (Mejoras.buy(q.id, b.dataset.k, +b.dataset.v)) { Music.sfx("coin"); Toast.show("💪 ¡Mejorada!", `${q.name} · ${P.names[b.dataset.k]} +1`); openDetails(q); }
-          else Toast.show("Te faltan rudollars", "Gánalos en la historia: retos, minirretos, logros y la final");
+          else Toast.show("Sin puntos libres", "Consigue más copias de su carta en los sobres para subirla de nivel");
         }),
       );
+      const dc = $("#det-cartas");
+      if (dc) dc.addEventListener("click", (e) => { e.stopPropagation(); Cartas.open(); });
       $("#det-power").textContent = P.car ? P.car.n : "";
       $("#det-power-desc").textContent = P.car ? P.car.d : "";
       $("#det-lock").innerHTML = "";
@@ -714,6 +727,9 @@ const UI = (() => {
     show("scores");
   });
   $("#btn-scores-back").addEventListener("click", () => show("menu"));
+  // Centro de mejoras: las cartas de las reinas
+  $("#btn-cartas").addEventListener("click", () => Cartas.open());
+  $("#btn-cartas-back").addEventListener("click", () => show("menu"));
   $("#btn-back").addEventListener("click", () => show("season"));
   // Vertical: de la ficha se vuelve a todas las reinas
   $("#btn-unpick").addEventListener("click", () => { screens.select.classList.remove("picked"); screens.select.scrollTo(0, 0); });
@@ -835,6 +851,7 @@ const UI = (() => {
       if (EMBED_MODE === "nueva") show("franchise");
       // Hall of Fame de la versión clásica, desde la portada de la nueva (al volver, se cierra el marco)
       else if (EMBED_MODE === "fama") { scoresTab = "story"; show("scores"); }
+      else if (EMBED_MODE === "cartas") Cartas.open();
       else {
         Story.menu(() => show("franchise"));
         const c = $("#story-continue");

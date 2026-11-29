@@ -13,7 +13,7 @@ import type { LsAttrs } from "../../core/lipsync";
 import type { Tag } from "../../core/runway";
 import type { TrackSnap } from "./track";
 
-export type HistoriaModo = "" | "nueva" | "seguir" | "mp" | "fama";
+export type HistoriaModo = "" | "nueva" | "seguir" | "mp" | "fama" | "cartas";
 let modo: HistoriaModo = "";
 let frame: Window | null = null;
 export const historiaModo = () => modo;
@@ -26,6 +26,14 @@ export function historiaGuardada(): { ep: number } | null {
     const d = JSON.parse(localStorage.getItem("dftc-story-save") || "null");
     return d && typeof d === "object" && d.queen && d.season ? { ep: Number(d.ep) || 0 } : null;
   } catch { return null; }
+}
+/** Sobres por abrir en el centro de mejoras (incluidos el de bienvenida y el del día, si tocan). */
+export function sobresPendientes(): number {
+  try {
+    const d = JSON.parse(localStorage.getItem("dftc-cartas") || "null") || {};
+    const hoy = new Date().toLocaleDateString("sv");
+    return (Array.isArray(d.sobres) ? d.sobres.length : 0) + (d.bienvenida ? 0 : 1) + (d.diario === hoy ? 0 : 1);
+  } catch { return 0; }
 }
 export function hasHistoria(): boolean {
   return !!historiaGuardada();

@@ -27,25 +27,14 @@ const Rudollars = {
     document.querySelectorAll(".rudollars").forEach((el) => (el.textContent = this.balance.toLocaleString("es-ES")));
   },
 };
-// Mejoras de reina en la historia: +1 a una habilidad (hasta 2 por habilidad), con rudollars
+// Mejoras de reina: +1 a una habilidad (hasta 2 por habilidad) con los puntos que dan los niveles de su carta (js/cartas.js).
+// Las de antes (compradas con rudollars) se convirtieron en niveles al llegar las cartas.
 const Mejoras = {
-  all() {
-    const all = store.get("dftc-mejoras", {});
-    // Las mejoras de antes (performance y estilo) pasan a las habilidades nuevas
-    if (Object.values(all).some((m) => m && ("performance" in m || "estilo" in m))) {
-      for (const id of Object.keys(all)) all[id] = DFTC.migraAttrs(all[id]);
-      store.set("dftc-mejoras", all);
-    }
-    return all;
-  },
-  of(id) { return this.all()[id] || {}; },
-  cost(id, k, valor) { return DFTC.costeMejora(this.of(id)[k] || 0, valor); },
-  can(id, k, valor) { return DFTC.puedeMejorar(this.of(id)[k] || 0, valor); },
+  of(id) { return typeof Cartas !== "undefined" ? Cartas.puntosDe(id) : {}; },
+  cost() { return 0; },
+  can(id, k, valor) { return typeof Cartas !== "undefined" && Cartas.libres(id) > 0 && (this.of(id)[k] || 0) < 2 && valor < 10; },
   buy(id, k, valor) {
-    if (!this.can(id, k, valor) || !Rudollars.spend(this.cost(id, k, valor))) return false;
-    const all = this.all();
-    all[id] = { ...(all[id] || {}), [k]: ((all[id] || {})[k] || 0) + 1 };
-    store.set("dftc-mejoras", all);
+    if (!this.can(id, k, valor) || !Cartas.mejorar(id, k)) return false;
     Achievements.unlock("armario");
     return true;
   },
