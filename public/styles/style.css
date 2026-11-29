@@ -3378,3 +3378,16 @@ body.portrait .cc-prev { max-height: 34vh; }
 @media (max-width: 640px) { .kc-stats .stat-row { grid-template-columns: 92px 1fr 22px 36px; } }
 .kc-stats .stat-row .up-btn { background: #ff3d9a !important; color: #fff !important; border-color: #ff3d9a !important; }
 #screen-cartas .kc-sub { background: rgba(255, 255, 255, .88); padding: 8px 16px; border-radius: 14px; font-size: 14px; }
+/* Ficha de carta: que las estadísticas no se salgan (la columna encoge y las barritas se reparten el ancho) */
+.kc-ficha { width: min(860px, calc(100vw - 32px)); box-sizing: border-box; }
+.kc-ficha-r { min-width: 0; }
+.kc-stats .stat-row { grid-template-columns: minmax(84px, 112px) minmax(0, 1fr) 26px 40px; }
+.kc-stats .pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.kc-stats .pips i { width: auto; min-width: 0; }
+.kc-modal { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.kc-modal .kc-ficha { width: 100%; max-width: 860px; min-width: 0; }
+.kc-ficha-l, .kc-ficha-l .kc-card { min-width: 0; }
+@media (max-width: 640px) { .kc-ficha-l { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .kc-ficha { padding: 16px; gap: 12px; } }
+/* La ficha va fuera del escenario (no se escala): en vertical, que no herede los 690px de las tarjetas */
+body.portrait .kc-modal .kc-ficha.story-card { width: 100% !important; max-width: 860px !important; }
+.kc-x { z-index: 2; }
