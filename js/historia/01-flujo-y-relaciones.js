@@ -724,8 +724,8 @@
       const t = cm.color && cm.nColor >= 3 ? pickFresh(COMBINA_CRITICA.color).replace("{color}", cm.color) : cm.nEstilo >= 3 ? pickFresh(COMBINA_CRITICA.estilo).replace("{estilo}", cm.estilo.toLowerCase()) : cm.nEstilo <= 1 && !cm.color && twistOf() !== "winners" ? pickFresh(COMBINA_CRITICA.choque) : "";
       if (t) lines.push(["judge", t]);
     }
-    // Cuando un look le encanta, Ana suelta su «ovaaahhh» con los deditos
-    if (lookN === "top" && Math.random() < 0.45) lines.push(["judge", pickFresh(JURADO.ovah)]);
+    // Cuando un look le encanta, Ana suelta su «Ooovaaah, cariñooo» y Supremme hace los deditos
+    if (lookN === "top" && Math.random() < 0.45) lines.push(["judge", pickFresh(JURADO.ovah)], ["host", pickFresh(JURADO.deditos)]);
     if (Math.random() < 0.55) lines.push(...pickFresh(JAVIS.critica[nivel]));
     if (score >= 90 && (verdict === "win" || verdict === "none")) lines.push(["judge", "Has subido el nivel esta semana."]);
     if (score < 30) lines.push(["host", "Hoy te he visto despistada, {yo}."]);

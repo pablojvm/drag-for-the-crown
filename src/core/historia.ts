@@ -234,7 +234,7 @@ export const HISTORIA: Record<string, any> = {
   ],
   // Untucked (siempre antes del veredicto): eliges a quién te acercas
   untucked: {
-    intro: [["host", "Reinas, podéis ir al Untucked mientras deliberamos."]],
+    intro: [["host", "Reinas, podéis ir al backstage con vuestras compañeras."]],
     aliada: [
       [["me", "{r1}, ¿seguimos juntas hasta el final?"], ["r1", "Hasta la corona, reina. Y luego ya nos peleamos."]],
     ],

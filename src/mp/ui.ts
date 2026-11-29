@@ -1117,7 +1117,7 @@ function untucked(s: RoomState) {
   const rows = s.rows || [];
   const npc = (labs: RegExp) => rows.filter((r) => !isP(r.key) && labs.test(r.label)).map((r) => r.key);
   return watch(s, "lounge", () => {
-    const lines: [string, string][] = [["host", "Reinas, podéis ir al Untucked mientras deliberamos."]];
+    const lines: [string, string][] = [["host", "Reinas, podéis ir al backstage con vuestras compañeras."]];
     const t = npc(/WIN|TOP2|HIGH/)[0], l = npc(/BTM|LOW/)[0], m = npc(/SAFE/)[0];
     if (t) lines.push([`q:${idOf(t)}`, pick(UNT.top)]);
     if (m) lines.push([`q:${idOf(m)}`, pick(UNT.mid)]);

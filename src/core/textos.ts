@@ -66,8 +66,10 @@ export const JURADO = {
   aperturaAna: ["Voy a ser directa, {yo}.", "{yo}, vamos con el look.", "A ver, {yo}...", "{yo}, te he estado observando toda la semana.", "Mira, {yo}, te lo digo con cariño.", "{yo}, hablemos de moda.", "Lo primero que he pensado al verte salir, {yo}:", "{yo}, el look.", "Yo me fijo en todo, {yo}, ya lo sabes."],
   // Como en el programa: Supremme solo da paso a cada reina. «Hablamos con» a la primera y «Ahora hablamos con» a las siguientes
   aperturaSupreme: ["Hablamos con {yo}.", "Ahora hablamos con {yo}."],
-  /** Lo que dice Ana Locking cuando un look le encanta (y hace los deditos). */
-  ovah: ["¡Un ovaaahhh! ¡Deditos!", "Esto es un ovaaahhh. Y lo sabes. ¡Deditos!", "¡Ovaaahhh! Mira, mira: ¡deditos, deditos!", "Me levanto y todo: ¡un ovaaahhh! ¡Deditos!"],
+  /** Lo que dice Ana Locking cuando un look le encanta. */
+  ovah: ["¡Ooovaaah, cariñooo!", "Esto es un... ¡Ooovaaah, cariñooo!", "Me levanto y todo: ¡Ooovaaah, cariñooo!", "Mira, mira... ¡Ooovaaah, cariñooo!"],
+  /** Y Supremme le sigue con los deditos. */
+  deditos: ["¡Deditos, deditos!", "¡Deditos, deditos, reinas!", "¡Eso es un deditos, deditos!"],
   veredicto: {
     win: ["¡{yo}, felicidrages! Eres la ganadora del reto.", "{yo}, has ganado esta semana. ¡Enhorabuena!", "La ganadora de la semana es... ¡{yo}!"],
     safe: ["{yo}, estás a salvo. Puedes volver al taller.", "{yo}, esta semana te salvas.", "Estás a salvo, {yo}. Pero no te relajes."],
