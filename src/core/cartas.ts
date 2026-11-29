@@ -68,14 +68,34 @@ export const cartasPara = (rareza: Rareza, lv: number) => (lv <= 0 ? 0 : 1 + COP
 export const puntos = (lv: number, cartaAS: boolean) => Math.max(0, lv - 1) + (cartaAS && lv > 0 ? 1 : 0);
 
 // ------------------------------ Sobres ------------------------------
-export type Sobre = "bienvenida" | "diario" | "minirreto" | "reto" | "temporada";
-export const SOBRES: Record<Sobre, { n: string; icon: string; cartas: number; minimo?: Rareza; d: string }> = {
-  bienvenida: { n: "Sobre de bienvenida", icon: "🎁", cartas: 6, minimo: "rara", d: "Seis cartas de la Temporada 1, con una rara o mejor." },
-  diario: { n: "Sobre del día", icon: "📅", cartas: 3, d: "Tres cartas. Uno cada día." },
-  minirreto: { n: "Carta de minirreto", icon: "🎬", cartas: 1, d: "Por ganar un minirreto." },
-  reto: { n: "Sobre de reto", icon: "🏆", cartas: 2, d: "Por ganar un reto." },
-  temporada: { n: "Sobre de temporada", icon: "👑", cartas: 5, minimo: "epica", d: "Por ganar una temporada: cinco cartas, con una épica o mejor." },
+export type Sobre = "bienvenida" | "plata" | "oro" | "diamante" | "corona" | "gigante";
+export const SOBRES: Record<Sobre, { n: string; icon: string; cartas: number; minimo?: Rareza; color: string; color2: string; d: string }> = {
+  bienvenida: { n: "Sobre de bienvenida", icon: "🎁", cartas: 6, minimo: "rara", color: "#ff3d9a", color2: "#ffb23d", d: "Seis cartas de la Temporada 1, con una rara o mejor." },
+  plata: { n: "Sobre de plata", icon: "🥈", cartas: 3, color: "#9aa4b8", color2: "#e8edf5", d: "Tres cartas." },
+  oro: { n: "Sobre de oro", icon: "🥇", cartas: 5, minimo: "rara", color: "#f5b700", color2: "#ffe680", d: "Cinco cartas, con una rara o mejor." },
+  diamante: { n: "Sobre de diamante", icon: "💎", cartas: 8, minimo: "epica", color: "#3d8bff", color2: "#a8e4ff", d: "Ocho cartas, con una épica o mejor." },
+  corona: { n: "Sobre corona", icon: "👑", cartas: 10, minimo: "legendaria", color: "#a23dff", color2: "#ffd84d", d: "Diez cartas, con una legendaria asegurada." },
+  gigante: { n: "Pelucón gigante", icon: "💇", cartas: 15, minimo: "rara", color: "#ff3d9a", color2: "#ff9ad0", d: "Quince cartas, todas de la misma temporada." },
 };
+/** Orden de valor (para enseñarlos). */
+export const ORDEN_SOBRE: Sobre[] = ["plata", "oro", "diamante", "corona", "gigante", "bienvenida"];
+/** Horas entre sobres gratis. */
+export const GRATIS_H = 8;
+export type Origen = "gratis" | "minirreto" | "reto" | "temporada";
+/** Qué sobre toca por cada cosa (con su azar, como los cofres). */
+const PREMIOS: Record<Origen, [Sobre, number][]> = {
+  gratis: [["plata", 0.7], ["oro", 0.25], ["diamante", 0.05]],
+  minirreto: [["plata", 1]],
+  reto: [["plata", 0.55], ["oro", 0.35], ["diamante", 0.1]],
+  temporada: [["diamante", 0.5], ["corona", 0.3], ["gigante", 0.2]],
+};
+export function premio(origen: Origen, rnd: () => number): Sobre {
+  let x = rnd();
+  for (const [t, p] of PREMIOS[origen]) { x -= p; if (x < 0) return t; }
+  return PREMIOS[origen][PREMIOS[origen].length - 1][0];
+}
+/** Los sobres de antes (diario, minirreto, reto, temporada) pasan a los tipos nuevos. */
+export const sobreDeAntes = (t: string): Sobre => (({ diario: "plata", minirreto: "plata", reto: "oro", temporada: "diamante" }) as Record<string, Sobre>)[t] || (t in SOBRES ? (t as Sobre) : "plata");
 /** Probabilidad de cada rareza al sacar una carta. */
 export const PROB: Record<Rareza, number> = { comun: 0.6, rara: 0.28, epica: 0.1, legendaria: 0.02 };
 /** Con tantos sobres seguidos sin épica, el siguiente la trae seguro. */
@@ -114,10 +134,16 @@ export interface Abrir {
   rnd: () => number;
 }
 /** Abre un sobre: las cartas que salen y cómo queda la piedad. */
-export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: number } {
+export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: number; temporada?: string } {
   const def = SOBRES[tipo];
   const B = bolsa(o.abiertas);
   let pool = o.solo && o.solo.length ? o.solo.slice() : B.reinas;
+  // Pelucón gigante: todas de una misma temporada (de las abiertas, al azar)
+  let temporada: string | undefined;
+  if (tipo === "gigante" && !(o.solo && o.solo.length)) {
+    const ts = REGULARES().filter((t) => o.abiertas.includes(t.id));
+    if (ts.length) { const t = ts[Math.floor(o.rnd() * ts.length)]; temporada = t.id; pool = t.cast.slice(); }
+  }
   if (!pool.length) pool = B.reinas.length ? B.reinas : REGULARES()[0].cast.slice();
   const porRareza = (r: Rareza) => pool.filter((q) => rarezaDe(q) === r);
   // Si no hay reinas de esa rareza en la bolsa, se baja (o se sube) a la más cercana que haya
@@ -145,7 +171,7 @@ export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: 
   // El orden: de menos a más rara (lo mejor, al final)
   cartas.sort((a, b) => ORDEN_RAREZA.indexOf(a.rareza) - ORDEN_RAREZA.indexOf(b.rareza));
   const buena = cartas.some((c) => c.rareza === "epica" || c.rareza === "legendaria");
-  return { cartas, sinEpica: buena ? 0 : o.sinEpica + 1 };
+  return { cartas, sinEpica: buena ? 0 : o.sinEpica + 1, temporada };
 }
 
 /** Las reinas de una temporada (las de su reparto). */

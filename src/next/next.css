@@ -585,3 +585,5 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
 /* Centro de mejoras: sobres por abrir */
 .nx-cartas { position: relative; }
 .nx-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--nx-pink); color: #fff; font: 700 11px/18px Poppins, sans-serif; box-shadow: 0 0 0 2px #fff; }
+.nx-gratis { border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.nx-gratis.ready { background: linear-gradient(90deg, var(--nx-pink), #ffb23d); color: #fff; font-weight: 700; }

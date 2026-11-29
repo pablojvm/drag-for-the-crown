@@ -7,14 +7,17 @@ const Cartas = (() => {
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KEY = "dftc-cartas";
   const C = DFTC.cartas;
-  const blank = () => ({ v: 1, cartas: {}, as: {}, puntos: {}, sinEpica: 0, sobres: [], diario: "", bienvenida: false, migrado: false, vistas: {} });
+  const blank = () => ({ v: 1, cartas: {}, as: {}, puntos: {}, sinEpica: 0, sobres: [], gratisEn: 0, bienvenida: false, migrado: false, vistas: {} });
   const hoy = () => new Date().toLocaleDateString("sv"); // AAAA-MM-DD, en tu hora
   let D = null;
   const load = () => (D = { ...blank(), ...(store.get(KEY, null) || {}) });
-  const save = () => store.set(KEY, D);
+  // Se guarda el objeto que se ha cambiado (data() vuelve a leer cada vez)
+  const save = (d) => store.set(KEY, d || D);
   // Siempre lo último guardado (la nube puede haber traído cartas de otro dispositivo)
   const data = () => load();
   const reina = (id) => QUEENS.find((q) => q.id === id) || { id, name: id, portrait: "", sprite: "" };
+  /** La foto de su All Stars (si hay look de esa temporada), para la carta versión All Stars. */
+  const fotoAS = (id) => { const q = reina(id); const as = C.allStarsDe(id); for (const t of as.slice().reverse()) { const l = typeof lookOf === "function" ? lookOf(q, t) : null; if (l && l.portrait && l.portrait !== q.portrait) return l.portrait; } return q.portrait || ""; };
 
   // Temporadas abiertas en el modo historia (de ahí salen las cartas)
   const wins = () => store.get("dftc-story-wins", []) || [];
@@ -38,17 +41,28 @@ const Cartas = (() => {
       d.puntos[id] = { ...m };
     });
     d.migrado = true;
-    save();
+    save(d);
   }
-  // Sobres que tocan sin jugar: el de bienvenida (una vez) y el del día
+  // Sobres que tocan sin jugar: el de bienvenida (una vez) y el gratis (cada 8 horas; cuenta desde que abres el anterior)
+  const H = 3600e3;
+  const gratisPend = (d) => d.sobres.some((x) => x.gratis);
   function pendientesDelDia() {
     const d = data();
     let n = 0;
-    if (!d.bienvenida) { d.bienvenida = true; d.sobres.push({ tipo: "bienvenida" }); n++; }
-    if (d.diario !== hoy()) { d.diario = hoy(); d.sobres.push({ tipo: "diario" }); n++; }
-    if (n) save();
+    if (!d.bienvenida) { d.bienvenida = true; d.sobres.unshift({ tipo: "bienvenida" }); n++; }
+    // Los de antes (del día, de minirreto, de reto, de temporada) pasan a los tipos nuevos
+    d.sobres.forEach((x) => { if (!C.SOBRES[x.tipo]) { x.tipo = C.sobreDeAntes(x.tipo); n++; } });
+    if (!gratisPend(d) && Date.now() >= (d.gratisEn || 0)) { d.sobres.push({ tipo: C.premio("gratis", Math.random), gratis: true }); n++; }
+    if (n) save(d);
     return n;
   }
+  /** Cuánto falta para el siguiente sobre gratis (0 si ya está listo). */
+  function gratisFalta() {
+    const d = data();
+    if (gratisPend(d)) return 0;
+    return Math.max(0, (d.gratisEn || 0) - Date.now());
+  }
+  const reloj = (ms) => { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return `${h}:${String(m).padStart(2, "0")}:${String(s2).padStart(2, "0")}`; };
 
   // (window.__todasLasCartas: solo pruebas automáticas)
   const tiene = (id) => !!window.__todasLasCartas || (data().cartas[id] || 0) > 0;
@@ -59,10 +73,12 @@ const Cartas = (() => {
   const libres = (id) => Math.max(0, totales(id) - gastados(id));
 
   /** Un sobre ganado (se abre en el centro de mejoras). `temporada`: la que acabas de ganar (para asegurar una reina de la que se abre). */
-  function dar(tipo, o = {}) {
+  function dar(origen, o = {}) {
     const d = data();
+    // Cada cosa da un tipo de sobre (con su azar, como los cofres)
+    const tipo = C.premio(origen, Math.random);
     const s = { tipo };
-    if (tipo === "temporada" && o.ganada) {
+    if (origen === "temporada" && o.ganada) {
       // Lo que se abre con esta victoria: una de sus reinas, asegurada, si aún no tienes ninguna
       const antes = new Set(abiertasCon(wins().filter((w) => w !== o.ganada)));
       const nuevas = abiertas().filter((id) => !antes.has(id));
@@ -70,7 +86,7 @@ const Cartas = (() => {
       if (asegura.length) s.asegura = asegura;
     }
     d.sobres.push(s);
-    save();
+    save(d);
     const def = C.SOBRES[tipo];
     if (typeof Toast !== "undefined") Toast.show(`${def.icon} ¡${def.n}!`, "Ábrelo en el centro de mejoras 🃏");
     pintaAviso();
@@ -81,6 +97,9 @@ const Cartas = (() => {
     const d = data();
     const s = d.sobres.shift();
     if (!s) return null;
+    if (!C.SOBRES[s.tipo]) s.tipo = C.sobreDeAntes(s.tipo);
+    // El gratis: el siguiente, dentro de 8 horas
+    if (s.gratis) d.gratisEn = Date.now() + C.GRATIS_H * H;
     const solo = s.tipo === "bienvenida" ? C.repartoDe("es1") : undefined;
     const res = C.abrirSobre(s.tipo, { abiertas: abiertas(), sinEpica: d.sinEpica, solo, asegura: s.asegura, rnd: Math.random });
     d.sinEpica = res.sinEpica;
@@ -98,9 +117,9 @@ const Cartas = (() => {
       return { ...c, rareza: r, nueva, asNueva, sube: despues.nivel > antes.nivel && !nueva ? despues.nivel : 0, rud };
     });
     const rudT = out.reduce((t, c) => t + c.rud, 0);
-    save();
+    save(d);
     if (rudT && typeof Rudollars !== "undefined") Rudollars.add(rudT);
-    return { tipo: s.tipo, cartas: out, rud: rudT };
+    return { tipo: s.tipo, gratis: !!s.gratis, temporada: res.temporada, cartas: out, rud: rudT };
   }
 
   /** Gasta un punto en una habilidad (tope: +2 por habilidad). */
@@ -108,14 +127,14 @@ const Cartas = (() => {
     const d = data();
     if (!libres(id) || ((d.puntos[id] || {})[k] || 0) >= C.TOPE_HABILIDAD) return false;
     d.puntos[id] = { ...(d.puntos[id] || {}), [k]: ((d.puntos[id] || {})[k] || 0) + 1 };
-    save();
+    save(d);
     return true;
   }
   /** Devuelve los puntos de una reina para repartirlos de nuevo. */
   function reiniciar(id) {
     const d = data();
     delete d.puntos[id];
-    save();
+    save(d);
   }
 
   // ------------------------------ Centro de mejoras ------------------------------
@@ -147,6 +166,25 @@ const Cartas = (() => {
     </button>`;
   }
 
+  // Un sobre en la cola (como los cofres): su color, su icono y cuántas cartas trae
+  function sobreHTML(x, i) {
+    const S = C.SOBRES[x.tipo] || C.SOBRES.plata;
+    return `<button class="kc-sobre t-${x.tipo}" data-i="${i}" style="--c1:${S.color};--c2:${S.color2};--i:${i}" aria-label="Abrir ${esc(S.n)}" title="${esc(S.d)}">
+      <span class="kc-sobre-ic">${S.icon}</span><b>${esc(S.n.replace(/^Sobre (de )?/, ""))}</b><small>${S.cartas} cartas${x.gratis ? " · gratis" : ""}</small>${i === 0 ? `<span class="kc-sobre-go">Abrir</span>` : ""}
+    </button>`;
+  }
+  // La cuenta atrás del gratis (cada segundo, mientras se ve el centro)
+  let tictac = 0;
+  function tic() {
+    clearInterval(tictac);
+    tictac = setInterval(() => {
+      const r = document.querySelector(".kc-reloj");
+      if (!r || !document.querySelector("#screen-cartas.active")) return clearInterval(tictac);
+      const f = gratisFalta();
+      if (f <= 0) { clearInterval(tictac); pendientesDelDia(); return render(); }
+      r.textContent = reloj(f);
+    }, 1000);
+  }
   function render() {
     const el = $("#cartas-body");
     if (!el) return;
@@ -156,11 +194,14 @@ const Cartas = (() => {
     const shown = lista.filter((id) => filtroR === "all" || rareza(id) === filtroR);
     const total = temporadas().flatMap((t) => t.cast).length;
     const mias = temporadas().flatMap((t) => t.cast).filter(tiene).length;
-    const s0 = d.sobres[0];
+    const falta = gratisFalta();
     el.innerHTML = `
       <div class="kc-top">
         <div class="kc-sum"><b>${mias}</b> de ${total} reinas desbloqueadas</div>
-        ${s0 ? `<button class="btn btn-primary kc-open" id="kc-open">${C.SOBRES[s0.tipo].icon} Abrir ${esc(C.SOBRES[s0.tipo].n.toLowerCase())}${pend() > 1 ? ` <span class="kc-n">+${pend() - 1}</span>` : ""}</button>` : `<span class="kc-none">Sin sobres por abrir. Gana retos, minirretos y temporadas, y vuelve mañana a por el del día.</span>`}
+        <div class="kc-gratis ${falta ? "" : "ready"}" aria-live="polite">🎁 <span>${falta ? `Siguiente sobre gratis en <b class="kc-reloj">${reloj(falta)}</b>` : "¡Tienes un sobre gratis listo!"}</span></div>
+      </div>
+      <div class="kc-cola">
+        ${d.sobres.length ? d.sobres.map((x, i) => sobreHTML(x, i)).join("") : `<span class="kc-none">Sin sobres por abrir. Gánalos con minirretos, retos y temporadas, o espera al gratis.</span>`}
       </div>
       <div class="kc-filters" role="toolbar" aria-label="Filtros">
         <div class="kc-chips">${[["all", "Todas"], ...temporadas().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
@@ -170,9 +211,9 @@ const Cartas = (() => {
     el.querySelectorAll("[data-ft]").forEach((b) => (b.onclick = () => { filtroT = b.dataset.ft; render(); }));
     el.querySelectorAll("[data-fr]").forEach((b) => (b.onclick = () => { filtroR = b.dataset.fr; render(); }));
     el.querySelectorAll(".kc-card").forEach((b) => (b.onclick = () => ficha(b.dataset.id)));
-    const op = $("#kc-open");
-    if (op) op.onclick = abrirAnimado;
+    el.querySelectorAll(".kc-sobre").forEach((b) => (b.onclick = () => abrirAnimado(null, +b.dataset.i)));
     pintaAviso();
+    tic();
   }
 
   // Ficha de una reina: su carta, sus copias y sus habilidades (aquí se reparten los puntos)
@@ -197,11 +238,11 @@ const Cartas = (() => {
     m.setAttribute("aria-modal", "true");
     m.setAttribute("aria-label", q.name);
     m.innerHTML = `
-      <div class="story-card kc-ficha r-${r}" style="--rc:${R.color}">
+      <div class="story-card kc-ficha r-${r} ${asIds.length ? "con-as" : ""}" style="--rc:${R.color}">
         <button class="kc-x" aria-label="Cerrar">✕</button>
         <div class="kc-ficha-l">
           <div class="kc-card big ${has ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${has ? `<span class="kc-lv">Nv ${lv.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b></div>
-          ${asIds.length ? `<div class="kc-card big as ${asOk ? "" : "locked"}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">⭐ Versión All Stars</span><b class="kc-name">${esc(q.name)}</b></div>` : ""}
+          ${asIds.length ? `<div class="kc-card big as ${asOk ? "" : "locked"}"><span class="kc-art" style="background-image:url('${esc(fotoAS(id))}')"></span><span class="kc-rar">⭐ Versión All Stars</span><b class="kc-name">${esc(q.name)}</b></div>` : ""}
         </div>
         <div class="kc-ficha-r">
           <p class="eyebrow">${R.icon} ${R.n}${p ? ` · ${p.emision && p.puesto <= 4 ? "Top 4" : `${p.puesto}º de ${p.de}`} en la ${esc(nombreT(C.temporadaDe(id)))}` : ""}</p>
@@ -228,9 +269,11 @@ const Cartas = (() => {
   }
 
   // Abrir un sobre: las cartas salen boca abajo y se dan la vuelta una a una (lo mejor, al final)
-  function abrirAnimado(onFin) {
+  function abrirAnimado(onFin, idx = 0) {
     if (typeof onFin !== "function") onFin = null;
     pendientesDelDia();
+    // Se puede abrir cualquiera de la cola (el elegido pasa delante)
+    if (idx > 0) { const d = data(); const [x] = d.sobres.splice(idx, 1); if (x) { d.sobres.unshift(x); save(d); } }
     const res = abrir();
     if (!res) return onFin ? onFin() : render();
     const def = C.SOBRES[res.tipo];
@@ -241,16 +284,16 @@ const Cartas = (() => {
     m.setAttribute("aria-label", def.n);
     m.innerHTML = `
       <div class="kc-pack-in">
-        <p class="eyebrow">${def.icon} ${esc(def.n)}</p>
-        <div class="kc-pack-row">${res.cartas.map((c, i) => {
+        <div class="kc-pack-head" style="--c1:${def.color};--c2:${def.color2}"><span>${def.icon}</span><b>${esc(def.n)}</b>${res.temporada ? `<small>Todas de la ${esc(nombreT(res.temporada))}</small>` : ""}</div>
+        <div class="kc-pack-row ${res.cartas.length > 8 ? "many" : ""}">${res.cartas.map((c, i) => {
           const q = reina(c.id), R = C.RAREZAS[c.rareza];
           const tag = c.nueva ? `<span class="kc-tag new">¡NUEVA!</span>` : c.asNueva ? `<span class="kc-tag as">⭐ All Stars</span>` : c.sube ? `<span class="kc-tag up">¡Nivel ${c.sube}!</span>` : c.rud ? `<span class="kc-tag rud">+${c.rud} 💵</span>` : `<span class="kc-tag">+1 copia</span>`;
           return `<button class="kc-flip r-${c.rareza} ${c.as ? "as" : ""}" style="--rc:${R.color};--i:${i}" aria-label="Carta ${i + 1}">
             <span class="kc-back">🃏</span>
-            <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${c.as ? "⭐ All Stars" : `${R.icon} ${R.n}`}</span><b class="kc-name">${esc(q.name)}</b>${tag}</span>
+            <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(c.as ? fotoAS(c.id) : q.portrait || "")}')"></span><span class="kc-rar">${c.as ? "⭐ All Stars" : `${R.icon} ${R.n}`}</span><b class="kc-name">${esc(q.name)}</b>${tag}</span>
           </button>`;
         }).join("")}</div>
-        <div class="row"><button class="btn btn-ghost" id="kc-all">Darles la vuelta</button><button class="btn btn-primary" id="kc-done" hidden>${pend() ? `Abrir el siguiente (${pend()})` : "Listo"}</button></div>
+        <div class="row"><button class="btn btn-ghost" id="kc-all">Darles la vuelta</button><button class="btn btn-primary" id="kc-done" hidden>${onFin && pend() ? `Abrir el siguiente (${pend()})` : "Listo"}</button></div>
       </div>`;
     document.body.appendChild(m);
     const flips = [...m.querySelectorAll(".kc-flip")];
@@ -264,7 +307,8 @@ const Cartas = (() => {
     };
     flips.forEach((f) => (f.onclick = () => flip(f)));
     m.querySelector("#kc-all").onclick = () => flips.forEach((f, i) => setTimeout(() => flip(f), i * 260));
-    m.querySelector("#kc-done").onclick = () => { m.remove(); if (pend()) return abrirAnimado(onFin); if (onFin) onFin(); else render(); };
+    // Desde el centro se vuelve a la cola (eliges el siguiente); desde la sala del multijugador se abren todos seguidos
+    m.querySelector("#kc-done").onclick = () => { m.remove(); if (onFin && pend()) return abrirAnimado(onFin); if (onFin) onFin(); else render(); };
     m.querySelector("#kc-all").focus();
   }
 
@@ -280,5 +324,5 @@ const Cartas = (() => {
 
   /** Abre los sobres pendientes en una ventana (desde cualquier pantalla) y luego llama a `fin`. */
   const abrirSobres = (fin) => { migrar(); abrirAnimado(fin || null); };
-  return { abrirSobres, tiene, rareza, nivelDe, libres, totales, dar, abrir, mejorar, open, render, puntosDe: (id) => ({ ...(data().puntos[id] || {}) }), migrar, pendientes: () => { pendientesDelDia(); return pend(); }, tieneAlguna, recargar: () => { D = null; } };
+  return { gratisFalta, reloj, abrirSobres, tiene, rareza, nivelDe, libres, totales, dar, abrir, mejorar, open, render, puntosDe: (id) => ({ ...(data().puntos[id] || {}) }), migrar, pendientes: () => { pendientesDelDia(); return pend(); }, tieneAlguna, recargar: () => { D = null; } };
 })();

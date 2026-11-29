@@ -1,7 +1,7 @@
 // Barra del menú: tu cuenta, tus rudollars y lipsticks, Hall of Fame, logros y ajustes.
 import { useEffect, useState } from "react";
 // El Hall of Fame es el de la versión clásica (con sus pestañas y las Reinas reinantes), dentro de un marco
-import { openHistoria, sobresPendientes } from "../game/historia";
+import { openHistoria, sobresInfo } from "../game/historia";
 import { useGame, setMuted } from "../store";
 import { signIn, signOut, refreshAcct, localBoard, worldTop, playerName, setPlayerName, storyWins, type TopRow } from "../game/cuenta";
 import type { TrackSnap } from "../game/track";
@@ -18,7 +18,11 @@ export function MenuBar() {
   const acct = useGame((s) => s.acct);
   const [panel, setPanel] = useState<Panel>(null);
   const [menu, setMenu] = useState(false);
-  const sobres = sobresPendientes();
+  // Sobres por abrir y la cuenta atrás del gratis (se repinta cada segundo)
+  const [, tic] = useState(0);
+  useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const { pendientes: sobres, falta } = sobresInfo();
+  const reloj = (ms: number) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
   useEffect(() => { refreshAcct(); }, []);
   const toggle = (p: Panel) => setPanel(panel === p ? null : p);
   return (
@@ -31,6 +35,7 @@ export function MenuBar() {
         <div className="nx-topbar-r">
           <span className="nx-chip" title="Rudollars (modo normal)">💵 {rudollars().toLocaleString("es-ES")}</span>
           <span className="nx-chip" title="Lipsticks (multijugador)">💄 {sequins().toLocaleString("es-ES")}</span>
+          <button className={`nx-chip nx-gratis ${falta ? "" : "ready"}`} title={falta ? "Siguiente sobre gratis" : "Tienes un sobre gratis listo"} onClick={() => openHistoria("cartas")}>🎁 {falta ? reloj(falta) : "¡Listo!"}</button>
           <button className="nx-round nx-cartas" aria-label={`Centro de mejoras${sobres ? `: ${sobres} ${sobres === 1 ? "sobre" : "sobres"} por abrir` : ""}`} title="Centro de mejoras (cartas)" onClick={() => openHistoria("cartas")}>🃏{sobres > 0 && <span className="nx-badge">{sobres}</span>}</button>
           <button className="nx-round nx-wide-only" aria-label="Hall of Fame" title="Hall of Fame" onClick={() => openHistoria("fama")}>🏆</button>
           <button className="nx-round nx-wide-only" aria-label="Logros" title="Logros" onClick={() => toggle("logros")}>🎖️</button>

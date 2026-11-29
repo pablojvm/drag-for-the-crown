@@ -27,14 +27,17 @@ export function historiaGuardada(): { ep: number } | null {
     return d && typeof d === "object" && d.queen && d.season ? { ep: Number(d.ep) || 0 } : null;
   } catch { return null; }
 }
-/** Sobres por abrir en el centro de mejoras (incluidos el de bienvenida y el del día, si tocan). */
-export function sobresPendientes(): number {
+/** Sobres por abrir en el centro de mejoras y cuánto falta para el gratis (ms; 0 = listo). Cada 8 horas desde que abres el anterior. */
+export function sobresInfo(): { pendientes: number; falta: number } {
   try {
     const d = JSON.parse(localStorage.getItem("dftc-cartas") || "null") || {};
-    const hoy = new Date().toLocaleDateString("sv");
-    return (Array.isArray(d.sobres) ? d.sobres.length : 0) + (d.bienvenida ? 0 : 1) + (d.diario === hoy ? 0 : 1);
-  } catch { return 0; }
+    const cola = Array.isArray(d.sobres) ? d.sobres : [];
+    const gratisEnCola = cola.some((x: { gratis?: boolean }) => x && x.gratis);
+    const falta = gratisEnCola ? 0 : Math.max(0, (Number(d.gratisEn) || 0) - Date.now());
+    return { pendientes: cola.length + (d.bienvenida ? 0 : 1) + (!gratisEnCola && !falta ? 1 : 0), falta };
+  } catch { return { pendientes: 0, falta: 0 }; }
 }
+export const sobresPendientes = () => sobresInfo().pendientes;
 export function hasHistoria(): boolean {
   return !!historiaGuardada();
 }

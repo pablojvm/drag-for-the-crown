@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rarezaDe, nivel, cartasPara, puntos, abrirSobre, bolsa, allStarsDe, COPIAS, PIEDAD, type Rareza } from "../src/core/cartas";
+import { rarezaDe, nivel, cartasPara, puntos, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
 import { REGULARES } from "../src/core/temporada";
 import { makeRng } from "../src/core";
 
@@ -35,7 +35,7 @@ describe("cartas coleccionables", () => {
     const rnd = makeRng(3);
     const t1 = REGULARES()[0].cast;
     for (let i = 0; i < 50; i++) {
-      const { cartas } = abrirSobre("diario", { abiertas: ["es1"], sinEpica: 0, rnd });
+      const { cartas } = abrirSobre("plata", { abiertas: ["es1"], sinEpica: 0, rnd });
       cartas.forEach((c) => { expect(t1).toContain(c.id); expect(c.as).toBeFalsy(); });
     }
     expect(bolsa(["es1", "es2", "es3", "esas1"]).as.size).toBeGreaterThan(0);
@@ -47,18 +47,35 @@ describe("cartas coleccionables", () => {
       const b = abrirSobre("bienvenida", { abiertas: ["es1"], sinEpica: 0, solo: REGULARES()[0].cast, rnd });
       expect(b.cartas).toHaveLength(6);
       expect(b.cartas.some((c) => c.rareza !== "comun")).toBe(true);
-      const t = abrirSobre("temporada", { abiertas: ab, sinEpica: 0, rnd });
+      const t = abrirSobre("diamante", { abiertas: ab, sinEpica: 0, rnd });
       expect(t.cartas.some((c) => c.rareza === "epica" || c.rareza === "legendaria")).toBe(true);
-      const p = abrirSobre("diario", { abiertas: ab, sinEpica: PIEDAD - 1, rnd });
+      const p = abrirSobre("plata", { abiertas: ab, sinEpica: PIEDAD - 1, rnd });
       expect(p.cartas.some((c) => c.rareza === "epica" || c.rareza === "legendaria")).toBe(true);
       expect(p.sinEpica).toBe(0);
     }
+  });
+  it("tipos de sobre: cuántas cartas y su mínimo asegurado; el pelucón gigante, todo de una temporada", () => {
+    const rnd = makeRng(11);
+    const ab = ["es1", "es2", "es3", "es4", "es5"];
+    const rank = ["comun", "rara", "epica", "legendaria"];
+    for (const t of ["plata", "oro", "diamante", "corona", "gigante"] as Sobre[]) for (let i = 0; i < 20; i++) {
+      const r = abrirSobre(t, { abiertas: ab, sinEpica: 0, rnd });
+      expect(r.cartas).toHaveLength(SOBRES[t].cartas);
+      const min = SOBRES[t].minimo;
+      if (min) expect(r.cartas.some((c) => rank.indexOf(c.rareza) >= rank.indexOf(min))).toBe(true);
+      if (t === "gigante") { const T = REGULARES().find((x) => x.id === r.temporada)!; r.cartas.forEach((c) => expect(T.cast).toContain(c.id)); }
+    }
+    const seen = new Set(Array.from({ length: 200 }, () => premio("reto", rnd)));
+    expect([...seen].sort()).toEqual(["diamante", "oro", "plata"]);
+    expect(premio("minirreto", rnd)).toBe("plata");
+    expect(sobreDeAntes("diario")).toBe("plata");
+    expect(sobreDeAntes("temporada")).toBe("diamante");
   });
   it("al abrirse una temporada, una de sus reinas va asegurada", () => {
     const rnd = makeRng(5);
     const t2 = REGULARES()[1].cast;
     for (let i = 0; i < 20; i++) {
-      const { cartas } = abrirSobre("temporada", { abiertas: ["es1", "es2"], sinEpica: 0, asegura: t2, rnd });
+      const { cartas } = abrirSobre("diamante", { abiertas: ["es1", "es2"], sinEpica: 0, asegura: t2, rnd });
       expect(cartas.some((c) => t2.includes(c.id))).toBe(true);
     }
   });
