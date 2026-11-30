@@ -17,26 +17,37 @@ export function temporadaDe(id: string): string | null {
   const t = REGULARES().find((x) => x.cast.includes(id));
   return t ? t.id : null;
 }
-/** Su puesto en esa temporada (1 = ganadora). En una temporada en emisión, el top 4 aún no tiene puesto fijo. */
+/** Puesto en una temporada (1 = ganadora). En una temporada en emisión, el top 4 aún no tiene puesto fijo. */
+const puestoEn = (t: { cast: string[]; enEmision?: boolean }, id: string) => ({ puesto: t.cast.length - t.cast.indexOf(id), de: t.cast.length, emision: !!t.enEmision });
+/** Su puesto en su temporada original. */
 export function puestoDe(id: string): { puesto: number; de: number; emision: boolean } | null {
   const t = REGULARES().find((x) => x.cast.includes(id));
-  if (!t) return null;
-  return { puesto: t.cast.length - t.cast.indexOf(id), de: t.cast.length, emision: !!t.enEmision };
+  return t ? puestoEn(t, id) : null;
 }
 /**
- * Rareza según el puesto en su temporada original: la ganadora, legendaria; del 2º al 4º, épica;
- * del resto, la mitad alta rara y la otra mitad común. En emisión, el top 4 es épico hasta que haya ganadora.
+ * Rareza según el puesto: la ganadora, legendaria; del 2º al 4º, épica; del resto, la mitad alta rara y la otra
+ * mitad común. En emisión, el top 4 es épico hasta que haya ganadora.
  */
-export function rarezaDe(id: string): Rareza {
-  const p = puestoDe(id);
+function rarezaPorPuesto(p: { puesto: number; de: number; emision: boolean } | null): Rareza {
   if (!p) return "comun";
   if (p.puesto === 1 && !p.emision) return "legendaria";
   if (p.puesto <= 4) return "epica";
   const resto = p.de - 4;
   return p.puesto <= 4 + Math.ceil(resto / 2) ? "rara" : "comun";
 }
+/** Rareza de su carta normal (por su puesto en su temporada original). */
+export const rarezaDe = (id: string): Rareza => rarezaPorPuesto(puestoDe(id));
 /** Los All Stars en los que estuvo (tiene carta «versión All Stars»). */
 export const allStarsDe = (id: string) => ALLSTARS().filter((t) => t.cast.includes(id)).map((t) => t.id);
+/** Su mejor All Stars (el de mejor puesto) y su puesto ahí. */
+export function puestoAS(id: string): { temporada: string; puesto: number; de: number; emision: boolean } | null {
+  const ps = ALLSTARS().filter((t) => t.cast.includes(id)).map((t) => ({ temporada: t.id, ...puestoEn(t, id) }));
+  return ps.sort((a, b) => ORDEN_RAREZA.indexOf(rarezaPorPuesto(b)) - ORDEN_RAREZA.indexOf(rarezaPorPuesto(a)) || a.puesto - b.puesto)[0] || null;
+}
+/** Rareza de su carta versión All Stars: la misma regla, con su puesto en el All Stars (la ganadora, legendaria). */
+export const rarezaAS = (id: string): Rareza => rarezaPorPuesto(puestoAS(id));
+/** Rareza de una carta (normal o All Stars). */
+export const rarezaCarta = (id: string, as?: boolean): Rareza => (as ? rarezaAS(id) : rarezaDe(id));
 
 /** Copias que hacen falta (además de la primera) para pasar a los niveles 2, 3, 4 y 5. */
 export const COPIAS: Record<Rareza, number[]> = {
@@ -64,8 +75,11 @@ export function nivel(rareza: Rareza, cartas: number): { nivel: number; llevo: n
 }
 /** Cartas necesarias para llegar a un nivel. */
 export const cartasPara = (rareza: Rareza, lv: number) => (lv <= 0 ? 0 : 1 + COPIAS[rareza].slice(0, lv - 1).reduce((t, c) => t + c, 0));
-/** Puntos de mejora: uno por nivel a partir del 2, y uno más con la carta «versión All Stars». */
-export const puntos = (lv: number, cartaAS: boolean) => Math.max(0, lv - 1) + (cartaAS && lv > 0 ? 1 : 0);
+/**
+ * Puntos de mejora de una reina: uno por cada nivel de su carta normal a partir del 2, y los de su carta All Stars
+ * (que es otra carta, con su propio nivel: uno al conseguirla y otro por cada nivel más).
+ */
+export const puntos = (lv: number, lvAS = 0) => Math.max(0, lv - 1) + Math.max(0, lvAS);
 
 // ------------------------------ Sobres ------------------------------
 export type Sobre = "bienvenida" | "plata" | "oro" | "diamante" | "corona" | "gigante";
@@ -100,19 +114,18 @@ export const sobreDeAntes = (t: string): Sobre => (({ diario: "plata", minirreto
 export const PROB: Record<Rareza, number> = { comun: 0.6, rara: 0.28, epica: 0.1, legendaria: 0.02 };
 /** Con tantos sobres seguidos sin épica, el siguiente la trae seguro. */
 export const PIEDAD = 10;
-/** Probabilidad de que una carta de una reina que fue a un All Stars salga en su versión All Stars (si ese All Stars está abierto). */
-export const PROB_AS = 0.25;
 
 export interface Carta { id: string; rareza: Rareza; as?: boolean }
 
-/** Las reinas que pueden salir: las de las temporadas abiertas. Las «versión All Stars», si ese All Stars está abierto. */
+/** Una carta que puede salir: una reina, normal o en su versión All Stars. */
+interface Entrada { id: string; as?: boolean }
+/** Las cartas que pueden salir: las de las temporadas abiertas, y las versiones All Stars de los All Stars abiertos. */
 export function bolsa(abiertas: string[]): { reinas: string[]; as: Set<string> } {
   const ab = new Set(abiertas);
   const reinas = [...new Set(REGULARES().filter((t) => ab.has(t.id)).flatMap((t) => t.cast))];
   const as = new Set(ALLSTARS().filter((t) => ab.has(t.id)).flatMap((t) => t.cast).filter((q) => reinas.includes(q)));
   return { reinas, as };
 }
-
 function sacaRareza(rnd: () => number, minimo?: Rareza): Rareza {
   const desde = minimo ? ORDEN_RAREZA.indexOf(minimo) : 0;
   const ops = ORDEN_RAREZA.slice(desde);
@@ -137,16 +150,21 @@ export interface Abrir {
 export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: number; temporada?: string } {
   const def = SOBRES[tipo];
   const B = bolsa(o.abiertas);
-  let pool = o.solo && o.solo.length ? o.solo.slice() : B.reinas;
-  // Pelucón gigante: todas de una misma temporada (de las abiertas, al azar)
+  const todas = (): Entrada[] => [...B.reinas.map((id) => ({ id })), ...[...B.as].map((id) => ({ id, as: true }))];
+  let pool: Entrada[] = o.solo && o.solo.length ? o.solo.map((id) => ({ id })) : todas();
+  // Pelucón gigante: todas de una misma temporada (de las abiertas, al azar; si es un All Stars, sus versiones All Stars)
   let temporada: string | undefined;
   if (tipo === "gigante" && !(o.solo && o.solo.length)) {
-    const ts = REGULARES().filter((t) => o.abiertas.includes(t.id));
-    if (ts.length) { const t = ts[Math.floor(o.rnd() * ts.length)]; temporada = t.id; pool = t.cast.slice(); }
+    const ts = [...REGULARES(), ...ALLSTARS()].filter((t) => o.abiertas.includes(t.id));
+    if (ts.length) {
+      const t = ts[Math.floor(o.rnd() * ts.length)];
+      temporada = t.id;
+      pool = t.franchise === "esas" ? t.cast.map((id) => ({ id, as: true })) : t.cast.map((id) => ({ id }));
+    }
   }
-  if (!pool.length) pool = B.reinas.length ? B.reinas : REGULARES()[0].cast.slice();
-  const porRareza = (r: Rareza) => pool.filter((q) => rarezaDe(q) === r);
-  // Si no hay reinas de esa rareza en la bolsa, se baja (o se sube) a la más cercana que haya
+  if (!pool.length) pool = todas().length ? todas() : REGULARES()[0].cast.map((id) => ({ id }));
+  const porRareza = (r: Rareza) => pool.filter((e) => rarezaCarta(e.id, e.as) === r);
+  // Si no hay cartas de esa rareza en la bolsa, se baja (o se sube) a la más cercana que haya
   const conRareza = (r: Rareza): Rareza => {
     if (porRareza(r).length) return r;
     const i = ORDEN_RAREZA.indexOf(r);
@@ -160,8 +178,8 @@ export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: 
     const min = i === 0 ? (piedad ? "epica" : def.minimo) : undefined;
     const r = conRareza(sacaRareza(o.rnd, min));
     const ops = porRareza(r);
-    const id = ops[Math.floor(o.rnd() * ops.length)];
-    cartas.push({ id, rareza: rarezaDe(id), as: B.as.has(id) && o.rnd() < PROB_AS ? true : undefined });
+    const e = ops[Math.floor(o.rnd() * ops.length)];
+    cartas.push({ id: e.id, rareza: rarezaCarta(e.id, e.as), ...(e.as ? { as: true } : {}) });
   }
   // Temporada recién abierta: una de sus reinas, asegurada (para poder jugarla)
   if (o.asegura && o.asegura.length) {

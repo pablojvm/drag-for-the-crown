@@ -3419,3 +3419,9 @@ body.portrait .kc-modal .kc-ficha.con-as.story-card { max-width: 1040px !importa
 .kc-pack-row.many { gap: 10px; }
 .kc-pack-row.many .kc-flip { width: 116px; }
 .kc-pack-row.many .kc-name { font-size: 12px; }
+/* Versión All Stars: otra carta, con su rareza y su nivel */
+.kc-as { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 99px; }
+.kc-as.on { background: var(--ac); color: #fff; filter: none; opacity: 1; font-size: 13px; }
+.kc-as small { font: 700 11px Poppins, sans-serif; }
+.kc-ficha-l .kc-card .kc-prog { margin-top: 2px; }
+.kc-ficha-l .kc-card.as { background: linear-gradient(160deg, #ffe3f1, #fff8d6); }

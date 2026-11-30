@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { rarezaDe, nivel, cartasPara, puntos, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
-import { REGULARES } from "../src/core/temporada";
+import { rarezaAS, puestoAS, rarezaDe, nivel, cartasPara, puntos, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
+import { REGULARES, ALLSTARS } from "../src/core/temporada";
 import { makeRng } from "../src/core";
 
 describe("cartas coleccionables", () => {
@@ -15,6 +15,17 @@ describe("cartas coleccionables", () => {
       expect(r[0]).toBe("comun");
     }
   });
+  it("la versión All Stars es otra carta, con la rareza de su puesto en el All Stars (la ganadora, legendaria)", () => {
+    for (const t of ALLSTARS()) {
+      const n = t.cast.length;
+      if (!t.enEmision) { const w = t.cast[n - 1]; expect(puestoAS(w)!.puesto).toBe(1); expect(rarezaAS(w)).toBe("legendaria"); }
+      expect(t.cast.slice(n - 4, n - 1).every((q) => ["epica", "legendaria"].includes(rarezaAS(q)))).toBe(true);
+    }
+    const rnd = makeRng(4);
+    let as = 0;
+    for (let i = 0; i < 60; i++) abrirSobre("diamante", { abiertas: ["es1", "es2", "es3", "esas1"], sinEpica: 0, rnd }).cartas.forEach((c) => { if (c.as) { as++; expect(c.rareza).toBe(rarezaAS(c.id)); } });
+    expect(as).toBeGreaterThan(0);
+  });
   it("las de un All Stars tienen además su versión All Stars", () => {
     expect(REGULARES().flatMap((t) => t.cast).filter((q) => allStarsDe(q).length).length).toBeGreaterThan(10);
   });
@@ -27,9 +38,10 @@ describe("cartas coleccionables", () => {
       expect(nivel(r, cartasPara(r, 2) - 1).nivel).toBe(1);
     }
     expect(cartasPara("comun", 5)).toBe(1 + COPIAS.comun.reduce((a, b) => a + b, 0));
-    expect(puntos(5, false)).toBe(4);
-    expect(puntos(5, true)).toBe(5);
-    expect(puntos(0, true)).toBe(0);
+    expect(puntos(5, 0)).toBe(4);
+    expect(puntos(5, 1)).toBe(5);
+    expect(puntos(5, 5)).toBe(9);
+    expect(puntos(0, 0)).toBe(0);
   });
   it("solo salen reinas de temporadas abiertas, y la versión All Stars solo con ese All Stars abierto", () => {
     const rnd = makeRng(3);

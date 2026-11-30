@@ -422,8 +422,8 @@ const UI = (() => {
         (() => {
           // Cartas: el nivel de la reina da los puntos para mejorar
           const R = DFTC.cartas.RAREZAS[Cartas.rareza(q.id)], lv = Cartas.nivelDe(q.id), lib = Cartas.libres(q.id);
-          if (!lv.nivel) return `<p class="wallet-line">🔒 ${R.icon} Carta ${esc(R.n.toLowerCase())}: aún no la tienes. Consíguela en los sobres del <button class="link-btn" id="det-cartas">centro de mejoras 🃏</button></p>`;
-          return `<p class="wallet-line">${R.icon} ${esc(R.n)} · nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el siguiente`} · ${normal ? (lib ? `🎯 <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para mejorar` : "sin puntos libres") : "💡 los puntos se reparten en las temporadas normales"} · <button class="link-btn" id="det-cartas">Ver cartas 🃏</button></p>`;
+          if (!Cartas.tiene(q.id)) return `<p class="wallet-line">🔒 ${R.icon} Carta ${esc(R.n.toLowerCase())}: aún no la tienes. Consíguela en los sobres del <button class="link-btn" id="det-cartas">centro de mejoras 🃏</button></p>`;
+          return `<p class="wallet-line">${R.icon} ${esc(R.n)} · ${lv.nivel ? `nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el siguiente`}` : "⭐ con su versión All Stars"} · ${normal ? (lib ? `🎯 <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para mejorar` : "sin puntos libres") : "💡 los puntos se reparten en las temporadas normales"} · <button class="link-btn" id="det-cartas">Ver cartas 🃏</button></p>`;
         })() +
         `<p class="wallet-line">${P.fort ? `${P.fort.icon} Fortaleza: <b>${esc(P.fort.n)}</b> · ${esc(P.fort.d)}` : ""}</p>` +
         (P.titles.length ? `<p class="wallet-line">👑 Coronas en historia: <b>${P.titles.map(esc).join(", ")}</b></p>` : "");
