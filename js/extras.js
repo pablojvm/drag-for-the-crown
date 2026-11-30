@@ -27,18 +27,14 @@ const Rudollars = {
     document.querySelectorAll(".rudollars").forEach((el) => (el.textContent = this.balance.toLocaleString("es-ES")));
   },
 };
-// Mejoras de reina: +1 a una habilidad (hasta 2 por habilidad) con los puntos que dan los niveles de su carta (js/cartas.js).
-// Las de antes (compradas con rudollars) se convirtieron en niveles al llegar las cartas.
+// Mejoras de reina: el nivel de su carta (js/cartas.js) sube todas sus estadísticas a la vez. Ya no hay mejoras
+// sueltas por habilidad (las de antes se convirtieron en niveles al llegar las cartas).
 const Mejoras = {
-  of(id) { return typeof Cartas !== "undefined" ? Cartas.puntosDe(id) : {}; },
+  of() { return {}; },
   cost() { return 0; },
-  can(id, k, valor) { return typeof Cartas !== "undefined" && Cartas.libres(id) > 0 && (this.of(id)[k] || 0) < 2 && valor < 10; },
-  buy(id, k, valor) {
-    if (!this.can(id, k, valor) || !Cartas.mejorar(id, k)) return false;
-    Achievements.unlock("armario");
-    return true;
-  },
-  apply(id, attrs) { return DFTC.conMejoras(attrs, this.of(id)); },
+  can() { return false; },
+  buy() { return false; },
+  apply(id, attrs, se) { return typeof Cartas !== "undefined" ? Cartas.aplicar(id, attrs, se) : attrs; },
 };
 // Lipsticks (multijugador): el monedero donde antes iban las lentejuelas
 const Wallet = {

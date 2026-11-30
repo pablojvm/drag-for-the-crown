@@ -404,36 +404,29 @@ const UI = (() => {
     $(".power-label").textContent = mode === "story" ? "🎭 Su carácter" : "✨ Poder especial";
     if (mode === "story" && Story.preview) {
       // Modo historia: sus atributos de historia (1-10), no las estadísticas del arcade
-      const P = Story.preview(q);
-      const up = Mejoras.of(q.id);
-      // Mejorar habilidades: solo en las temporadas normales (T1, T2...). En las demás se ven, pero no se mejoran
-      const normal = !!currentSeason && !currentSeason.special && ((currentSeason.franchise && currentSeason.franchise.id) || currentSeason.franchise) === "es";
-      // Mejoras de reina: +1 a una habilidad con rudollars (hasta 2 por habilidad)
+      // Sus estadísticas al nivel de su carta (todas suben a la vez); en verde, lo que suman los niveles
+      const P = Story.preview(q, currentSeason);
+      const nf = (v) => String(v).replace(".", ",");
       $("#det-stats").innerHTML =
         Object.entries(P.attrs)
-          .map(([k, v]) => `
+          .map(([k, v]) => {
+            const b = P.base[k];
+            return `
         <div class="stat-row story-stat">
           <span>${P.names[k]}</span>
-          <span class="pips ten">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v - (up[k] || 0) ? "on" : i < v ? "on up" : ""}"></i>`).join("")}</span>
-          <b class="stat-n">${v}</b>
-          ${locked || !normal ? "" : Mejoras.can(q.id, k, v) ? `<button class="up-btn" data-k="${k}" data-v="${v}" title="Mejorar ${esc(P.names[k])} con un punto">+1</button>` : `<span class="up-max">${(up[k] || 0) >= 2 ? "MAX" : ""}</span>`}
-        </div>`)
+          <span class="pips ten">${Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.round(b) ? "on" : i < Math.round(v) ? "on up" : ""}"></i>`).join("")}</span>
+          <b class="stat-n">${nf(v)}${v > b ? ` <small class="lv-up">+${nf(Math.round((v - b) * 10) / 10)}</small>` : ""}</b>
+        </div>`;
+          })
           .join("") +
         (() => {
-          // Cartas: el nivel de la reina da los puntos para mejorar
-          const R = DFTC.cartas.RAREZAS[Cartas.rareza(q.id)], lv = Cartas.nivelDe(q.id), lib = Cartas.libres(q.id);
+          // Cartas: su nivel sube todas sus estadísticas; se mejora en el centro de mejoras
+          const R = DFTC.cartas.RAREZAS[Cartas.rareza(q.id)], lv = Cartas.nivelJuego(q.id, currentSeason);
           if (!Cartas.tiene(q.id)) return `<p class="wallet-line">🔒 ${R.icon} Carta ${esc(R.n.toLowerCase())}: aún no la tienes. Consíguela en los sobres del <button class="link-btn" id="det-cartas">centro de mejoras 🃏</button></p>`;
-          return `<p class="wallet-line">${R.icon} ${esc(R.n)} · ${lv.nivel ? `nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el siguiente`}` : "⭐ con su versión All Stars"} · ${normal ? (lib ? `🎯 <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para mejorar` : "sin puntos libres") : "💡 los puntos se reparten en las temporadas normales"} · <button class="link-btn" id="det-cartas">Ver cartas 🃏</button></p>`;
+          return `<p class="wallet-line">${R.icon} ${esc(R.n)} · juega a <b>nivel ${lv}</b> · <button class="link-btn" id="det-cartas">Subir de nivel en el centro de mejoras 🃏</button></p>`;
         })() +
         `<p class="wallet-line">${P.fort ? `${P.fort.icon} Fortaleza: <b>${esc(P.fort.n)}</b> · ${esc(P.fort.d)}` : ""}</p>` +
         (P.titles.length ? `<p class="wallet-line">👑 Coronas en historia: <b>${P.titles.map(esc).join(", ")}</b></p>` : "");
-      $("#det-stats").querySelectorAll(".up-btn").forEach((b) =>
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (Mejoras.buy(q.id, b.dataset.k, +b.dataset.v)) { Music.sfx("coin"); Toast.show("💪 ¡Mejorada!", `${q.name} · ${P.names[b.dataset.k]} +1`); openDetails(q); }
-          else Toast.show("Sin puntos libres", "Consigue más copias de su carta en los sobres para subirla de nivel");
-        }),
-      );
       const dc = $("#det-cartas");
       if (dc) dc.addEventListener("click", (e) => { e.stopPropagation(); Cartas.open(); });
       $("#det-power").textContent = P.car ? P.car.n : "";

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rarezaAS, puestoAS, rarezaDe, nivel, cartasPara, puntos, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
+import { rarezaAS, puestoAS, rarezaDe, siguiente, mejorable, conNivel, factor, deAntes, NIVEL_MAX, ORO, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
 import { REGULARES, ALLSTARS } from "../src/core/temporada";
 import { makeRng } from "../src/core";
 
@@ -29,19 +29,26 @@ describe("cartas coleccionables", () => {
   it("las de un All Stars tienen además su versión All Stars", () => {
     expect(REGULARES().flatMap((t) => t.cast).filter((q) => allStarsDe(q).length).length).toBeGreaterThan(10);
   });
-  it("niveles: la primera carta desbloquea y las copias suben de nivel hasta el 5", () => {
+  it("niveles como Clash Royale: se mejora la reina entera gastando copias y rudollars, y suben todas sus estadísticas", () => {
     for (const r of ["comun", "rara", "epica", "legendaria"] as Rareza[]) {
-      expect(nivel(r, 0).nivel).toBe(0);
-      expect(nivel(r, 1).nivel).toBe(1);
-      for (let lv = 1; lv <= 5; lv++) expect(nivel(r, cartasPara(r, lv)).nivel).toBe(lv);
-      expect(nivel(r, cartasPara(r, 5) + 30).max).toBe(true);
-      expect(nivel(r, cartasPara(r, 2) - 1).nivel).toBe(1);
+      expect(siguiente(r, 0)).toBeNull();
+      expect(siguiente(r, NIVEL_MAX)).toBeNull();
+      expect(siguiente(r, 1)).toEqual({ copias: COPIAS[r][0], oro: ORO[0] });
+      expect(mejorable(r, 1, COPIAS[r][0], ORO[0])).toBe(true);
+      expect(mejorable(r, 1, COPIAS[r][0] - 1, 99999)).toBe(false);
+      expect(mejorable(r, 1, 999, ORO[0] - 1)).toBe(false);
     }
-    expect(cartasPara("comun", 5)).toBe(1 + COPIAS.comun.reduce((a, b) => a + b, 0));
-    expect(puntos(5, 0)).toBe(4);
-    expect(puntos(5, 1)).toBe(5);
-    expect(puntos(5, 5)).toBe(9);
-    expect(puntos(0, 0)).toBe(0);
+    // Las raras piden menos copias
+    expect(COPIAS.legendaria.reduce((a, b) => a + b, 0)).toBeLessThan(COPIAS.comun.reduce((a, b) => a + b, 0));
+    expect(factor(1)).toBe(1);
+    const a = conNivel({ baile: 8, canto: 4 }, 5);
+    expect(a.baile).toBeGreaterThan(8);
+    expect(a.canto).toBeGreaterThan(4);
+    expect(conNivel({ baile: 8 }, 1).baile).toBe(8);
+    // Del sistema de antes: se conserva el nivel y las copias sueltas
+    expect(deAntes("comun", 0)).toEqual({ nivel: 0, copias: 0 });
+    expect(deAntes("comun", 1)).toEqual({ nivel: 1, copias: 0 });
+    expect(deAntes("comun", 4)).toEqual({ nivel: 2, copias: 1 });
   });
   it("solo salen reinas de temporadas abiertas, y la versión All Stars solo con ese All Stars abierto", () => {
     const rnd = makeRng(3);

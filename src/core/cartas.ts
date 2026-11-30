@@ -49,37 +49,51 @@ export const rarezaAS = (id: string): Rareza => rarezaPorPuesto(puestoAS(id));
 /** Rareza de una carta (normal o All Stars). */
 export const rarezaCarta = (id: string, as?: boolean): Rareza => (as ? rarezaAS(id) : rarezaDe(id));
 
-/** Copias que hacen falta (además de la primera) para pasar a los niveles 2, 3, 4 y 5. */
+// ------------------------------ Niveles (como Clash Royale) ------------------------------
+// La reina entera sube de nivel: al mejorar se gastan copias y rudollars, y suben todas sus estadísticas a la vez.
+export const NIVEL_MAX = 10;
+/** Copias que se gastan para pasar del nivel N al N+1 (índice 0: del 1 al 2). Las raras necesitan menos. */
 export const COPIAS: Record<Rareza, number[]> = {
-  comun: [2, 4, 6, 10],
-  rara: [2, 3, 5, 8],
-  epica: [1, 2, 4, 6],
-  legendaria: [1, 2, 3, 5],
+  comun: [2, 4, 6, 10, 15, 20, 30, 40, 50],
+  rara: [1, 2, 4, 6, 10, 15, 20, 25, 30],
+  epica: [1, 1, 2, 4, 6, 8, 10, 15, 20],
+  legendaria: [1, 1, 1, 2, 3, 4, 6, 8, 10],
 };
-export const NIVEL_MAX = 5;
-/** Cada habilidad se puede subir como mucho dos veces. */
-export const TOPE_HABILIDAD = 2;
-/** Rudollars por cada copia que sobra cuando la reina ya está al máximo. */
+/** Rudollars de cada mejora (igual para todas las rarezas). */
+export const ORO = [50, 100, 250, 500, 1000, 1800, 3000, 5000, 8000];
+/** Cuánto suben todas sus estadísticas por cada nivel por encima del 1. */
+export const BONO_NIVEL = 0.05;
+/** Rudollars por cada copia que llega cuando la carta ya está al máximo. */
 export const SOBRANTE: Record<Rareza, number> = { comun: 40, rara: 80, epica: 160, legendaria: 320 };
 
-/** Nivel con tantas cartas (0 = bloqueada), y cuántas lleva hacia el siguiente. */
-export function nivel(rareza: Rareza, cartas: number): { nivel: number; llevo: number; faltan: number; max: boolean } {
-  if (cartas <= 0) return { nivel: 0, llevo: 0, faltan: 1, max: false };
-  let lv = 1, resto = cartas - 1;
-  for (const c of COPIAS[rareza]) {
-    if (resto < c) return { nivel: lv, llevo: resto, faltan: c, max: false };
-    resto -= c;
-    lv++;
-  }
-  return { nivel: lv, llevo: 0, faltan: 0, max: true };
+/** Lo que pide la siguiente mejora (null si ya está al máximo o bloqueada). */
+export function siguiente(rareza: Rareza, lv: number): { copias: number; oro: number } | null {
+  if (lv <= 0 || lv >= NIVEL_MAX) return null;
+  return { copias: COPIAS[rareza][lv - 1], oro: ORO[lv - 1] };
 }
-/** Cartas necesarias para llegar a un nivel. */
-export const cartasPara = (rareza: Rareza, lv: number) => (lv <= 0 ? 0 : 1 + COPIAS[rareza].slice(0, lv - 1).reduce((t, c) => t + c, 0));
+/** ¿Se puede mejorar ya? */
+export const mejorable = (rareza: Rareza, lv: number, copias: number, oro: number) => { const n = siguiente(rareza, lv); return !!n && copias >= n.copias && oro >= n.oro; };
+/** Multiplicador de sus estadísticas a ese nivel (nivel 1: tal cual). */
+export const factor = (lv: number) => 1 + BONO_NIVEL * Math.max(0, Math.min(NIVEL_MAX, lv) - 1);
+/** Sus estadísticas a ese nivel (todas a la vez, con un decimal). */
+export function conNivel<T extends Record<string, number>>(attrs: T, lv: number): T {
+  const f = factor(lv);
+  if (f === 1) return { ...attrs };
+  const out = { ...attrs } as Record<string, number>;
+  Object.keys(out).forEach((k) => (out[k] = Math.round(out[k] * f * 10) / 10));
+  return out as T;
+}
 /**
- * Puntos de mejora de una reina: uno por cada nivel de su carta normal a partir del 2, y los de su carta All Stars
- * (que es otra carta, con su propio nivel: uno al conseguirla y otro por cada nivel más).
+ * Del sistema de antes (copias acumuladas y niveles 1-5): el nivel que tenía se conserva y las copias que llevaba
+ * hacia el siguiente siguen ahí.
  */
-export const puntos = (lv: number, lvAS = 0) => Math.max(0, lv - 1) + Math.max(0, lvAS);
+const COPIAS_ANTES: Record<Rareza, number[]> = { comun: [2, 4, 6, 10], rara: [2, 3, 5, 8], epica: [1, 2, 4, 6], legendaria: [1, 2, 3, 5] };
+export function deAntes(rareza: Rareza, total: number): { nivel: number; copias: number } {
+  if (total <= 0) return { nivel: 0, copias: 0 };
+  let lv = 1, resto = total - 1;
+  for (const c of COPIAS_ANTES[rareza]) { if (resto < c) break; resto -= c; lv++; }
+  return { nivel: lv, copias: resto };
+}
 
 // ------------------------------ Sobres ------------------------------
 export type Sobre = "bienvenida" | "plata" | "oro" | "diamante" | "corona" | "gigante";

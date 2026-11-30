@@ -1,16 +1,28 @@
 // ------------------------------ Cartas coleccionables ------------------------------
-// Con las cartas se desbloquean las reinas (para jugar con ellas en la historia y en el multijugador) y se mejoran:
-// cada nivel da un punto para la habilidad que quieras (y la carta «versión All Stars», uno más).
+// Con las cartas se desbloquean las reinas (para jugar con ellas en la historia y en el multijugador) y se suben de
+// nivel, como en Clash Royale: todas empiezan en el nivel 1 con sus estadísticas de siempre y, al mejorar (gastando
+// copias y rudollars), suben todas sus estadísticas a la vez. La versión All Stars es otra carta con su propio nivel.
 // Las reglas (rarezas, sobres, niveles) están en src/core/cartas.ts; aquí, lo que tienes y el centro de mejoras.
 const Cartas = (() => {
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KEY = "dftc-cartas";
   const C = DFTC.cartas;
-  const blank = () => ({ v: 1, cartas: {}, as: {}, puntos: {}, sinEpica: 0, sobres: [], gratisEn: 0, bienvenida: false, migrado: false, vistas: {} });
+  // niveles/copias: carta normal; nivelesAS/copiasAS: versión All Stars. (v1 guardaba copias acumuladas en cartas/as)
+  const blank = () => ({ v: 2, niveles: {}, copias: {}, nivelesAS: {}, copiasAS: {}, sinEpica: 0, sobres: [], gratisEn: 0, bienvenida: false, migrado: false });
   const hoy = () => new Date().toLocaleDateString("sv"); // AAAA-MM-DD, en tu hora
   let D = null;
-  const load = () => (D = { ...blank(), ...(store.get(KEY, null) || {}) });
+  const load = () => (D = aV2({ ...blank(), ...(store.get(KEY, null) || {}) }));
+  // Del sistema de puntos (v1) al de niveles: se conserva el nivel que tenía cada carta y sus copias sueltas
+  function aV2(d) {
+    if (d.v >= 2 && d.niveles) return d;
+    const n = { ...blank(), ...d, v: 2, niveles: {}, copias: {}, nivelesAS: {}, copiasAS: {} };
+    Object.entries(d.cartas || {}).forEach(([id, t]) => { const x = C.deAntes(C.rarezaDe(id), Number(t) || 0); if (x.nivel) { n.niveles[id] = x.nivel; n.copias[id] = x.copias; } });
+    Object.entries(d.as || {}).forEach(([id, t]) => { const x = C.deAntes(C.rarezaAS(id), t === true ? 1 : Number(t) || 0); if (x.nivel) { n.nivelesAS[id] = x.nivel; n.copiasAS[id] = x.copias; } });
+    delete n.cartas; delete n.as; delete n.puntos;
+    store.set(KEY, n);
+    return n;
+  }
   // Se guarda el objeto que se ha cambiado (data() vuelve a leer cada vez)
   const save = (d) => store.set(KEY, d || D);
   // Siempre lo último guardado (la nube puede haber traído cartas de otro dispositivo)
@@ -29,16 +41,13 @@ const Cartas = (() => {
     const d = data();
     if (d.migrado) return;
     const crowns = store.get("dftc-story-crowns", {}) || {};
-    Object.values(crowns).forEach((c) => [c && c.queen, c && c.duo].filter(Boolean).forEach((id) => (d.cartas[id] = Math.max(d.cartas[id] || 0, 1))));
+    Object.values(crowns).forEach((c) => [c && c.queen, c && c.duo].filter(Boolean).forEach((id) => (d.niveles[id] = Math.max(d.niveles[id] || 0, 1))));
+    // Las mejoras compradas con rudollars (antes de las cartas): cada una, un nivel
     const mej = store.get("dftc-mejoras", {}) || {};
     Object.entries(mej).forEach(([id, ups]) => {
       const m = DFTC.migraAttrs ? DFTC.migraAttrs(ups || {}) : ups || {};
-      const n = Object.values(m).reduce((t, v) => t + (Number(v) || 0), 0);
-      if (!n) return;
-      const r = C.rarezaDe(id);
-      const lv = Math.min(C.NIVEL_MAX, 1 + n);
-      d.cartas[id] = Math.max(d.cartas[id] || 0, C.cartasPara(r, lv));
-      d.puntos[id] = { ...m };
+      const k = Object.values(m).reduce((t, v) => t + (Number(v) || 0), 0);
+      if (k) d.niveles[id] = Math.max(d.niveles[id] || 0, Math.min(6, 1 + k));
     });
     d.migrado = true;
     save(d);
@@ -65,17 +74,27 @@ const Cartas = (() => {
   const reloj = (ms) => { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return `${h}:${String(m).padStart(2, "0")}:${String(s2).padStart(2, "0")}`; };
 
   // (window.__todasLasCartas: solo pruebas automáticas)
-  // La carta versión All Stars es otra carta (con su rareza por su puesto en el All Stars y su propio nivel);
-  // con cualquiera de las dos, la reina está desbloqueada
-  const copiasAS = (d, id) => { const v = d.as[id]; return v === true ? 1 : Number(v) || 0; };
-  const tiene = (id) => !!window.__todasLasCartas || (data().cartas[id] || 0) > 0 || copiasAS(data(), id) > 0;
+  // Con cualquiera de sus dos cartas (normal o All Stars), la reina está desbloqueada
+  const tiene = (id) => !!window.__todasLasCartas || (data().niveles[id] || 0) > 0 || (data().nivelesAS[id] || 0) > 0;
   const rareza = (id) => C.rarezaDe(id);
-  const nivelDe = (id) => C.nivel(rareza(id), data().cartas[id] || 0);
-  const nivelAS = (id) => C.nivel(C.rarezaAS(id), copiasAS(data(), id));
-  const gastados = (id) => Object.values(data().puntos[id] || {}).reduce((t, v) => t + v, 0);
-  const totales = (id) => C.puntos(nivelDe(id).nivel, nivelAS(id).nivel);
-  const libres = (id) => Math.max(0, totales(id) - gastados(id));
-
+  /** Una carta: su nivel, las copias que tiene, lo que pide la siguiente mejora y si ya se puede. */
+  function carta(id, as) {
+    const d = data();
+    const r = as ? C.rarezaAS(id) : C.rarezaDe(id);
+    const nivel = (as ? d.nivelesAS : d.niveles)[id] || 0;
+    const copias = (as ? d.copiasAS : d.copias)[id] || 0;
+    const sig = C.siguiente(r, nivel);
+    const oro = typeof Rudollars !== "undefined" ? Rudollars.balance : 0;
+    return { rareza: r, nivel, copias, sig, max: nivel >= C.NIVEL_MAX, lista: !!sig && copias >= sig.copias, puede: C.mejorable(r, nivel, copias, oro) };
+  }
+  const nivelDe = (id) => carta(id, false);
+  const nivelAS = (id) => carta(id, true);
+  // ¿Es una temporada All Stars? (allí juega con el nivel más alto de sus dos cartas)
+  const esAS = (se) => { const t = typeof se === "string" ? (typeof seasonById === "function" ? seasonById(se) : null) : se; if (!t) return false; const f = t.franchise && (t.franchise.id || t.franchise); return f === "esas" || ["brackets", "parejas", "custom"].includes(t.special); };
+  /** El nivel con el que juega esa reina en esa temporada. */
+  const nivelJuego = (id, se) => { const d = data(); const n = d.niveles[id] || 0, a = d.nivelesAS[id] || 0; return Math.max(1, esAS(se) ? Math.max(n, a) : n || a); };
+  /** Sus estadísticas a su nivel (todas a la vez). */
+  const aplicar = (id, attrs, se) => C.conNivel(attrs, nivelJuego(id, se));
   /** Un sobre ganado (se abre en el centro de mejoras). `temporada`: la que acabas de ganar (para asegurar una reina de la que se abre). */
   function dar(origen, o = {}) {
     const d = data();
@@ -108,18 +127,16 @@ const Cartas = (() => {
     const res = C.abrirSobre(s.tipo, { abiertas: abiertas(), sinEpica: d.sinEpica, solo, asegura: s.asegura, rnd: Math.random });
     d.sinEpica = res.sinEpica;
     const out = res.cartas.map((c) => {
-      // Normal o versión All Stars: cada una con su rareza y sus copias
+      // Normal o versión All Stars: cada una con su rareza, su nivel y sus copias
       const r = C.rarezaCarta(c.id, c.as);
-      const cuenta = () => (c.as ? copiasAS(d, c.id) : d.cartas[c.id] || 0);
-      const antes = C.nivel(r, cuenta());
-      const nueva = !antes.nivel;
+      const N = c.as ? d.nivelesAS : d.niveles, P = c.as ? d.copiasAS : d.copias;
+      const nueva = !N[c.id];
       let rud = 0;
-      // Al máximo, las copias se cambian por rudollars
-      if (antes.max) rud = C.SOBRANTE[r];
-      else if (c.as) d.as[c.id] = copiasAS(d, c.id) + 1;
-      else d.cartas[c.id] = (d.cartas[c.id] || 0) + 1;
-      const despues = C.nivel(r, cuenta());
-      return { ...c, rareza: r, nueva, sube: despues.nivel > antes.nivel && !nueva ? despues.nivel : 0, rud };
+      if (nueva) N[c.id] = 1; // la primera la desbloquea (nivel 1)
+      else if (N[c.id] >= C.NIVEL_MAX) rud = C.SOBRANTE[r]; // al máximo, las copias se cambian por rudollars
+      else P[c.id] = (P[c.id] || 0) + 1;
+      const sig = C.siguiente(r, N[c.id]);
+      return { ...c, rareza: r, nueva, rud, copias: P[c.id] || 0, pide: sig ? sig.copias : 0, lista: !!sig && (P[c.id] || 0) >= sig.copias };
     });
     const rudT = out.reduce((t, c) => t + c.rud, 0);
     save(d);
@@ -127,21 +144,18 @@ const Cartas = (() => {
     return { tipo: s.tipo, gratis: !!s.gratis, temporada: res.temporada, cartas: out, rud: rudT };
   }
 
-  /** Gasta un punto en una habilidad (tope: +2 por habilidad). */
-  function mejorar(id, k) {
+  /** Sube de nivel una carta: gasta sus copias y los rudollars. */
+  function mejorar(id, as) {
+    const c = carta(id, as);
+    if (!c.puede || !Rudollars.spend(c.sig.oro)) return false;
     const d = data();
-    if (!libres(id) || ((d.puntos[id] || {})[k] || 0) >= C.TOPE_HABILIDAD) return false;
-    d.puntos[id] = { ...(d.puntos[id] || {}), [k]: ((d.puntos[id] || {})[k] || 0) + 1 };
+    const N = as ? d.nivelesAS : d.niveles, P = as ? d.copiasAS : d.copias;
+    N[id] = c.nivel + 1;
+    P[id] = Math.max(0, (P[id] || 0) - c.sig.copias);
     save(d);
+    if (typeof Achievements !== "undefined") Achievements.unlock("armario");
     return true;
   }
-  /** Devuelve los puntos de una reina para repartirlos de nuevo. */
-  function reiniciar(id) {
-    const d = data();
-    delete d.puntos[id];
-    save(d);
-  }
-
   // ------------------------------ Centro de mejoras ------------------------------
   let filtroT = "all", filtroR = "all", abierta = null;
   const sid = (t) => t.id;
@@ -149,7 +163,11 @@ const Cartas = (() => {
   const nombreT = (id) => (TEMPORADAS_ES.find((t) => t.id === id) || {}).name || id;
   const corto = (id) => nombreT(id).replace(/^Temporada /, "T").replace(/^All Stars /, "AS");
   const pend = () => data().sobres.length;
-  const tieneAlguna = () => Object.values(data().cartas).some((n) => n > 0);
+  const tieneAlguna = () => Object.values(data().niveles).some((n) => n > 0) || Object.values(data().nivelesAS).some((n) => n > 0);
+  const num = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+  const oroTxt = (n) => n.toLocaleString("es-ES");
+  // La barra de copias (como en Clash Royale): llena y en verde cuando ya se puede mejorar
+  const barra = (c) => c.max ? `<small>Nivel máximo</small>` : `<span class="kc-bar ${c.lista ? "full" : ""}"><i style="width:${Math.min(100, Math.round((c.copias / c.sig.copias) * 100))}%"></i><em>${c.copias}/${c.sig.copias}</em></span>`;
 
   function pintaAviso() {
     const n = pend();
@@ -158,15 +176,16 @@ const Cartas = (() => {
 
   function cartaHTML(id, i) {
     const q = reina(id), r = rareza(id), R = C.RAREZAS[r];
-    const lv = nivelDe(id), has = tiene(id), asIds = C.allStarsDe(id), lvA = nivelAS(id), asOk = lvA.nivel > 0;
-    const pr = !lv.nivel && has ? `<small>⭐ Tienes su versión All Stars</small>` : has && !lv.max ? `<span class="kc-bar"><i style="width:${Math.round((lv.llevo / lv.faltan) * 100)}%"></i></span><small>${lv.llevo}/${lv.faltan} para nivel ${lv.nivel + 1}</small>` : has ? `<small>Nivel máximo</small>` : `<small>🔒 Consigue su carta en un sobre</small>`;
-    return `<button class="kc-card r-${r} ${has ? "" : "locked"}" data-id="${esc(id)}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${lv.nivel}` : ", bloqueada"}">
+    const c = nivelDe(id), has = tiene(id), asIds = C.allStarsDe(id), a = nivelAS(id);
+    const listo = (c.nivel && c.puede) || (a.nivel && a.puede);
+    const pr = !c.nivel && has ? `<small>⭐ Tienes su versión All Stars</small>` : c.nivel ? barra(c) : `<small>🔒 Consigue su carta en un sobre</small>`;
+    return `<button class="kc-card r-${r} ${has ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
       <span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span>
       <span class="kc-rar">${R.icon} ${R.n}</span>
-      ${lv.nivel ? `<span class="kc-lv">Nv ${lv.nivel}</span>` : ""}
-      ${asIds.length ? `<span class="kc-as ${asOk ? "on" : ""}" style="--ac:${C.RAREZAS[C.rarezaAS(id)].color}" title="Versión All Stars · ${esc(C.RAREZAS[C.rarezaAS(id)].n)}${asOk ? ` · nivel ${lvA.nivel}` : " · aún no la tienes"}">⭐${asOk ? `<small>${lvA.nivel}</small>` : ""}</span>` : ""}
-      ${has && libres(id) ? `<span class="kc-pts" title="Puntos sin usar">+${libres(id)}</span>` : ""}
-      <b class="kc-name">${has ? esc(q.name) : esc(q.name)}</b>
+      ${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}
+      ${asIds.length ? `<span class="kc-as ${a.nivel ? "on" : ""}" style="--ac:${C.RAREZAS[a.rareza].color}" title="Versión All Stars · ${esc(C.RAREZAS[a.rareza].n)}${a.nivel ? ` · nivel ${a.nivel}` : " · aún no la tienes"}">⭐${a.nivel ? `<small>${a.nivel}</small>` : ""}</span>` : ""}
+      ${listo ? `<span class="kc-up" title="Se puede mejorar">⬆</span>` : ""}
+      <b class="kc-name">${esc(q.name)}</b>
       <span class="kc-prog">${pr}</span>
     </button>`;
   }
@@ -221,22 +240,31 @@ const Cartas = (() => {
     tic();
   }
 
-  // Ficha de una reina: su carta, sus copias y sus habilidades (aquí se reparten los puntos)
+  // Ficha de una reina: sus dos cartas (normal y All Stars), cada una con su nivel y su botón de mejorar, y sus
+  // estadísticas a su nivel (con lo que suben en la siguiente mejora)
   function ficha(id) {
     abierta = id;
-    const q = reina(id), r = rareza(id), R = C.RAREZAS[r], lv = nivelDe(id), p = C.puestoDe(id);
-    const has = tiene(id);
-    const asIds = C.allStarsDe(id), lvA = nivelAS(id), asOk = lvA.nivel > 0, rA = C.rarezaAS(id), RA = C.RAREZAS[rA], pA = C.puestoAS(id);
-    const P = typeof Story !== "undefined" && Story.preview ? Story.preview(q) : null;
-    const up = data().puntos[id] || {};
-    const lib = libres(id);
-    const filas = P ? Object.entries(P.attrs).map(([k, v]) => `
+    const q = reina(id), r = rareza(id), R = C.RAREZAS[r], p = C.puestoDe(id);
+    const c = nivelDe(id), a = nivelAS(id), has = tiene(id);
+    const asIds = C.allStarsDe(id), RA = C.RAREZAS[a.rareza], pA = C.puestoAS(id);
+    const base = typeof Story !== "undefined" && Story.baseAttrs ? Story.baseAttrs(q) : null;
+    const lv = Math.max(1, c.nivel || a.nivel);
+    const ahora = base ? C.conNivel(base, lv) : null;
+    const luego = base && c.nivel && c.sig ? C.conNivel(base, c.nivel + 1) : null;
+    const names = typeof ATTR_NAMES !== "undefined" ? ATTR_NAMES : DFTC.ATTR_NAMES;
+    const filas = ahora ? Object.entries(ahora).map(([k, v]) => `
       <div class="stat-row story-stat">
-        <span>${esc(P.names[k])}</span>
-        <span class="pips ten">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v - (up[k] || 0) ? "on" : i < v ? "on up" : ""}"></i>`).join("")}</span>
-        <b class="stat-n">${v}</b>
-        ${has && lib && (up[k] || 0) < C.TOPE_HABILIDAD && v < 10 ? `<button class="up-btn" data-k="${k}" aria-label="Subir ${esc(P.names[k])}">+1</button>` : `<span class="up-max">${(up[k] || 0) >= C.TOPE_HABILIDAD ? "MAX" : ""}</span>`}
+        <span>${esc(names[k] || k)}</span>
+        <span class="kc-sbar"><i style="width:${Math.min(100, (v / 15) * 100)}%"></i>${luego ? `<i class="next" style="width:${Math.min(100, (luego[k] / 15) * 100)}%"></i>` : ""}</span>
+        <b class="stat-n">${num(v)}</b>
+        <span class="kc-mas">${luego && luego[k] > v ? `+${num(luego[k] - v)}` : ""}</span>
       </div>`).join("") : "";
+    const boton = (x, as) => {
+      if (!x.nivel) return `<small>🔒 Aún no la tienes</small>`;
+      if (x.max) return `<small>👑 Nivel máximo</small>`;
+      const why = x.copias < x.sig.copias ? `Faltan ${x.sig.copias - x.copias} ${x.sig.copias - x.copias === 1 ? "copia" : "copias"}` : !x.puede ? "Te faltan rudollars" : "";
+      return `<button class="btn ${x.puede ? "btn-primary" : "btn-ghost"} kc-mejorar" data-as="${as ? 1 : 0}" ${x.puede ? "" : "disabled"}>⬆ Mejorar a nivel ${x.nivel + 1}<small>💵 ${oroTxt(x.sig.oro)}${why ? ` · ${why}` : ""}</small></button>`;
+    };
     const m = document.createElement("div");
     m.className = "kc-modal";
     m.setAttribute("role", "dialog");
@@ -246,31 +274,37 @@ const Cartas = (() => {
       <div class="story-card kc-ficha r-${r} ${asIds.length ? "con-as" : ""}" style="--rc:${R.color}">
         <button class="kc-x" aria-label="Cerrar">✕</button>
         <div class="kc-ficha-l">
-          <div class="kc-card big ${lv.nivel ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${lv.nivel ? `<span class="kc-lv">Nv ${lv.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b>
-            <span class="kc-prog">${lv.nivel ? (lv.max ? "<small>Nivel máximo</small>" : `<span class="kc-bar"><i style="width:${Math.round((lv.llevo / lv.faltan) * 100)}%"></i></span><small>${lv.llevo}/${lv.faltan} para nivel ${lv.nivel + 1}</small>`) : "<small>🔒 Aún no la tienes</small>"}</span></div>
-          ${asIds.length ? `<div class="kc-card big as r-${rA} ${asOk ? "" : "locked"}" style="--rc:${RA.color}"><span class="kc-art" style="background-image:url('${esc(fotoAS(id))}')"></span><span class="kc-rar">${RA.icon} ${RA.n}</span>${asOk ? `<span class="kc-lv">Nv ${lvA.nivel}</span>` : ""}<b class="kc-name">⭐ ${esc(q.name)} · All Stars</b>
-            <span class="kc-prog">${asOk ? (lvA.max ? "<small>Nivel máximo</small>" : `<span class="kc-bar"><i style="width:${Math.round((lvA.llevo / lvA.faltan) * 100)}%"></i></span><small>${lvA.llevo}/${lvA.faltan} para nivel ${lvA.nivel + 1}</small>`) : "<small>🔒 Aún no la tienes</small>"}</span></div>` : ""}
+          <div class="kc-carta">
+            <div class="kc-card big ${c.nivel ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b><span class="kc-prog">${c.nivel ? barra(c) : ""}</span></div>
+            ${boton(c, false)}
+          </div>
+          ${asIds.length ? `<div class="kc-carta">
+            <div class="kc-card big as r-${a.rareza} ${a.nivel ? "" : "locked"}" style="--rc:${RA.color}"><span class="kc-art" style="background-image:url('${esc(fotoAS(id))}')"></span><span class="kc-rar">${RA.icon} ${RA.n}</span>${a.nivel ? `<span class="kc-lv">Nv ${a.nivel}</span>` : ""}<b class="kc-name">⭐ ${esc(q.name)} · All Stars</b><span class="kc-prog">${a.nivel ? barra(a) : ""}</span></div>
+            ${boton(a, true)}
+          </div>` : ""}
         </div>
         <div class="kc-ficha-r">
-          <p class="eyebrow">${R.icon} ${R.n}${p ? ` · ${p.emision && p.puesto <= 4 ? "Top 4" : `${p.puesto}º de ${p.de}`} en la ${esc(nombreT(C.temporadaDe(id)))}` : ""}</p>
-          <h3>${esc(q.name)}</h3>
-          ${has
-            ? `<p>Carta normal: ${lv.nivel ? `nivel <b>${lv.nivel}</b>${lv.max ? " (máximo)" : ` · ${lv.llevo}/${lv.faltan} copias para el ${lv.nivel + 1}`}` : "aún no la tienes"}</p>
-               ${asIds.length ? `<p>⭐ Versión All Stars (${RA.icon} ${esc(RA.n.toLowerCase())}${pA ? `, ${pA.emision && pA.puesto <= 4 ? "top 4" : `${pA.puesto}º de ${pA.de}`} en ${esc(nombreT(pA.temporada))}` : ""}): ${asOk ? `nivel <b>${lvA.nivel}</b>${lvA.max ? " (máximo)" : ` · ${lvA.llevo}/${lvA.faltan} copias para el ${lvA.nivel + 1}`}` : "aún no la tienes; sale en los sobres con ese All Stars abierto"}</p>` : ""}
-               <p class="muted">Cada nivel de la carta normal (a partir del 2) y cada nivel de la versión All Stars dan un punto.</p>
-               <p class="kc-lib">${lib ? `🎯 Tienes <b>${lib}</b> ${lib === 1 ? "punto" : "puntos"} para repartir` : "Sin puntos libres: consigue más copias para subir de nivel"} · cada habilidad sube hasta +${C.TOPE_HABILIDAD}</p>
-               <div class="kc-stats">${filas}</div>
-               ${gastados(id) ? `<button class="btn btn-ghost small-btn" id="kc-reset">Repartir de nuevo</button>` : ""}`
-            : `<p>🔒 Aún no tienes su carta. ${p ? `Sale en los sobres cuando tengas abierta la ${esc(nombreT(C.temporadaDe(id)))}.` : ""}</p><div class="kc-stats">${filas.replace(/<button[^>]*>\+1<\/button>/g, "")}</div>`}
+          <p class="eyebrow">${R.icon} ${R.n}${p ? ` · ${p.emision && p.puesto <= 4 ? "Top 4" : `${p.puesto}º de ${p.de}`} en la ${esc(nombreT(C.temporadaDe(id)))}` : ""}${asIds.length && pA ? ` · ⭐ ${RA.icon} ${pA.emision && pA.puesto <= 4 ? "top 4" : `${pA.puesto}º`} en ${esc(nombreT(pA.temporada))}` : ""}</p>
+          <h3>${esc(q.name)} ${has ? `<span class="kc-nivel">Nivel ${lv}</span>` : ""}</h3>
+          <p class="muted">${has
+            ? `Todas sus estadísticas suben un ${Math.round(C.BONO_NIVEL * 100)} % por cada nivel. ${luego ? "En verde, lo que suben con la siguiente mejora." : ""}${asIds.length ? " En los All Stars juega con el nivel más alto de sus dos cartas." : ""}`
+            : `🔒 Aún no tienes su carta. ${p ? `Sale en los sobres cuando tengas abierta la ${esc(nombreT(C.temporadaDe(id)))}.` : ""} Empieza en el nivel 1 con estas estadísticas.`}</p>
+          <div class="kc-stats">${filas}</div>
+          <p class="wallet-line">💵 Tienes <b class="rudollars">${oroTxt(typeof Rudollars !== "undefined" ? Rudollars.balance : 0)}</b> rudollars</p>
         </div>
       </div>`;
     const close = () => { m.remove(); abierta = null; render(); };
     m.addEventListener("click", (e) => { if (e.target === m) close(); });
     m.querySelector(".kc-x").onclick = close;
     m.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-    m.querySelectorAll(".up-btn").forEach((b) => (b.onclick = () => { if (mejorar(id, b.dataset.k)) { if (typeof Music !== "undefined") Music.sfx("coin"); m.remove(); ficha(id); } }));
-    const rs = m.querySelector("#kc-reset");
-    if (rs) rs.onclick = () => { reiniciar(id); m.remove(); ficha(id); };
+    m.querySelectorAll(".kc-mejorar").forEach((b) => (b.onclick = () => {
+      if (!mejorar(id, b.dataset.as === "1")) return;
+      if (typeof Music !== "undefined") Music.sfx("coin");
+      if (typeof Confetti !== "undefined") Confetti.burst(900);
+      if (typeof Toast !== "undefined") Toast.show(`⬆ ¡${q.name} sube de nivel!`, "Todas sus estadísticas han mejorado");
+      m.remove();
+      ficha(id);
+    }));
     document.body.appendChild(m);
     m.querySelector(".kc-x").focus();
   }
@@ -294,7 +328,7 @@ const Cartas = (() => {
         <div class="kc-pack-head" style="--c1:${def.color};--c2:${def.color2}"><span>${def.icon}</span><b>${esc(def.n)}</b>${res.temporada ? `<small>Todas de la ${esc(nombreT(res.temporada))}</small>` : ""}</div>
         <div class="kc-pack-row ${res.cartas.length > 8 ? "many" : ""}">${res.cartas.map((c, i) => {
           const q = reina(c.id), R = C.RAREZAS[c.rareza];
-          const tag = c.nueva ? `<span class="kc-tag ${c.as ? "as" : "new"}">¡NUEVA!</span>` : c.sube ? `<span class="kc-tag up">¡Nivel ${c.sube}!</span>` : c.rud ? `<span class="kc-tag rud">+${c.rud} 💵</span>` : `<span class="kc-tag">+1 copia</span>`;
+          const tag = c.nueva ? `<span class="kc-tag ${c.as ? "as" : "new"}">¡NUEVA!</span>` : c.rud ? `<span class="kc-tag rud">+${c.rud} 💵</span>` : c.lista ? `<span class="kc-tag up">⬆ ¡Mejorable! ${c.copias}/${c.pide}</span>` : `<span class="kc-tag">+1 · ${c.copias}/${c.pide}</span>`;
           return `<button class="kc-flip r-${c.rareza} ${c.as ? "as" : ""}" style="--rc:${R.color};--i:${i}" aria-label="Carta ${i + 1}">
             <span class="kc-back">🃏</span>
             <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(c.as ? fotoAS(c.id) : q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span><b class="kc-name">${c.as ? "⭐ " : ""}${esc(q.name)}${c.as ? " · All Stars" : ""}</b>${tag}</span>
@@ -331,5 +365,5 @@ const Cartas = (() => {
 
   /** Abre los sobres pendientes en una ventana (desde cualquier pantalla) y luego llama a `fin`. */
   const abrirSobres = (fin) => { migrar(); abrirAnimado(fin || null); };
-  return { gratisFalta, reloj, abrirSobres, tiene, rareza, nivelDe, libres, totales, dar, abrir, mejorar, open, render, puntosDe: (id) => ({ ...(data().puntos[id] || {}) }), migrar, pendientes: () => { pendientesDelDia(); return pend(); }, tieneAlguna, recargar: () => { D = null; } };
+  return { gratisFalta, reloj, abrirSobres, tiene, rareza, nivelDe, nivelAS, nivelJuego, aplicar, dar, abrir, mejorar, open, render, migrar, pendientes: () => { pendientesDelDia(); return pend(); }, tieneAlguna, recargar: () => { D = null; } };
 })();

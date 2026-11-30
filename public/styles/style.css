@@ -3425,3 +3425,22 @@ body.portrait .kc-modal .kc-ficha.con-as.story-card { max-width: 1040px !importa
 .kc-as small { font: 700 11px Poppins, sans-serif; }
 .kc-ficha-l .kc-card .kc-prog { margin-top: 2px; }
 .kc-ficha-l .kc-card.as { background: linear-gradient(160deg, #ffe3f1, #fff8d6); }
+/* Niveles de carta (como Clash Royale): barra de copias, botón de mejorar y estadísticas que suben */
+.kc-bar { position: relative; height: 14px; border-radius: 99px; }
+.kc-bar em { position: absolute; inset: 0; display: grid; place-items: center; font: 700 10px Poppins, sans-serif; font-style: normal; color: #2b1238; }
+.kc-bar.full i { background: linear-gradient(90deg, #2fbf71, #8be04e); }
+.kc-card.listo { box-shadow: 0 0 0 3px #2fbf71, 0 0 18px -2px #2fbf71; }
+.kc-up { position: absolute; top: 36px; left: 10px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #2fbf71; color: #fff; font-size: 14px; font-weight: 700; animation: kc-bote 1.2s ease-in-out infinite; }
+@keyframes kc-bote { 50% { transform: translateY(-3px); } }
+.kc-carta { display: grid; gap: 8px; align-content: start; }
+.kc-mejorar { display: grid; gap: 2px; padding: 10px 12px; font-size: 14px; }
+.kc-mejorar small { font: 600 11px Poppins, sans-serif; opacity: .85; text-transform: none; letter-spacing: 0; }
+.kc-mejorar[disabled] { opacity: .65; cursor: not-allowed; }
+.kc-nivel { display: inline-block; margin-left: 8px; padding: 3px 12px; border-radius: 99px; background: #3b0d4f; color: #fff; font: 700 14px Poppins, sans-serif; vertical-align: middle; }
+.kc-stats .stat-row { grid-template-columns: minmax(84px, 112px) minmax(0, 1fr) 40px 44px; }
+.kc-sbar { position: relative; height: 10px; border-radius: 99px; background: rgba(0, 0, 0, .08); overflow: hidden; }
+.kc-sbar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #ff3d9a, #ffb23d); z-index: 1; }
+.kc-sbar i.next { background: #8be04e; z-index: 0; }
+.kc-mas { font: 700 12px Poppins, sans-serif; color: #2fbf71; }
+.lv-up { font-size: 10px; color: #2fbf71; }
+@media (prefers-reduced-motion: reduce) { .kc-up { animation: none; } }

@@ -962,16 +962,18 @@
     return h % 4;
   };
   // Ficha de modo historia para la pantalla de elegir reina
-  function preview(q) {
+  // Sus estadísticas de siempre (nivel 1) y, con su carta, a su nivel (todas suben a la vez)
+  const statsBase = (q) => baseAttrs(q, Wardrobe.statsOf(q));
+  function preview(q, se) {
     const t = traitsOf(q);
-    return { attrs: Mejoras.apply(q.id, baseAttrs(q, Wardrobe.statsOf(q))), names: ATTR_NAMES, car: RASGOS.car[t.car], fort: RASGOS.fort[t.fort], titles: Nem.titles(q.id) };
+    return { attrs: Mejoras.apply(q.id, statsBase(q), se), base: statsBase(q), names: ATTR_NAMES, car: RASGOS.car[t.car], fort: RASGOS.fort[t.fort], titles: Nem.titles(q.id) };
   }
   function attrsOf(q) {
     const up = q === S.queen ? Wardrobe.statsOf(q) : q.stats;
     const st = q === S.queen ? Object.fromEntries(Object.keys(q.stats).map((k) => [k, Math.min(up[k], q.stats[k] + 1)])) : q.stats;
-    // Tu reina, con las mejoras de su carta (también en el multijugador)
-    const a = q === S.queen ? Mejoras.apply(q.id, baseAttrs(q, st)) : baseAttrs(q, st);
-    if (q === S.queen) Object.entries(DFTC.migraAttrs(S.attrGrowth)).forEach(([k, v]) => (a[k] = clamp(a[k] + v, 1, 10)));
+    // Tu reina, al nivel de su carta (también en el multijugador; en los All Stars, el de su mejor carta)
+    const a = q === S.queen ? Mejoras.apply(q.id, baseAttrs(q, st), S.season) : baseAttrs(q, st);
+    if (q === S.queen) Object.entries(DFTC.migraAttrs(S.attrGrowth)).forEach(([k, v]) => (a[k] = Math.max(1, Math.round((a[k] + v) * 10) / 10)));
     return a;
   }
   const A = (k) => attrsOf(S.queen)[k];
@@ -983,13 +985,13 @@
     const ok = Math.random() < p;
     return { ok, txt: `🎲 ${keys.map((k) => ATTR_NAMES[k]).join(" + ")} → ${ok ? "✅ te sale" : "❌ no te sale"}` };
   }
-  const attrChips = (keys) => keys.map((k) => `<span class="attr-chip">${ATTR_NAMES[k]} <b>${A(k)}</b></span>`).join("");
+  const attrChips = (keys) => keys.map((k) => `<span class="attr-chip">${ATTR_NAMES[k]} <b>${String(A(k)).replace(".", ",")}</b></span>`).join("");
   function growAttr(k) {
     if (!k) return;
     S.attrGrowth = DFTC.migraAttrs(S.attrGrowth);
     if (A(k) >= 10) return;
     S.attrGrowth[k] = (S.attrGrowth[k] || 0) + 1;
-    Toast.show(`📈 +1 en ${ATTR_NAMES[k]}`, `Ahora tienes ${A(k)}`);
+    Toast.show(`📈 +1 en ${ATTR_NAMES[k]}`, `Ahora tienes ${String(A(k)).replace(".", ",")}`);
   }
 
   // Motor genérico: una secuencia de decisiones con medidores y chequeos

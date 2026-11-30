@@ -676,5 +676,5 @@
     return out;
   }
   window.DFTC_SIM = (sid = "es1", n = 300) => { const r = simulate(sid, n); if (r) console.table(r); return r; };
-  return { start, abandon, menu, exitToMenu, openShopModal, openBoard: () => S && openBoard(), preview, _test, _finalTest, _mkTest, simulate, repetirEpisodio: repeatEpisode, mp: mpApi, lastEntryId: null };
+  return { start, abandon, menu, exitToMenu, openShopModal, openBoard: () => S && openBoard(), preview, _test, _finalTest, _mkTest, simulate, repetirEpisodio: repeatEpisode, mp: mpApi, lastEntryId: null, baseAttrs: (q) => statsBase(q) };
 })();
