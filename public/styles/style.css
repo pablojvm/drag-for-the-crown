@@ -3444,3 +3444,6 @@ body.portrait .kc-modal .kc-ficha.con-as.story-card { max-width: 1040px !importa
 .kc-mas { font: 700 12px Poppins, sans-serif; color: #2fbf71; }
 .lv-up { font-size: 10px; color: #2fbf71; }
 @media (prefers-reduced-motion: reduce) { .kc-up { animation: none; } }
+.kc-ficha.con-as.tres .kc-ficha-l { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kc-ficha.con-as.tres { grid-template-columns: 540px minmax(0, 1fr); max-width: 1180px; }
+@media (max-width: 1100px) { .kc-ficha.con-as.tres { grid-template-columns: minmax(0, 1fr); } }

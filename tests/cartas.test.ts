@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rarezaAS, puestoAS, rarezaDe, siguiente, mejorable, conNivel, factor, deAntes, NIVEL_MAX, ORO, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
+import { versionesDe, rarezaVersion, rarezaAS, puestoAS, rarezaDe, siguiente, mejorable, conNivel, factor, deAntes, NIVEL_MAX, ORO, abrirSobre, bolsa, allStarsDe, premio, sobreDeAntes, SOBRES, COPIAS, PIEDAD, type Rareza, type Sobre } from "../src/core/cartas";
 import { REGULARES, ALLSTARS } from "../src/core/temporada";
 import { makeRng } from "../src/core";
 
@@ -25,6 +25,14 @@ describe("cartas coleccionables", () => {
     let as = 0;
     for (let i = 0; i < 60; i++) abrirSobre("diamante", { abiertas: ["es1", "es2", "es3", "esas1"], sinEpica: 0, rnd }).cartas.forEach((c) => { if (c.as) { as++; expect(c.rareza).toBe(rarezaAS(c.id)); } });
     expect(as).toBeGreaterThan(0);
+  });
+  it("si repite temporada normal (The Macarena, T1 y T3), la de la otra temporada es otra carta con su rareza", () => {
+    expect(versionesDe("the-macarena")).toEqual(["es3"]);
+    expect(versionesDe("inti")).toEqual([]);
+    const rnd = makeRng(8);
+    let v = 0;
+    for (let i = 0; i < 80; i++) abrirSobre("gigante", { abiertas: ["es1", "es2", "es3"], sinEpica: 0, rnd }).cartas.forEach((c) => { if (c.v) { v++; expect(c.v).toBe("es3"); expect(c.rareza).toBe(rarezaVersion(c.id, "es3")); } });
+    expect(v).toBeGreaterThan(0);
   });
   it("las de un All Stars tienen además su versión All Stars", () => {
     expect(REGULARES().flatMap((t) => t.cast).filter((q) => allStarsDe(q).length).length).toBeGreaterThan(10);

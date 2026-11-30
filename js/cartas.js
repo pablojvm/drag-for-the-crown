@@ -9,7 +9,8 @@ const Cartas = (() => {
   const KEY = "dftc-cartas";
   const C = DFTC.cartas;
   // niveles/copias: carta normal; nivelesAS/copiasAS: versión All Stars. (v1 guardaba copias acumuladas en cartas/as)
-  const blank = () => ({ v: 2, niveles: {}, copias: {}, nivelesAS: {}, copiasAS: {}, sinEpica: 0, sobres: [], gratisEn: 0, bienvenida: false, migrado: false });
+  // nivelesV/copiasV: versiones de otra temporada normal ("es3:the-macarena")
+  const blank = () => ({ v: 2, niveles: {}, copias: {}, nivelesAS: {}, copiasAS: {}, nivelesV: {}, copiasV: {}, sinEpica: 0, sobres: [], gratisEn: 0, bienvenida: false, migrado: false });
   const hoy = () => new Date().toLocaleDateString("sv"); // AAAA-MM-DD, en tu hora
   let D = null;
   const load = () => (D = aV2({ ...blank(), ...(store.get(KEY, null) || {}) }));
@@ -28,6 +29,8 @@ const Cartas = (() => {
   // Siempre lo último guardado (la nube puede haber traído cartas de otro dispositivo)
   const data = () => load();
   const reina = (id) => QUEENS.find((q) => q.id === id) || { id, name: id, portrait: "", sprite: "" };
+  /** Su foto en esa temporada (p. ej. The Macarena, que estuvo en la T1 y en la T3, tiene la de cada una). */
+  const foto = (id, t) => { const q = reina(id); const l = t && typeof lookOf === "function" ? lookOf(q, t) : null; return (l && l.portrait) || q.portrait || ""; };
   /** La foto de su All Stars (si hay look de esa temporada), para la carta versión All Stars. */
   const fotoAS = (id) => { const q = reina(id); const as = C.allStarsDe(id); for (const t of as.slice().reverse()) { const l = typeof lookOf === "function" ? lookOf(q, t) : null; if (l && l.portrait && l.portrait !== q.portrait) return l.portrait; } return q.portrait || ""; };
 
@@ -75,14 +78,18 @@ const Cartas = (() => {
 
   // (window.__todasLasCartas: solo pruebas automáticas)
   // Con cualquiera de sus dos cartas (normal o All Stars), la reina está desbloqueada
-  const tiene = (id) => !!window.__todasLasCartas || (data().niveles[id] || 0) > 0 || (data().nivelesAS[id] || 0) > 0;
+  const tiene = (id) => { if (window.__todasLasCartas) return true; const d = data(); return (d.niveles[id] || 0) > 0 || (d.nivelesAS[id] || 0) > 0 || C.versionesDe(id).some((v) => (d.nivelesV[`${v}:${id}`] || 0) > 0); };
+  /** Dónde se guarda cada carta: la normal (k falso), la All Stars (k true) o la versión de otra temporada (k = "es3"). */
+  const mapas = (d, id, k) => (k === true ? [d.nivelesAS, d.copiasAS, id] : k ? [d.nivelesV, d.copiasV, `${k}:${id}`] : [d.niveles, d.copias, id]);
+  const rarezaK = (id, k) => (k === true ? C.rarezaAS(id) : k ? C.rarezaVersion(id, k) : C.rarezaDe(id));
   const rareza = (id) => C.rarezaDe(id);
   /** Una carta: su nivel, las copias que tiene, lo que pide la siguiente mejora y si ya se puede. */
   function carta(id, as) {
     const d = data();
-    const r = as ? C.rarezaAS(id) : C.rarezaDe(id);
-    const nivel = (as ? d.nivelesAS : d.niveles)[id] || 0;
-    const copias = (as ? d.copiasAS : d.copias)[id] || 0;
+    const r = rarezaK(id, as);
+    const [N, P, key] = mapas(d, id, as);
+    const nivel = N[key] || 0;
+    const copias = P[key] || 0;
     const sig = C.siguiente(r, nivel);
     const oro = typeof Rudollars !== "undefined" ? Rudollars.balance : 0;
     return { rareza: r, nivel, copias, sig, max: nivel >= C.NIVEL_MAX, lista: !!sig && copias >= sig.copias, puede: C.mejorable(r, nivel, copias, oro) };
@@ -92,7 +99,14 @@ const Cartas = (() => {
   // ¿Es una temporada All Stars? (allí juega con el nivel más alto de sus dos cartas)
   const esAS = (se) => { const t = typeof se === "string" ? (typeof seasonById === "function" ? seasonById(se) : null) : se; if (!t) return false; const f = t.franchise && (t.franchise.id || t.franchise); return f === "esas" || ["brackets", "parejas", "custom"].includes(t.special); };
   /** El nivel con el que juega esa reina en esa temporada. */
-  const nivelJuego = (id, se) => { const d = data(); const n = d.niveles[id] || 0, a = d.nivelesAS[id] || 0; return Math.max(1, esAS(se) ? Math.max(n, a) : n || a); };
+  // En la temporada de una versión (The Macarena en la T3), juega con esa carta si la tiene
+  const nivelJuego = (id, se) => {
+    const d = data(), n = d.niveles[id] || 0, a = d.nivelesAS[id] || 0;
+    const sid = typeof se === "string" ? se : se && se.id;
+    const v = sid && C.versionesDe(id).includes(sid) ? d.nivelesV[`${sid}:${id}`] || 0 : 0;
+    if (v) return v;
+    return Math.max(1, esAS(se) ? Math.max(n, a) : n || a || Math.max(0, ...C.versionesDe(id).map((x) => d.nivelesV[`${x}:${id}`] || 0)));
+  };
   /** Sus estadísticas a su nivel (todas a la vez). */
   const aplicar = (id, attrs, se) => C.conNivel(attrs, nivelJuego(id, se));
   /** Un sobre ganado (se abre en el centro de mejoras). `temporada`: la que acabas de ganar (para asegurar una reina de la que se abre). */
@@ -128,15 +142,16 @@ const Cartas = (() => {
     d.sinEpica = res.sinEpica;
     const out = res.cartas.map((c) => {
       // Normal o versión All Stars: cada una con su rareza, su nivel y sus copias
-      const r = C.rarezaCarta(c.id, c.as);
-      const N = c.as ? d.nivelesAS : d.niveles, P = c.as ? d.copiasAS : d.copias;
-      const nueva = !N[c.id];
+      const k = c.as ? true : c.v || false;
+      const r = rarezaK(c.id, k);
+      const [N, P, key] = mapas(d, c.id, k);
+      const nueva = !N[key];
       let rud = 0;
-      if (nueva) N[c.id] = 1; // la primera la desbloquea (nivel 1)
-      else if (N[c.id] >= C.NIVEL_MAX) rud = C.SOBRANTE[r]; // al máximo, las copias se cambian por rudollars
-      else P[c.id] = (P[c.id] || 0) + 1;
-      const sig = C.siguiente(r, N[c.id]);
-      return { ...c, rareza: r, nueva, rud, copias: P[c.id] || 0, pide: sig ? sig.copias : 0, lista: !!sig && (P[c.id] || 0) >= sig.copias };
+      if (nueva) N[key] = 1; // la primera la desbloquea (nivel 1)
+      else if (N[key] >= C.NIVEL_MAX) rud = C.SOBRANTE[r]; // al máximo, las copias se cambian por rudollars
+      else P[key] = (P[key] || 0) + 1;
+      const sig = C.siguiente(r, N[key]);
+      return { ...c, rareza: r, nueva, rud, copias: P[key] || 0, pide: sig ? sig.copias : 0, lista: !!sig && (P[key] || 0) >= sig.copias };
     });
     const rudT = out.reduce((t, c) => t + c.rud, 0);
     save(d);
@@ -149,9 +164,9 @@ const Cartas = (() => {
     const c = carta(id, as);
     if (!c.puede || !Rudollars.spend(c.sig.oro)) return false;
     const d = data();
-    const N = as ? d.nivelesAS : d.niveles, P = as ? d.copiasAS : d.copias;
-    N[id] = c.nivel + 1;
-    P[id] = Math.max(0, (P[id] || 0) - c.sig.copias);
+    const [N, P, key] = mapas(d, id, as);
+    N[key] = c.nivel + 1;
+    P[key] = Math.max(0, (P[key] || 0) - c.sig.copias);
     save(d);
     if (typeof Achievements !== "undefined") Achievements.unlock("armario");
     return true;
@@ -174,13 +189,15 @@ const Cartas = (() => {
     document.querySelectorAll(".cartas-badge").forEach((b) => { b.textContent = n ? String(n) : ""; b.hidden = !n; });
   }
 
-  function cartaHTML(id, i) {
-    const q = reina(id), r = rareza(id), R = C.RAREZAS[r];
-    const c = nivelDe(id), has = tiene(id), asIds = C.allStarsDe(id), a = nivelAS(id);
+  function cartaHTML(id, i, t) {
+    // En la temporada de una versión (The Macarena en la T3) se ve esa carta, con su rareza y su nivel
+    const kv = t && C.versionesDe(id).includes(t) ? t : false;
+    const q = reina(id), r = rarezaK(id, kv), R = C.RAREZAS[r];
+    const c = carta(id, kv), has = tiene(id), asIds = C.allStarsDe(id), a = nivelAS(id);
     const listo = (c.nivel && c.puede) || (a.nivel && a.puede);
-    const pr = !c.nivel && has ? `<small>⭐ Tienes su versión All Stars</small>` : c.nivel ? barra(c) : `<small>🔒 Consigue su carta en un sobre</small>`;
-    return `<button class="kc-card r-${r} ${has ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
-      <span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span>
+    const pr = !c.nivel && has ? `<small>${kv ? `🔒 Aún no tienes su carta de la ${esc(corto(kv))}` : "Tienes otra de sus cartas"}</small>` : c.nivel ? barra(c) : `<small>🔒 Consigue su carta en un sobre</small>`;
+    return `<button class="kc-card r-${r} ${c.nivel || (!kv && has) ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" data-t="${esc(t || "")}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
+      <span class="kc-art" style="background-image:url('${esc(foto(id, t))}')"></span>
       <span class="kc-rar">${R.icon} ${R.n}</span>
       ${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}
       ${asIds.length ? `<span class="kc-as ${a.nivel ? "on" : ""}" style="--ac:${C.RAREZAS[a.rareza].color}" title="Versión All Stars · ${esc(C.RAREZAS[a.rareza].n)}${a.nivel ? ` · nivel ${a.nivel}` : " · aún no la tienes"}">⭐${a.nivel ? `<small>${a.nivel}</small>` : ""}</span>` : ""}
@@ -214,8 +231,9 @@ const Cartas = (() => {
     if (!el) return;
     const d = data();
     const ab = new Set(abiertas());
-    const lista = temporadas().filter((t) => filtroT === "all" || t.id === filtroT).flatMap((t) => t.cast.slice().reverse());
-    const shown = lista.filter((id) => filtroR === "all" || rareza(id) === filtroR || (C.allStarsDe(id).length && C.rarezaAS(id) === filtroR));
+    // Cada reina en su temporada (con la foto de esa temporada si la tiene)
+    const lista = temporadas().filter((t) => filtroT === "all" || t.id === filtroT).flatMap((t) => t.cast.slice().reverse().map((id) => ({ id, t: t.id })));
+    const shown = lista.filter(({ id, t }) => filtroR === "all" || rarezaK(id, C.versionesDe(id).includes(t) ? t : false) === filtroR || (C.allStarsDe(id).length && C.rarezaAS(id) === filtroR));
     const total = temporadas().flatMap((t) => t.cast).length;
     const mias = temporadas().flatMap((t) => t.cast).filter(tiene).length;
     const falta = gratisFalta();
@@ -231,10 +249,10 @@ const Cartas = (() => {
         <div class="kc-chips">${[["all", "Todas"], ...temporadas().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
         <div class="kc-chips">${[["all", "Todas las rarezas"], ...C.ORDEN_RAREZA.slice().reverse().map((r) => [r, `${C.RAREZAS[r].icon} ${C.RAREZAS[r].n}`])].map(([k, n]) => `<button class="chip ${k === filtroR ? "on" : ""}" data-fr="${k}">${esc(n)}</button>`).join("")}</div>
       </div>
-      <div class="kc-grid">${shown.map(cartaHTML).join("") || `<p class="muted">No hay reinas con ese filtro.</p>`}</div>`;
+      <div class="kc-grid">${shown.map((x, i) => cartaHTML(x.id, i, x.t)).join("") || `<p class="muted">No hay reinas con ese filtro.</p>`}</div>`;
     el.querySelectorAll("[data-ft]").forEach((b) => (b.onclick = () => { filtroT = b.dataset.ft; render(); }));
     el.querySelectorAll("[data-fr]").forEach((b) => (b.onclick = () => { filtroR = b.dataset.fr; render(); }));
-    el.querySelectorAll(".kc-card").forEach((b) => (b.onclick = () => ficha(b.dataset.id)));
+    el.querySelectorAll(".kc-card").forEach((b) => (b.onclick = () => ficha(b.dataset.id, b.dataset.t)));
     el.querySelectorAll(".kc-sobre").forEach((b) => (b.onclick = () => abrirAnimado(null, +b.dataset.i)));
     pintaAviso();
     tic();
@@ -242,10 +260,11 @@ const Cartas = (() => {
 
   // Ficha de una reina: sus dos cartas (normal y All Stars), cada una con su nivel y su botón de mejorar, y sus
   // estadísticas a su nivel (con lo que suben en la siguiente mejora)
-  function ficha(id) {
+  function ficha(id, t) {
     abierta = id;
     const q = reina(id), r = rareza(id), R = C.RAREZAS[r], p = C.puestoDe(id);
     const c = nivelDe(id), a = nivelAS(id), has = tiene(id);
+    const vers = C.versionesDe(id).map((v) => ({ v, c: carta(id, v), R: C.RAREZAS[C.rarezaVersion(id, v)], p: C.puestoVersion(id, v) }));
     const asIds = C.allStarsDe(id), RA = C.RAREZAS[a.rareza], pA = C.puestoAS(id);
     const base = typeof Story !== "undefined" && Story.baseAttrs ? Story.baseAttrs(q) : null;
     const lv = Math.max(1, c.nivel || a.nivel);
@@ -263,7 +282,7 @@ const Cartas = (() => {
       if (!x.nivel) return `<small>🔒 Aún no la tienes</small>`;
       if (x.max) return `<small>👑 Nivel máximo</small>`;
       const why = x.copias < x.sig.copias ? `Faltan ${x.sig.copias - x.copias} ${x.sig.copias - x.copias === 1 ? "copia" : "copias"}` : !x.puede ? "Te faltan rudollars" : "";
-      return `<button class="btn ${x.puede ? "btn-primary" : "btn-ghost"} kc-mejorar" data-as="${as ? 1 : 0}" ${x.puede ? "" : "disabled"}>⬆ Mejorar a nivel ${x.nivel + 1}<small>💵 ${oroTxt(x.sig.oro)}${why ? ` · ${why}` : ""}</small></button>`;
+      return `<button class="btn ${x.puede ? "btn-primary" : "btn-ghost"} kc-mejorar" data-k="${as === true ? "as" : as || ""}" ${x.puede ? "" : "disabled"}>⬆ Mejorar a nivel ${x.nivel + 1}<small>💵 ${oroTxt(x.sig.oro)}${why ? ` · ${why}` : ""}</small></button>`;
     };
     const m = document.createElement("div");
     m.className = "kc-modal";
@@ -271,13 +290,17 @@ const Cartas = (() => {
     m.setAttribute("aria-modal", "true");
     m.setAttribute("aria-label", q.name);
     m.innerHTML = `
-      <div class="story-card kc-ficha r-${r} ${asIds.length ? "con-as" : ""}" style="--rc:${R.color}">
+      <div class="story-card kc-ficha r-${r} ${asIds.length || vers.length ? "con-as" : ""} ${asIds.length && vers.length ? "tres" : ""}" style="--rc:${R.color}">
         <button class="kc-x" aria-label="Cerrar">✕</button>
         <div class="kc-ficha-l">
           <div class="kc-carta">
-            <div class="kc-card big ${c.nivel ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b><span class="kc-prog">${c.nivel ? barra(c) : ""}</span></div>
+            <div class="kc-card big ${c.nivel ? "" : "locked"}" style="--rc:${R.color}"><span class="kc-art" style="background-image:url('${esc(foto(id, C.temporadaDe(id)))}')"></span><span class="kc-rar">${R.icon} ${R.n}</span>${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)}</b><span class="kc-prog">${c.nivel ? barra(c) : ""}</span></div>
             ${boton(c, false)}
           </div>
+          ${vers.map((x) => `<div class="kc-carta">
+            <div class="kc-card big r-${C.rarezaVersion(id, x.v)} ${x.c.nivel ? "" : "locked"}" style="--rc:${x.R.color}"><span class="kc-art" style="background-image:url('${esc(foto(id, x.v))}')"></span><span class="kc-rar">${x.R.icon} ${x.R.n}</span>${x.c.nivel ? `<span class="kc-lv">Nv ${x.c.nivel}</span>` : ""}<b class="kc-name">${esc(q.name)} · ${esc(corto(x.v))}</b><span class="kc-prog">${x.c.nivel ? barra(x.c) : ""}</span></div>
+            ${boton(x.c, x.v)}
+          </div>`).join("")}
           ${asIds.length ? `<div class="kc-carta">
             <div class="kc-card big as r-${a.rareza} ${a.nivel ? "" : "locked"}" style="--rc:${RA.color}"><span class="kc-art" style="background-image:url('${esc(fotoAS(id))}')"></span><span class="kc-rar">${RA.icon} ${RA.n}</span>${a.nivel ? `<span class="kc-lv">Nv ${a.nivel}</span>` : ""}<b class="kc-name">⭐ ${esc(q.name)} · All Stars</b><span class="kc-prog">${a.nivel ? barra(a) : ""}</span></div>
             ${boton(a, true)}
@@ -298,12 +321,12 @@ const Cartas = (() => {
     m.querySelector(".kc-x").onclick = close;
     m.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     m.querySelectorAll(".kc-mejorar").forEach((b) => (b.onclick = () => {
-      if (!mejorar(id, b.dataset.as === "1")) return;
+      if (!mejorar(id, b.dataset.k === "as" ? true : b.dataset.k || false)) return;
       if (typeof Music !== "undefined") Music.sfx("coin");
       if (typeof Confetti !== "undefined") Confetti.burst(900);
       if (typeof Toast !== "undefined") Toast.show(`⬆ ¡${q.name} sube de nivel!`, "Todas sus estadísticas han mejorado");
       m.remove();
-      ficha(id);
+      ficha(id, t);
     }));
     document.body.appendChild(m);
     m.querySelector(".kc-x").focus();
@@ -331,7 +354,7 @@ const Cartas = (() => {
           const tag = c.nueva ? `<span class="kc-tag ${c.as ? "as" : "new"}">¡NUEVA!</span>` : c.rud ? `<span class="kc-tag rud">+${c.rud} 💵</span>` : c.lista ? `<span class="kc-tag up">⬆ ¡Mejorable! ${c.copias}/${c.pide}</span>` : `<span class="kc-tag">+1 · ${c.copias}/${c.pide}</span>`;
           return `<button class="kc-flip r-${c.rareza} ${c.as ? "as" : ""}" style="--rc:${R.color};--i:${i}" aria-label="Carta ${i + 1}">
             <span class="kc-back">🃏</span>
-            <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(c.as ? fotoAS(c.id) : q.portrait || "")}')"></span><span class="kc-rar">${R.icon} ${R.n}</span><b class="kc-name">${c.as ? "⭐ " : ""}${esc(q.name)}${c.as ? " · All Stars" : ""}</b>${tag}</span>
+            <span class="kc-front"><span class="kc-art" style="background-image:url('${esc(c.as ? fotoAS(c.id) : foto(c.id, c.v || res.temporada))}')"></span><span class="kc-rar">${R.icon} ${R.n}</span><b class="kc-name">${c.as ? "⭐ " : ""}${esc(q.name)}${c.as ? " · All Stars" : c.v ? ` · ${esc(corto(c.v))}` : ""}</b>${tag}</span>
           </button>`;
         }).join("")}</div>
         <div class="row"><button class="btn btn-ghost" id="kc-all">Darles la vuelta</button><button class="btn btn-primary" id="kc-done" hidden>${onFin && pend() ? `Abrir el siguiente (${pend()})` : "Listo"}</button></div>
