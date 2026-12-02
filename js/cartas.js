@@ -195,13 +195,15 @@ const Cartas = (() => {
     const q = reina(id), r = rarezaK(id, kv), R = C.RAREZAS[r];
     const c = carta(id, kv), has = tiene(id), asIds = C.allStarsDe(id), a = nivelAS(id);
     const listo = (c.nivel && c.puede) || (a.nivel && a.puede);
+    // Con las copias ya juntas pero sin rudollars: también se avisa (en ámbar)
+    const casi = !listo && ((c.nivel && c.lista) || (a.nivel && a.lista));
     const pr = !c.nivel && has ? `<small>${kv ? `🔒 Aún no tienes su carta de la ${esc(corto(kv))}` : "Tienes otra de sus cartas"}</small>` : c.nivel ? barra(c) : `<small>🔒 Consigue su carta en un sobre</small>`;
     return `<button class="kc-card r-${r} ${c.nivel || (!kv && has) ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" data-t="${esc(t || "")}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
       <span class="kc-art" style="background-image:url('${esc(foto(id, t))}')"></span>
       <span class="kc-rar">${R.icon} ${R.n}</span>
       ${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}
       ${asIds.length ? `<span class="kc-as ${a.nivel ? "on" : ""}" style="--ac:${C.RAREZAS[a.rareza].color}" title="Versión All Stars · ${esc(C.RAREZAS[a.rareza].n)}${a.nivel ? ` · nivel ${a.nivel}` : " · aún no la tienes"}">⭐${a.nivel ? `<small>${a.nivel}</small>` : ""}</span>` : ""}
-      ${listo ? `<span class="kc-up" title="Se puede mejorar">⬆</span>` : ""}
+      ${listo ? `<span class="kc-up" title="Se puede mejorar">⬆</span>` : casi ? `<span class="kc-up casi" title="Tienes las copias: te faltan rudollars para mejorarla">⬆</span>` : ""}
       <b class="kc-name">${esc(q.name)}</b>
       <span class="kc-prog">${pr}</span>
     </button>`;
@@ -281,7 +283,8 @@ const Cartas = (() => {
     const boton = (x, as) => {
       if (!x.nivel) return `<small>🔒 Aún no la tienes</small>`;
       if (x.max) return `<small>👑 Nivel máximo</small>`;
-      const why = x.copias < x.sig.copias ? `Faltan ${x.sig.copias - x.copias} ${x.sig.copias - x.copias === 1 ? "copia" : "copias"}` : !x.puede ? "Te faltan rudollars" : "";
+      const oro = typeof Rudollars !== "undefined" ? Rudollars.balance : 0;
+      const why = x.copias < x.sig.copias ? `Faltan ${x.sig.copias - x.copias} ${x.sig.copias - x.copias === 1 ? "copia" : "copias"}` : !x.puede ? `Tienes las copias, te faltan ${oroTxt(x.sig.oro - oro)} rudollars` : "";
       return `<button class="btn ${x.puede ? "btn-primary" : "btn-ghost"} kc-mejorar" data-k="${as === true ? "as" : as || ""}" ${x.puede ? "" : "disabled"}>⬆ Mejorar a nivel ${x.nivel + 1}<small>💵 ${oroTxt(x.sig.oro)}${why ? ` · ${why}` : ""}</small></button>`;
     };
     const m = document.createElement("div");
