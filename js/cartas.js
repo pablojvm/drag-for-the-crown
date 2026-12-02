@@ -16,7 +16,18 @@ const Cartas = (() => {
   const load = () => (D = aV2({ ...blank(), ...(store.get(KEY, null) || {}) }));
   // Del sistema de puntos (v1) al de niveles: se conserva el nivel que tenía cada carta y sus copias sueltas
   function aV2(d) {
-    if (d.v >= 2 && d.niveles) return d;
+    if (d.v >= 2 && d.niveles) {
+      // Una pestaña abierta desde antes (con el código viejo) puede haber apuntado cartas a la manera de antes:
+      // se suman aquí como copias para no perderlas
+      const viejas = Object.entries(d.cartas || {}).filter(([, n]) => Number(n) > 0), viejasAS = Object.entries(d.as || {}).filter(([, n]) => n === true || Number(n) > 0);
+      if (!viejas.length && !viejasAS.length && !d.puntos) return d;
+      const suma = (N, P, id, n) => { if (!n) return; if (!N[id]) { N[id] = 1; n--; } P[id] = (P[id] || 0) + n; };
+      viejas.forEach(([id, n]) => suma(d.niveles, d.copias, id, Number(n) || 0));
+      viejasAS.forEach(([id, n]) => suma(d.nivelesAS, d.copiasAS, id, n === true ? 1 : Number(n) || 0));
+      delete d.cartas; delete d.as; delete d.puntos;
+      store.set(KEY, d);
+      return d;
+    }
     const n = { ...blank(), ...d, v: 2, niveles: {}, copias: {}, nivelesAS: {}, copiasAS: {} };
     Object.entries(d.cartas || {}).forEach(([id, t]) => { const x = C.deAntes(C.rarezaDe(id), Number(t) || 0); if (x.nivel) { n.niveles[id] = x.nivel; n.copias[id] = x.copias; } });
     Object.entries(d.as || {}).forEach(([id, t]) => { const x = C.deAntes(C.rarezaAS(id), t === true ? 1 : Number(t) || 0); if (x.nivel) { n.nivelesAS[id] = x.nivel; n.copiasAS[id] = x.copias; } });
