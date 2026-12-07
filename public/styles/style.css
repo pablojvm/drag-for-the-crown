@@ -3448,3 +3448,63 @@ body.portrait .kc-modal .kc-ficha.con-as.story-card { max-width: 1040px !importa
 .kc-ficha.con-as.tres { grid-template-columns: 540px minmax(0, 1fr); max-width: 1180px; }
 @media (max-width: 1100px) { .kc-ficha.con-as.tres { grid-template-columns: minmax(0, 1fr); } }
 .kc-up.casi { background: #f5b700; }
+
+/* =====================================================================
+   LEGIBILIDAD (revisión de diciembre): textos y botones con contraste AA.
+   El rosa chicle y el coral siguen en fondos y adornos; para texto sobre
+   claro y para botones con texto blanco se usan sus versiones intensas.
+   ===================================================================== */
+:root { --pink-ink: #c8006a; --coral-ink: #b84a12; --gold-ink: #8a5a00; --cyan-ink: #007c8a; --ink-soft: #6a3f7d; --btn-a: #d10a6e; --btn-b: #c94512; }
+/* Textos rosa sobre superficies claras */
+.eyebrow, .panel-card h3, .toast b, #stat-score, .best strong, .sequins, .link-btn, #det-power, .dc-msg, #mm-t, #scores-table td.pts,
+.story-card h3, .story-card .eyebrow, .mg h3, .call-plan h3, .shop-legend b, .ach em, .ach-sum b, .new-record { color: var(--pink-ink) !important; }
+.story-card .gold, .story-card p.gold, .closet-money, .wallet-line b { color: var(--gold-ink) !important; }
+.det-place { color: var(--coral-ink) !important; }
+.power-label, .unlocked-msg { color: var(--cyan-ink) !important; }
+.shop-st { color: var(--gold-ink) !important; }
+/* Botones y pastillas con texto blanco: degradado intenso y sombra leve en la letra */
+.btn-primary, .tab.active, .chip.on, .shop-f.on, .kc-sobre-go, .kc-tag.new, .soon-badge, .kc-gratis.ready, .nx-gratis.ready {
+  background: linear-gradient(135deg, var(--btn-a), var(--btn-b)) !important; color: #fff !important; text-shadow: 0 1px 2px rgba(80, 0, 40, .35);
+}
+.btn-primary:not(:disabled):hover { filter: brightness(1.08); }
+/* Botones desactivados: se ven apagados pero el texto se lee */
+.btn:disabled, .btn[disabled], .ls-actions .btn[disabled] { opacity: 1 !important; filter: none !important; background: #ece3f1 !important; color: #7a5a88 !important; box-shadow: none !important; text-shadow: none !important; border-color: transparent !important; animation: none !important; }
+/* Grises que se quedaban demasiado claros */
+.muted, .hint, .ctrl, .dlg-hint, .stat span, .career span, .ach small, .unlock-item small, .f-progress small, .ls-desc, .shop-legend, .hud-count, .role-chip, .kc-prog { color: var(--ink-soft) !important; }
+.ach { opacity: 1 !important; }
+.ach:not(.done) i, .ach:not(.done) .ach-ico { filter: grayscale(1); opacity: .6; }
+.sg-opts .btn-ghost, .dlg-choices .btn-ghost { color: var(--ink) !important; white-space: normal; }
+.dlg-name { background: linear-gradient(135deg, #c8006a, #8a2ad8) !important; }
+.dlg-name small { color: #fff !important; opacity: .9; }
+.lz-f.lose { opacity: .75; }
+/* Letra mínima de 11 px */
+.dc-opt em, .track-card th small, .kc-prog, .kc-prog small, .kc-rar, .kc-tag { font-size: max(11px, 1em) !important; }
+.dc-opt.has-ico em { font-size: 12px !important; color: var(--ink-soft) !important; }
+.kc-prog small { font-size: 11px !important; }
+/* Rarezas: texto oscuro sobre el dorado, blanco sobre las demás */
+.kc-card.r-legendaria .kc-rar { color: #3b2400 !important; }
+.kc-rar { text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+.kc-card.r-legendaria .kc-rar { text-shadow: none; }
+.kc-tag.up { background: #1f5fd0 !important; }
+.chip.dim { color: #7a5a88 !important; }
+/* Track record: celdas con su color pero el texto siempre legible */
+.track-card td.t-btm, .track-card td.t-elim { color: #fff !important; background: #c0392b !important; }
+.track-card td.t-win { color: #fff !important; background: #1f5fd0 !important; }
+.track-card td.t-high { color: #0c3d6b !important; }
+.track-card td.t-low { color: #7a1035 !important; }
+.track-card td.rk, .track-card td.t-safe, .track-card td.ppe { color: var(--ink-soft) !important; }
+/* Portadas de temporada: sombra más firme justo donde va el texto */
+#season-grid .season-card.has-cover::before { background: linear-gradient(0deg, rgba(40, 6, 56, .9) 0%, rgba(40, 6, 56, .6) 26%, rgba(40, 6, 56, .15) 48%, transparent 62%) !important; }
+.season-card.has-cover .s-cast, .season-card.has-cover .s-state { color: #fff !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+/* Centro de mejoras: el título no se pega arriba ni pisa el botón de sonido */
+#screen-cartas { padding-top: 46px; }
+body.portrait #screen-cartas { padding-top: 96px; }
+.r-legendaria .kc-rar { color: #3b2400 !important; text-shadow: none !important; }
+.kc-chips .chip.dim { opacity: 1 !important; background: #f4eef6 !important; border-color: #e6d9ec !important; }
+.kc-pack-head b, .kc-pack-head small { text-shadow: 0 1px 3px rgba(40, 0, 30, .65); }
+.season-card.locked .s-state { background: rgba(255, 255, 255, .95) !important; color: var(--ink) !important; text-shadow: none !important; }
+/* Tarjetas de la historia casi opacas: el fondo del plató ya no se come el texto */
+#screen-story .story-card:not(.werkroom), #screen-story .mg { background: rgba(255, 255, 255, .93) !important; }
+.sched-ep b { color: var(--pink-ink) !important; }
+.sched-ep > span { color: var(--ink) !important; }
+.dlg-choices .btn-ghost { height: auto !important; overflow: visible !important; line-height: 1.25; }

@@ -587,3 +587,13 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
 .nx-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--nx-pink); color: #fff; font: 700 11px/18px Poppins, sans-serif; box-shadow: 0 0 0 2px #fff; }
 .nx-gratis { border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
 .nx-gratis.ready { background: linear-gradient(90deg, var(--nx-pink), #ffb23d); color: #fff; font-weight: 700; }
+
+/* Legibilidad: rosa intenso para texto sobre paneles claros y botones con contraste AA */
+:root { --nx-pink-ink: #c8006a; --nx-muted: #5e3f6c; }
+.nx-panel .nx-eyebrow, .nx-panel h1, .nx-panel h2, .nx-btn.ghost, .nx-lala-col.now small { color: var(--nx-pink-ink); }
+.nx-btn.ghost { box-shadow: inset 0 0 0 2px var(--nx-pink-ink); }
+.nx-chip.on, .nx-gratis.ready { background: linear-gradient(90deg, #d10a6e, #c94512); color: #fff; }
+.nx-logros div { opacity: 1; }
+.nx-logros div:not(.on) i { filter: grayscale(1); opacity: .55; }
+.nx-btn:not(.ghost):not(.gold) { background: linear-gradient(90deg, #d10a6e, #c94512); text-shadow: 0 1px 2px rgba(80, 0, 40, .35); }
+.nx-btn:disabled { opacity: 1; background: #ece3f1 !important; color: #7a5a88; box-shadow: none; text-shadow: none; }
