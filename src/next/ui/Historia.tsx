@@ -1,4 +1,5 @@
 // El modo historia de siempre, dentro de la versión nueva (ver game/historia.ts).
+declare const __DFTC_BUILD__: string;
 import { useEffect, useRef, useState } from "react";
 import { closeHistoria, historiaModo, onHistoria, setHistoriaFrame } from "../game/historia";
 import { useGame } from "../store";
@@ -10,9 +11,9 @@ export function HistoriaUI() {
   // El multijugador, igual: clasico.html?mp&embed (pasa ?mpserver= si viene en la dirección, para las pruebas)
   const [src] = useState(() => {
     const m = historiaModo();
-    if (m !== "mp") return `./clasico.html?historia${m ? "=" + m : ""}`;
+    if (m !== "mp") return `./clasico.html?historia${m ? "=" + m : ""}&b=${__DFTC_BUILD__}`;
     const sv = new URLSearchParams(location.search).get("mpserver");
-    return `./clasico.html?mp&embed${sv !== null ? `&mpserver=${encodeURIComponent(sv)}` : ""}`;
+    return `./clasico.html?mp&embed&b=${__DFTC_BUILD__}${sv !== null ? `&mpserver=${encodeURIComponent(sv)}` : ""}`;
   });
   useEffect(() => {
     const on = (e: MessageEvent) => {

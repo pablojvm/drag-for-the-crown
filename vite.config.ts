@@ -37,9 +37,11 @@ function cacheBust(): Plugin {
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const VERSION = `${pkg.version}+${new Date().toISOString().slice(0, 10)}`;
+// Marca de cada build: la página del clásico se pide con ella para no servir nunca una copia vieja
+const BUILD = Date.now().toString(36);
 
 export default defineConfig({
-  define: { __DFTC_VERSION__: JSON.stringify(VERSION) },
+  define: { __DFTC_VERSION__: JSON.stringify(VERSION), __DFTC_BUILD__: JSON.stringify(BUILD) },
   // GitHub Pages sirve el juego en /drag-for-the-crown/; rutas relativas para que funcione en cualquier sitio
   base: "./",
   plugins: [legacy(), cacheBust(), react()],
