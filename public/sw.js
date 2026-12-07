@@ -40,8 +40,11 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
+  // Las páginas se piden siempre revalidando con el servidor: si no, el navegador puede servir una copia de hace unos minutos
+  // (y con ella el código viejo que enlaza), sobre todo la del clásico que va dentro del marco
+  const page = req.mode === "navigate" || req.destination === "iframe" || /\.html$/.test(url.pathname) || url.pathname.endsWith("/");
   e.respondWith(
-    fetch(req)
+    (page ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req))
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CODE).then((c) => c.put(req, copy)); }
         return res;
