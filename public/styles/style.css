@@ -3508,3 +3508,16 @@ body.portrait #screen-cartas { padding-top: 96px; }
 .sched-ep b { color: var(--pink-ink) !important; }
 .sched-ep > span { color: var(--ink) !important; }
 .dlg-choices .btn-ghost { height: auto !important; overflow: visible !important; line-height: 1.25; }
+/* Centro de mejoras: «Volver» arriba a la izquierda como en las demás pantallas (y se queda a la vista al bajar) */
+#btn-cartas-back {
+  position: sticky !important; top: 0; align-self: flex-start; z-index: 6; margin: 0 0 -52px 40px !important; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px 0 16px !important;
+  border: 0 !important; border-radius: 999px !important; background: rgba(255,255,255,.92) !important; color: var(--ink) !important;
+  font: 800 17px "Poppins", sans-serif !important; letter-spacing: 0 !important; text-transform: none !important;
+  box-shadow: 0 10px 30px -14px rgba(160,30,110,.45), inset 0 0 0 1.5px rgba(255,61,154,.18) !important;
+}
+#btn-cartas-back::before { content: "‹"; font: 400 30px/1 "Poppins", sans-serif; margin-top: -4px; color: var(--pink-ink); }
+body.portrait #btn-cartas-back { margin-left: 24px !important; }
+#screen-cartas { padding-top: 28px; }
+body.portrait #screen-cartas { padding-top: 30px; }
+body.portrait #screen-cartas > .title { margin-top: 70px; }

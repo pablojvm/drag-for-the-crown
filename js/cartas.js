@@ -255,9 +255,7 @@ const Cartas = (() => {
         <div class="kc-sum"><b>${mias}</b> de ${total} reinas desbloqueadas</div>
         <div class="kc-gratis ${falta ? "" : "ready"}" aria-live="polite">🎁 <span>${falta ? `Siguiente sobre gratis en <b class="kc-reloj">${reloj(falta)}</b>` : "¡Tienes un sobre gratis listo!"}</span></div>
       </div>
-      <div class="kc-cola">
-        ${d.sobres.length ? d.sobres.map((x, i) => sobreHTML(x, i)).join("") : `<span class="kc-none">Sin sobres por abrir. Gánalos con minirretos, retos y temporadas, o espera al gratis.</span>`}
-      </div>
+      ${d.sobres.length ? `<div class="kc-cola">${d.sobres.map((x, i) => sobreHTML(x, i)).join("")}</div>` : ""}
       <div class="kc-filters" role="toolbar" aria-label="Filtros">
         <div class="kc-chips">${[["all", "Todas"], ...temporadas().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
         <div class="kc-chips">${[["all", "Todas las rarezas"], ...C.ORDEN_RAREZA.slice().reverse().map((r) => [r, `${C.RAREZAS[r].icon} ${C.RAREZAS[r].n}`])].map(([k, n]) => `<button class="chip ${k === filtroR ? "on" : ""}" data-fr="${k}">${esc(n)}</button>`).join("")}</div>

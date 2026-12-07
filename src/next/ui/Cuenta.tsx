@@ -12,7 +12,7 @@ import { LOGROS } from "../../core/logros";
 import { REINAS_ES, queenImg } from "../../core/reinas";
 import { seasonById, REGULARES, ALLSTARS } from "../../core/temporada";
 
-type Panel = "cuenta" | "fama" | "logros" | "ajustes" | null;
+type Panel = "cuenta" | "fama" | "ajustes" | null;
 
 export function MenuBar() {
   const acct = useGame((s) => s.acct);
@@ -33,21 +33,24 @@ export function MenuBar() {
           <span><b>{acct.name}</b><small>{acct.google ? "Guardado en tu cuenta" : acct.ready ? "Guardado en la nube" : "Partida en este dispositivo"}</small></span>
         </button>
         <div className="nx-topbar-r">
-          <span className="nx-chip" title="Rudollars (modo normal)">💵 {rudollars().toLocaleString("es-ES")}</span>
-          <span className="nx-chip" title="Lipsticks (multijugador)">💄 {sequins().toLocaleString("es-ES")}</span>
-          <button className={`nx-chip nx-gratis ${falta ? "" : "ready"}`} title={falta ? "Siguiente sobre gratis" : "Tienes un sobre gratis listo"} onClick={() => openHistoria("cartas")}>🎁 {falta ? reloj(falta) : "¡Listo!"}</button>
-          <button className="nx-round nx-cartas" aria-label={`Centro de mejoras${sobres ? `: ${sobres} ${sobres === 1 ? "sobre" : "sobres"} por abrir` : ""}`} title="Centro de mejoras (cartas)" onClick={() => openHistoria("cartas")}>🃏{sobres > 0 && <span className="nx-badge">{sobres}</span>}</button>
-          <button className="nx-round nx-wide-only" aria-label="Hall of Fame" title="Hall of Fame" onClick={() => openHistoria("fama")}>🏆</button>
-          <button className="nx-round nx-wide-only" aria-label="Logros" title="Logros" onClick={() => toggle("logros")}>🎖️</button>
-          <button className="nx-round nx-wide-only" aria-label="Ajustes" title="Ajustes" onClick={() => toggle("ajustes")}>⚙️</button>
-          <button className="nx-round nx-menu-btn" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "✕" : "☰"}</button>
+          <div className="nx-wallet">
+            <span title="Rudollars (modo normal)">💵 {rudollars().toLocaleString("es-ES")}</span>
+            <span title="Lipsticks (multijugador)">💄 {sequins().toLocaleString("es-ES")}</span>
+          </div>
+          <button className={`nx-tb nx-cartas ${falta ? "" : "ready"}`} aria-label={`Centro de mejoras. ${falta ? `Siguiente sobre gratis en ${reloj(falta)}` : "Tienes un sobre gratis listo"}${sobres ? `. ${sobres} ${sobres === 1 ? "sobre" : "sobres"} por abrir` : ""}`} onClick={() => openHistoria("cartas")}>
+            <span className="nx-tb-i" aria-hidden="true">🃏</span>
+            <span className="nx-tb-t" aria-hidden="true"><b>Cartas</b><small>{falta ? `🎁 ${reloj(falta)}` : "🎁 ¡Sobre listo!"}</small></span>
+            {sobres > 0 && <span className="nx-badge" aria-hidden="true">{sobres}</span>}
+          </button>
+          <button className="nx-tb nx-wide-only" onClick={() => openHistoria("fama")}><span className="nx-tb-i" aria-hidden="true">🏆</span><span className="nx-tb-t"><b>Hall of Fame</b><small>Logros y récords</small></span></button>
+          <button className="nx-tb icon nx-wide-only" aria-label="Ajustes" title="Ajustes" onClick={() => toggle("ajustes")}><span className="nx-tb-i" aria-hidden="true">⚙️</span></button>
+          <button className="nx-tb icon nx-menu-btn" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "✕" : "☰"}</button>
         </div>
         {menu && (
           <div className="nx-dropdown" role="menu">
             <button role="menuitem" onClick={() => { setMenu(false); setPanel("cuenta"); }}>👤 Tu cuenta</button>
             <button role="menuitem" onClick={() => { setMenu(false); openHistoria("cartas"); }}>🃏 Centro de mejoras</button>
-            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("fama"); }}>🏆 Hall of Fame</button>
-            <button role="menuitem" onClick={() => { setMenu(false); setPanel("logros"); }}>🎖️ Logros</button>
+            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("fama"); }}>🏆 Hall of Fame y logros</button>
             <button role="menuitem" onClick={() => { setMenu(false); setPanel("ajustes"); }}>⚙️ Ajustes</button>
           </div>
         )}
@@ -57,7 +60,6 @@ export function MenuBar() {
           <div className={`nx-panel nx-ts-panel ${panel === "fama" ? "nx-wide" : ""}`} role="dialog" aria-modal="true">
             {panel === "cuenta" && <CuentaPanel />}
             {panel === "fama" && <Fama />}
-            {panel === "logros" && <Logros />}
             {panel === "ajustes" && <Ajustes />}
             <button className="nx-btn ghost" onClick={() => setPanel(null)}>Cerrar</button>
           </div>
@@ -214,25 +216,6 @@ function Reinantes() {
       <h4>💄 Temporadas</h4>
       <div className="grid">{REGULARES().filter((t) => t.cast.length).map((t) => card(t.id))}</div>
     </div>
-  );
-}
-
-function Logros() {
-  const done = logrosDone();
-  const n = LOGROS.filter((l) => done[l.id]).length;
-  return (
-    <>
-      <p className="nx-eyebrow">🎖️ Logros · {n} de {LOGROS.length}</p>
-      <div className="nx-logros">
-        {LOGROS.map((l) => (
-          <div key={l.id} className={done[l.id] ? "on" : ""}>
-            <i aria-hidden="true">{done[l.id] ? l.icon : "🔒"}</i>
-            <span><b>{l.name}</b><small>{l.desc}</small></span>
-            <em>+{l.reward} ✨</em>
-          </div>
-        ))}
-      </div>
-    </>
   );
 }
 
