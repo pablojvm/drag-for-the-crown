@@ -1,5 +1,6 @@
 // Lo que puede pedir cada jugadora a la sala, como datos. Lo aplican igual la anfitriona (sala entre navegadores)
 // y el servidor (Colyseus): así las reglas viven en un solo sitio (model.ts) y el servidor no se fía de nadie.
+import { efectoReplica, reaccionDe, cambiarSim, REPLICAS, type Replica } from "../core/jueces";
 import { startSeason, applySubmit, setScript, hostNext, proposePause, votePause, advance, resumeRoom, type RoomState, type Engine, type Phase, type Sub, type Player } from "./model";
 
 export type Op =
@@ -13,6 +14,8 @@ export type Op =
   // All Stars en parejas: una jugadora le cambia el nombre a su pareja; la anfitriona pone los de la IA
   | { t: "pjnombre"; name: string }
   | { t: "pjnombres"; names: string[] }
+  // Críticas: una jugadora contesta al juez que le toca (una vez por semana)
+  | { t: "replica"; r: string }
   // Solo la anfitriona (quien lleva la sala: pasa pantallas, empieza, cambia la partida personalizada)
   | { t: "script"; key: string; lines: [string, string][] }
   | { t: "next" }
@@ -72,6 +75,16 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
       const names = pj.names.map((n, j) => ((pj.custom || []).includes(j) || pj.names.includes(L[j]) && pj.names.indexOf(L[j]) !== j ? n : L[j]));
       if (new Set(names).size !== names.length) return { ...s, pj: { ...pj, ai: true }, v: s.v + 1 };
       return { ...s, pj: { ...pj, names, ai: true }, groups: s.groups && s.groups.size === 2 ? { ...s.groups, names } : s.groups, v: s.v + 1 };
+    }
+    case "replica": {
+      const k = `p:${from}`;
+      const c = (s.crit || []).find((x) => x.key === k);
+      const r = op.r as Replica;
+      if (s.phase !== "resultados" || !c || !c.rep || !c.op || !(r in REPLICAS) || s.replicas?.[k]?.ep === s.ep) return s;
+      const ef = efectoReplica(c.rep, r, c.op);
+      const mem = JSON.parse(JSON.stringify(s.jueces?.[k] || { mem: {}, sim: {} }));
+      cambiarSim(mem, c.rep, ef);
+      return { ...s, jueces: { ...(s.jueces || {}), [k]: mem }, replicas: { ...(s.replicas || {}), [k]: { ep: s.ep, j: c.rep, r, e: ef, t: reaccionDe(c.rep, ef, e.rnd) } }, v: s.v + 1 };
     }
     case "script":
       return Array.isArray(op.lines) ? setScript(s, str(op.key, 80), op.lines.slice(0, 60).map(([w, t]) => [str(w, 40), str(t, 600)] as [string, string])) : s;

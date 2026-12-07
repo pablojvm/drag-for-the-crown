@@ -1,4 +1,5 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
+import { FICHAS, REPLICAS, replicaTxt, type Replica } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
@@ -382,6 +383,19 @@ const localKey = (code: string) => `dftc-mp-local-${code}-${room.me}`;
 const saveLocal = (code: string) => { try { localStorage.setItem(localKey(code), JSON.stringify(api().local())); } catch { /* sin espacio */ } };
 const loadLocal = (code: string) => { try { return JSON.parse(localStorage.getItem(localKey(code)) || "null"); } catch { return null; } };
 
+// Réplicas al jurado: la tuya (si te toca contestar) y las de las demás esta semana
+function replicasHTML(s: RoomState, pjW: boolean): string {
+  const k = pkey(room.me);
+  const mc = (s.crit || []).find((c) => c.key === k);
+  const mine = s.replicas?.[k];
+  const pide = !pjW && mc?.rep && !(mine && mine.ep === s.ep)
+    ? `<div class="mp-rep"><p><b>¿Le contestas a ${esc(FICHAS[mc.rep].nombre)}?</b> <small class="muted">Se acordará las próximas semanas.</small></p><div class="choice-col">${(Object.keys(REPLICAS) as Replica[]).map((r) => `<button class="btn btn-ghost" data-rep="${r}">${esc(replicaTxt(r, mc.rep!))}</button>`).join("")}</div></div>`
+    : "";
+  const hechas = Object.entries(s.replicas || {}).filter(([, x]) => x.ep === s.ep);
+  const lista = hechas.length ? `<div class="mp-crit">${hechas.map(([kk, x]) => `<div class="mp-crit-row">${face(s, kk)}<div><p><b>${esc(keyName(s, kk))}:</b> «${esc(replicaTxt(x.r, x.j))}»</p><p><b>${esc(FICHAS[x.j].nombre)}:</b> ${esc(x.t.replace(/\{yo\}/g, keyName(s, kk)))} ${x.e > 0 ? "💗" : x.e < 0 ? "🥶" : ""}</p></div></div>`).join("")}</div>` : "";
+  return pide + lista;
+}
+
 // ------------------------------ Pantallas que lleva la anfitriona ------------------------------
 // La anfitriona pasa cada línea y cada tarjeta; las demás ven exactamente lo mismo que ella.
 let typedKey = "";
@@ -569,7 +583,8 @@ function render(s: RoomState) {
       if (s.gcrit?.length) { lines.push(["host", "Vamos a empezar por los grupos."]); s.gcrit.forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); lines.push(["host", "Y ahora, una a una."]); }
       (s.crit || []).forEach((c) => c.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])));
       return lines;
-    }, () => `<p class="eyebrow">Las críticas del jurado</p>${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`);
+    }, () => `<p class="eyebrow">Las críticas del jurado</p>${replicasHTML(s, pjPhase(s) && !!s.gcrit?.length)}${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`, () =>
+      document.querySelectorAll<HTMLElement>("[data-rep]").forEach((b) => (b.onclick = () => room.replica(b.dataset.rep!))));
   }
   if (s.phase === "untucked") return untucked(s);
   if (s.phase === "veredicto") {

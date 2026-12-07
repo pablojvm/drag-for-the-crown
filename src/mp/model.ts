@@ -7,6 +7,7 @@ import { lookRival } from "../core/reinas";
 import { familiaPasarela } from "../core/temas";
 import { bottomSize, weekLabels, allCritiqued } from "../core/week";
 import { BANDAS, COLORES_GRUPO, grupoCritica, NOMBRE_JURADO } from "../core/criticas";
+import { opinionNota, opinionDe, anclaDe, desacuerdo, recordar, retomar, discusion, consejoDe, bonoSim, aQuienContestar, ORDEN_OP, type JuezId, type Opinion, type MemJueces, type Replica } from "../core/jueces";
 import { allWinnersCut, allWinnersBottom } from "../core/finales";
 import { lalaStart, lalaPending, lalaResolve, lalaScoreDe, type Lala } from "../core/lala";
 import { rescueFromBottom, coinResult, lipstickKind, addHalfHearts } from "../core/dinamicas";
@@ -139,7 +140,11 @@ export interface RoomState {
   used: string[];
   subs: Record<string, Sub>;
   rows?: Row[];
-  crit?: { key: string; lines: [string, string][] }[];
+  crit?: { key: string; lines: [string, string][]; rep?: JuezId; op?: Opinion }[];
+  /** Lo que recuerda cada juez de cada jugadora (y lo que le cae bien por sus réplicas). */
+  jueces?: Record<string, MemJueces>;
+  /** La réplica de cada jugadora al juez en las críticas de la semana. */
+  replicas?: Record<string, { ep: number; j: JuezId; r: Replica; e: number; t: string }>;
   pairs?: Pair[];
   decision?: Decision;
   reveal?: Reveal;
@@ -589,7 +594,7 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   // Reto por grupos (y sin grupos, la ganadora del minirreto lleva ventaja)
   const G = !brPhase(s) && s.groups && s.groups.ep === s.ep && s.groups.done ? s.groups : null;
   const miniWin = !G && s.mini && s.mini.ep === s.ep ? s.mini.rank?.[0] : undefined;
-  let rows: Row[] = aliveKeys(s).filter((k) => k !== mcOf(s)).map((k) => { const pr = pairOf(k); const sc = Math.min(100, own(k) + (k === miniWin ? MINI_VENTAJA : 0)); return { key: k, score: pr && pr.o ? Math.round(sc * 0.6 + own(pr.o) * 0.4) : sc, label: "" }; });
+  let rows: Row[] = aliveKeys(s).filter((k) => k !== mcOf(s)).map((k) => { const pr = pairOf(k); const sc = Math.min(100, own(k) + (k === miniWin ? MINI_VENTAJA : 0) + (isP(k) && !lz ? bonoSim(s.jueces?.[k]) : 0)); return { key: k, score: pr && pr.o ? Math.round(sc * 0.6 + own(pr.o) * 0.4) : sc, label: "" }; });
   // All Stars por brackets: las aliadas se valoran en pareja (salvo que una haya hundido a la otra)
   if (brPhase(s) && s.al && s.al.ep === s.ep) s.al.pairs.forEach(([a, b]) => {
     const ra = rows.find((r) => r.key === a), rb = rows.find((r) => r.key === b);
@@ -654,6 +659,7 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   // Doble victoria: si las dos mejores van casi empatadas, a veces ganan las dos
   if (!G && !isAS(s) && !isAW(s) && n >= 5 && rows[0]?.label === "WIN" && rows[1]?.label === "HIGH" && rows[0].score - rows[1].score <= 1 && e.rnd() < 0.5) rows[1].label = "WIN";
   const allCrit = allCritiqued(n, twist);
+  const jueces: Record<string, MemJueces> = { ...(s.jueces || {}) };
   const crit = rows
     .filter((r) => allCrit || r.label !== "SAFE")
     .map((r) => {
@@ -669,14 +675,38 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
       // Reto en directo: Supremme le dice lo que el jurado apuntó mientras lo hacía
       const jury = isP(r.key) ? (s.subs[idOf(r.key)]?.jury || "").trim() : "";
       if (jury && lines[1]) lines[1] = [lines[1][0], `${nm}, ${jury.length > 240 ? jury.slice(0, 240).replace(/\s+\S*$/, "") + "..." : jury}`];
-      return { key: r.key, lines };
+      if (!isP(r.key)) return { key: r.key, lines };
+      // Jugadoras: cada juez opina a su manera, recuerda lo que le pidió y, si no se ponen de acuerdo, lo discuten
+      const JN = NOMBRE_JURADO as Record<JuezId, string>;
+      const javi: JuezId = lines.some(([w]) => w === JN.calvo) ? "calvo" : lines.some(([w]) => w === JN.ambrossi) ? "ambrossi" : e.rnd() < 0.5 ? "ambrossi" : "calvo";
+      const sub = s.subs[idOf(r.key)] || {};
+      const partes = { reto: sub.reto ?? r.score, pasarela: walk ?? null };
+      const op = {} as Record<JuezId, Opinion>;
+      (["host", "judge", javi] as JuezId[]).forEach((j) => (op[j] = opinionDe(opinionNota(j, partes, anclaDe(level), e.rnd))));
+      const mem: MemJueces = JSON.parse(JSON.stringify(jueces[r.key] || { mem: {}, sim: {} }));
+      const L = lines.slice();
+      (["host", "judge", javi] as JuezId[]).forEach((j) => {
+        const c = retomar(mem, j, s.ep, op[j]);
+        if (!c) return;
+        const at = L.findIndex(([w], i) => i > 0 && w === JN[j]);
+        L.splice(at >= 0 ? at + 1 : L.length, 0, [JN[j], c.replace(/\{yo\}/g, nm)]);
+      });
+      const pelea = isAW(s) ? null : desacuerdo(op);
+      if (pelea) L.splice(Math.min(L.length, 4), 0, ...discusion(pelea[0], pelea[1]).map(([j, t]) => [JN[j], t] as [string, string]));
+      (["host", "judge", javi] as JuezId[]).forEach((j) => {
+        const t = L.find(([w], i) => i > 0 && w === JN[j]);
+        if (t) recordar(mem, j, { ep: s.ep, op: op[j], t: t[1], consejo: ORDEN_OP.indexOf(op[j]) <= 1 ? consejoDe(j, e.rnd) : undefined });
+      });
+      jueces[r.key] = mem;
+      const rep = aQuienContestar(op);
+      return { key: r.key, lines: L, rep, op: op[rep] };
     })
     .sort(() => e.rnd() - 0.5) // desordenadas: que el orden no delate posiciones
     // Supremme: «Hablamos con» a la primera y «Ahora hablamos con» a las demás
     .map((c, i) => (c.lines[0] && /^(Ahora h|H)ablamos con /.test(c.lines[0][1]) ? { ...c, lines: [[c.lines[0][0], c.lines[0][1].replace(/^(Ahora h|H)ablamos con /, i ? "Ahora hablamos con " : "Hablamos con ")] as [string, string], ...c.lines.slice(1)] } : c));
   // Por grupos: antes de las críticas una a una, el jurado valora cada grupo por su nombre
   const gcrit = G ? (isAW(s) ? order.slice(0, 1) : order).map((gi, pos) => ({ name: G.names[gi], keys: G.members[gi], lines: grupoCritica(G.names[gi], pos === 0 ? "top" : pos === order.length - 1 || (pjPhase(s) && order.length >= 3 && pos === order.length - 2) ? "low" : "mid", e.rnd).map(([k, t]) => [NOMBRE_JURADO[k], t] as [string, string]) })) : undefined;
-  return { ...s, rows, crit, gcrit, brTop, pjTray };
+  return { ...s, rows, crit, gcrit, brTop, pjTray, jueces };
 }
 
 const writeTrack = (s: RoomState, rows: Row[]) => {

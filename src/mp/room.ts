@@ -217,6 +217,7 @@ export class Room {
   reanudar() { this.do({ t: "reanudar" }); }
   /** All Stars en parejas: nombre de la pareja (el tuyo) y los de la IA (la anfitriona). */
   pjNombre(name: string) { this.do({ t: "pjnombre", name }); }
+  replica(r: string) { this.do({ t: "replica", r }); }
   pjNombres(names: string[]) { this.do({ t: "pjnombres", names }); }
   pick(queen: string) { this.do({ t: "pick", queen }); }
   /** Partida personalizada: la anfitriona cambia cómo se eligen las rivales o cuáles. */
