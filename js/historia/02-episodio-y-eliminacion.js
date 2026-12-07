@@ -704,6 +704,9 @@
       // El jurado te mira con lupa si ya has ganado (no en la Lalaparuza, que sale del cuadro)
       const pen = S.curTipo === "lalaparuza" ? 0 : exigencia();
       if (pen) { myScore = clamp(myScore - pen, 0, 100); if (!S.meOut && myWins() >= 2 && Math.random() < 0.5) Toast.show("🔍 El jurado te mira con lupa", "Ya has ganado: de ti esperan más"); }
+      // Lo que le caes al jurado (por cómo les has contestado otras semanas) pesa un poco
+      const sim = DFTC.jueces.bonoSim(S.jueces);
+      if (sim && !S.mp) myScore = clamp(myScore + sim, 0, 100);
       let d = myDado(myScore);
       // Si el jurado ya te valoró en directo, el dado solo matiza: no puede convertir unas críticas buenísimas en un desastre
       if (S.liveEp === S.ep) d = clamp(d, myScore - 8, myScore + 6);
@@ -1031,7 +1034,14 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
           }
           const base = buildCritique(myScore, "none", tier);
           const k = Math.floor(rc.length / 2);
-          aiCritique(base, myScore, label).catch(() => base).then((lines) => dialog(turnos([...bc, ...rc.slice(0, k).flat(), ...lines, ...extra, ...rc.slice(k).flat()]), ctx, then));
+          // Tu crítica, tu réplica al juez y luego las demás reinas
+          aiCritique(base, myScore, label, tier).catch(() => ({ lines: base, op: null })).then((cr) => {
+            const all = turnos([...bc, ...rc.slice(0, k).flat(), ...cr.lines, ...extra, ...rc.slice(k).flat()]);
+            const cut = all.length - rc.slice(k).flat().length;
+            const rest = all.slice(cut);
+            const after = () => (rest.length ? dialog(rest, ctx, then) : then());
+            dialog(all.slice(0, cut), ctx, () => (cr.op ? judgeReply(cr.op, ctx, after) : after()));
+          });
         });
       };
       // Resultados en orden: ganadora, altas, bajas y bottom

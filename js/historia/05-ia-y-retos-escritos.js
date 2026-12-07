@@ -435,20 +435,83 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"lo que dice (máximo 28 palabras
     }
     render();
   }
-  // Críticas del jurado escritas en directo
-  async function aiCritique(lines, score, label) {
-    if (!IA.ready()) return lines;
+  // Críticas del jurado: cada juez es un personaje con su ficha, su opinión propia de la semana y lo que recuerda
+  // de lo que te dijo antes (y de cómo le contestaste). Con IA lo escriben ellos; sin IA, los textos de siempre
+  // más lo que recuerdan y sus desacuerdos.
+  const J = DFTC.jueces;
+  const AI_KEY = { host: "supreme", judge: "ana" };
+  async function aiCritique(lines, score, label, tier) {
+    const mem = S.jueces || (S.jueces = J.memNueva());
+    const javi = (lines.find(([k]) => k === "ambrossi" || k === "calvo") || [])[0] || pick1(["ambrossi", "calvo"]);
+    const partes = S.lastParts || { reto: score };
+    const ancla = J.anclaDe(tier || (score >= 75 ? "top" : score >= 50 ? "mid" : "low"));
+    const notas = {}, op = {};
+    ["host", "judge", javi].forEach((j) => { notas[j] = J.opinionNota(j, partes, ancla); op[j] = J.opinionDe(notas[j]); });
+    const pelea = twistOf() === "winners" ? null : J.desacuerdo(op);
+    const out = { lines, op, javi };
+    const guardar = (txt, cons) => ["host", "judge", javi].forEach((j) => { if (txt[j]) J.recordar(mem, j, { ep: S.ep, op: op[j], t: IA.clean(str(txt[j])), consejo: cons[j] || (J.ORDEN_OP.indexOf(op[j]) <= 1 ? J.consejoDe(j) : undefined) }); });
+    // Sin IA: las críticas de siempre, más lo que recuerda cada juez y, si no se ponen de acuerdo, una discusión corta
+    const sinIA = () => {
+      const L = lines.slice();
+      ["host", "judge", javi].forEach((j) => {
+        const c = J.retomar(mem, j, S.ep, op[j]);
+        const at = L.findIndex(([k], i) => i > 0 && k === j);
+        if (c) L.splice(at >= 0 ? at + 1 : L.length, 0, [j, c]);
+      });
+      if (pelea) L.splice(Math.min(L.length, 4), 0, ...J.discusion(pelea[0], pelea[1]));
+      const txt = {}; L.forEach(([k, t], i) => { if (i > 0 && !txt[k] && ["host", "judge", javi].includes(k)) txt[k] = fill(t, { yo: S.queen.name }); });
+      guardar(txt, {});
+      return { ...out, lines: L };
+    };
+    if (!IA.ready()) return sinIA();
     aiWait("El jurado está deliberando...");
     const lk = S.lastLook;
+    const jn = (j) => J.FICHAS[j].nombre;
+    const ficha = (j) => `- ${J.fichaTxt(j)} Su opinión de esta semana: ${J.OPINION_TXT[op[j]]}. Lo que recuerda de ${S.queen.name}: ${J.memoriaTxt(mem, j, S.ep)}${(mem.sim[j] || 0) > 0 ? " Le cae bien por cómo le ha contestado otras veces." : (mem.sim[j] || 0) < 0 ? " Le molestó cómo le contestó otras veces." : ""}`;
     const r = await IA.chat(
-      `Escribes las críticas del jurado de Drag Race España. Supremme de Luxe es la presentadora (directa, teatral, cariñosa pero exigente). Ana Locking es jurado (moda, técnica, seria y precisa). ${aiSeason()} ${(() => { const f = fame(); return f ? `En el taller, ${S.queen.name} tiene fama de ser ${FAMA[f].n}.` : ""; })()}`,
-      `Reto de esta semana: ${S.curTitulo || S.epNames[S.ep] || "reto"}. ${weekTxt()} Nota de ${S.queen.name} en el reto: ${S.lastParts ? S.lastParts.reto : score}/100${S.lastParts && S.lastParts.pasarela != null ? `, pasarela: ${S.lastParts.pasarela}/100` : ""}. ${lk ? `Categoría de pasarela: ${lk.cat}. Su mejor pieza: ${lk.best}. Su peor pieza: ${lk.worst}.${lk.concepto ? ` Concepto que defendió: «${lk.concepto}».` : ""}${lk.critica ? ` Lo que pensó el jurado al verla: ${lk.critica}` : ""}` : ""}${juryTxt() ? ` Lo que pensó el jurado durante el reto (todavía no se lo ha dicho; díselo ahora, con otras palabras): ${juryTxt()}` : ""} Su valoración global es ${label}. Devuelve JSON con "supreme", "ana" y "javis": la crítica de cada uno a ${S.queen.name}, en segunda persona, máximo 30 palabras cada una, coherentes con la nota. Supremme habla sobre todo del reto (aunque puede comentar el look), Ana sobre todo de la pasarela y el look (aunque puede comentar el reto), y los Javis (Javier Ambrossi o Javier Calvo, son jueces) dan su valoración desde la interpretación y la emoción. Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mejores, ni peores, ni bottom, ni lip sync, ni a salvo, ni en peligro); eso se anuncia después del Untucked. Tampoco menciones notas ni números.`,
-      { json: true, max: 320, temp: 0.85 },
+      `Escribes las críticas del jurado de Drag Race España. Cada juez es un personaje distinto y tiene que sonar como él:\n${["host", "judge", javi].map(ficha).join("\n")}\n${J.LIMITES} ${aiSeason()} ${(() => { const f = fame(); return f ? `En el taller, ${S.queen.name} tiene fama de ser ${FAMA[f].n}.` : ""; })()}`,
+      `Reto de esta semana: ${S.curTitulo || S.epNames[S.ep] || "reto"}. ${weekTxt()} Nota de ${S.queen.name} en el reto: ${S.lastParts ? S.lastParts.reto : score}/100${S.lastParts && S.lastParts.pasarela != null ? `, pasarela: ${S.lastParts.pasarela}/100` : ""}. ${lk ? `Categoría de pasarela: ${lk.cat}. Su mejor pieza: ${lk.best}. Su peor pieza: ${lk.worst}.${lk.concepto ? ` Concepto que defendió: «${lk.concepto}».` : ""}${lk.critica ? ` Lo que pensó el jurado al verla: ${lk.critica}` : ""}` : ""}${juryTxt() ? ` Lo que pensó el jurado durante el reto (todavía no se lo ha dicho; díselo ahora, con otras palabras): ${juryTxt()}` : ""} Su valoración global es ${label}.
+Devuelve JSON con "supreme", "ana" y "javi": cada uno un objeto con "t" (su crítica a ${S.queen.name}, en segunda persona, máximo 32 palabras, coherente con SU opinión) y "consejo" (lo que quiere verle la próxima semana, máximo 8 palabras; vacío si no tiene nada que pedir). "javi" es ${jn(javi)}. Si un juez le pidió algo en episodios anteriores, que diga si le ha hecho caso o no. ${pelea ? `Además "discusion": una lista de 2 frases cortas (objetos con "juez": "${AI_KEY[pelea[0]] || "javi"}" o "${AI_KEY[pelea[1]] || "javi"}", y "t") en las que ${jn(pelea[0])} y ${jn(pelea[1])} no se ponen de acuerdo sobre ${S.queen.name}, con cariño y sin decidir nada.` : ""}
+Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mejores, ni peores, ni bottom, ni lip sync, ni a salvo, ni en peligro); eso se anuncia después del Untucked. Tampoco menciones notas ni números.`,
+      { json: true, max: 520, temp: 0.85 },
     );
-    if (!r || !r.supreme || !r.ana) return lines;
-    const javi = r.javis ? [[pick1(["ambrossi", "calvo"]), IA.clean(str(r.javis))]] : [];
-    const rest = lines.slice(3).filter(([k]) => !(javi.length && (k === "ambrossi" || k === "calvo")));
-    return [lines[0], ["host", IA.clean(str(r.supreme))], ["judge", IA.clean(str(r.ana))], ...javi, ...rest];
+    const T = (x) => IA.clean(str(x && typeof x === "object" ? x.t : x));
+    if (!r || !T(r.supreme) || !T(r.ana)) return sinIA();
+    const txt = { host: T(r.supreme), judge: T(r.ana), [javi]: T(r.javi) };
+    const cons = { host: str(r.supreme && r.supreme.consejo), judge: str(r.ana && r.ana.consejo), [javi]: str(r.javi && r.javi.consejo) };
+    const KEY = { supreme: "host", ana: "judge", javi };
+    const disc = pelea && Array.isArray(r.discusion) ? r.discusion.map((x) => [KEY[str(x && x.juez)], T(x)]).filter(([k, t]) => k && t).slice(0, 3) : [];
+    guardar(txt, cons);
+    const rest = lines.slice(3).filter(([k]) => k !== "ambrossi" && k !== "calvo");
+    return { ...out, lines: [lines[0], ["host", txt.host], ["judge", txt.judge], ...(txt[javi] ? [[javi, txt[javi]]] : []), ...disc, ...rest] };
+  }
+  // Después de tu crítica puedes contestar al juez más crítico (o al que más te ha alabado). Cómo le siente queda
+  // en su memoria y en su simpatía, que pesa un poco en tus notas de las próximas semanas.
+  function judgeReply(op, ctx, then) {
+    if (S.mp || S.meOut) return then();
+    const mem = S.jueces || (S.jueces = J.memNueva());
+    const j = J.aQuienContestar(op);
+    let pick = null;
+    const choices = [...Object.keys(J.REPLICAS).map((k) => ({ txt: J.replicaTxt(k, j), fx: () => (pick = k) })), { txt: "(Asientes en silencio)", fx: () => (pick = null) }];
+    const nom = J.FICHAS[j].nombre;
+    dialog([["host", j === "host" ? "¿Algo que decirme, {yo}?" : `¿Algo que decirle a ${nom.split(" ")[0]}, {yo}?`]], ctx, async () => {
+      if (!pick) return then();
+      const e = J.efectoReplica(j, pick, op[j]);
+      let t = J.reaccionDe(j, e);
+      if (IA.ready()) {
+        aiWait(`${nom} te escucha...`);
+        const r = await IA.chat(
+          `Eres ${J.fichaTxt(j)} ${J.LIMITES} Estás en las críticas de Drag Race España.`,
+          `A ${nom} ${J.OPINION_TXT[op[j]]} lo que ha hecho ${S.queen.name} esta semana. ${S.queen.name} le contesta así: «${J.replicaTxt(pick, j)}». A ${nom} esa respuesta le sienta ${e > 0 ? "bien" : e < 0 ? "mal" : "ni bien ni mal"}. Escribe su reacción en una sola frase, máximo 18 palabras, sin posiciones ni resultados. Devuelve JSON con "t".`,
+          { json: true, max: 90, temp: 0.85 },
+        ).catch(() => null);
+        if (r && str(r.t).trim()) t = IA.clean(str(r.t));
+      }
+      J.cambiarSim(mem, j, e);
+      if (e) Toast.show(e > 0 ? `💗 Le has caído bien a ${nom.split(" ")[0]}` : `🥶 A ${nom.split(" ")[0]} no le ha gustado`, e > 0 ? "Lo tendrá en cuenta las próximas semanas" : "Se acordará en las próximas semanas");
+      if (typeof logEv === "function") logEv(`${S.queen.name} le contesta a ${nom} en las críticas (${pick}); a ${nom} le sienta ${e > 0 ? "bien" : e < 0 ? "mal" : "regular"}.`);
+      dialog([[j, t]], ctx, then);
+    }, choices);
   }
   // Juez de textos escritos por la jugadora (roast, impro)
   async function aiJudge(kind, context, text) {
