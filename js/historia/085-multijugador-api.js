@@ -90,6 +90,58 @@
       const L = r && Array.isArray(r.nombres) ? r.nombres.map((x) => __REAL_IA.clean(String(x || "")).replace(/["«»]/g, "").trim().slice(0, 22)) : [];
       return L.length === pairs.length && L.every(Boolean) && new Set(L).size === L.length ? L : null;
     },
+    /** Con IA: las críticas de la sala las escribe cada juez por su cuenta (un agente por juez), con su ficha, su opinión
+     *  de cada reina y lo que recuerda de ella; y, si dos no se ponen de acuerdo, discuten. Devuelve null si no hay IA. */
+    juecesIA: async (inp) => {
+      if (!__REAL_IA.ready() || !inp || !inp.items || !inp.items.length) return null;
+      const J = DFTC.jueces, N = DFTC.NOMBRE_JURADO;
+      const VAL = { top: "muy buena", mid: "correcta", low: "floja" };
+      const ctx = `Temporada en directo con amigas: ${inp.temporada}. Episodio ${inp.ep}. Reto: ${inp.reto}${inp.cat ? `. Categoría de pasarela: ${inp.cat}` : ""}.`;
+      const reglas = "Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mejores, ni peores, ni bottom, ni lip sync, ni a salvo, ni en peligro); eso se anuncia después. Tampoco menciones notas ni números.";
+      const clean = (x) => __REAL_IA.clean(String((x && typeof x === "object" ? x.t : x) || "")).trim();
+      const agente = (j, items) => (items.length ? __REAL_IA.chat(
+        `Eres ${J.fichaTxt(j)} ${J.LIMITES} Estás en la mesa del jurado de Drag Race España. ${ctx}`,
+        `Las reinas a las que valoras ahora:\n${items.map((it, i) => `${i + 1}. ${it.nombre}: reto ${it.partes.reto}/100${it.partes.pasarela != null ? `, pasarela ${it.partes.pasarela}/100` : ""}. Valoración global de la semana: ${VAL[it.nivel] || "correcta"}. A ti ${J.OPINION_TXT[it.ops[j]] || "te ha gustado"}. Lo que recuerdas de ella: ${it.mem[j] || "nada todavía"}${(it.sim[j] || 0) > 0 ? " Te cae bien por cómo te ha contestado." : (it.sim[j] || 0) < 0 ? " Te molestó cómo te contestó." : ""}`).join("\n")}
+Devuelve JSON {"criticas":[{"n":1,"t":"...","consejo":"..."}]} con una crítica por reina (n es su número): en segunda persona, máximo 32 palabras, como hablas tú y coherente con TU opinión; "consejo" (máximo 8 palabras) es lo que quieres verle la próxima semana, vacío si no pides nada. Si le pediste algo antes, di si te ha hecho caso. ${reglas}`,
+        { json: true, max: 140 + 110 * items.length, temp: 0.85, timeout: 22000 },
+      ).catch(() => null) : Promise.resolve(null));
+      const its = inp.items;
+      const peleas = its.filter((it) => it.pelea);
+      const debate = peleas.length ? __REAL_IA.chat(
+        `Escribes discusiones cortas entre los jueces de Drag Race España, cada uno con su forma de hablar:\n${["host", "judge", "ambrossi", "calvo"].map((j) => `- ${j}: ${J.fichaTxt(j)}`).join("\n")}\n${J.LIMITES}`,
+        `${ctx}\n${peleas.map((it, i) => `${i + 1}. Sobre ${it.nombre}: a ${J.FICHAS[it.pelea[0]].nombre} ${J.OPINION_TXT[it.ops[it.pelea[0]]]} y a ${J.FICHAS[it.pelea[1]].nombre} ${J.OPINION_TXT[it.ops[it.pelea[1]]]}.`).join("\n")}
+Devuelve JSON {"discusiones":[{"n":1,"lineas":[{"juez":"host|judge|ambrossi|calvo","t":"..."}]}]}: para cada una, 2 frases cortas (máximo 20 palabras) en las que esos dos jueces no se ponen de acuerdo, con cariño y sin decidir nada. ${reglas}`,
+        { json: true, max: 120 + 90 * peleas.length, temp: 0.9, timeout: 22000 },
+      ).catch(() => null) : Promise.resolve(null);
+      const javiOf = (j) => its.filter((it) => it.javi === j);
+      const [rh, rj, ra, rc, rd] = await Promise.all([agente("host", its), agente("judge", its), agente("ambrossi", javiOf("ambrossi")), agente("calvo", javiOf("calvo")), debate]);
+      const de = (r, list, it) => { const L = r && Array.isArray(r.criticas) ? r.criticas : []; const i = list.indexOf(it); const x = L.find((c) => +c.n === i + 1) || L[i]; return x ? { t: clean(x), consejo: clean(x.consejo) } : null; };
+      const out = [];
+      its.forEach((it) => {
+        const h = de(rh, its, it), a = de(rj, its, it), jv = de(it.javi === "calvo" ? rc : ra, javiOf(it.javi), it);
+        if (!h || !h.t || !a || !a.t) return;
+        const lines = [[N.host, h.t], [N.judge, a.t]];
+        if (jv && jv.t) lines.push([N[it.javi], jv.t]);
+        const pi = peleas.indexOf(it);
+        const D = pi >= 0 && rd && Array.isArray(rd.discusiones) ? rd.discusiones.find((d) => +d.n === pi + 1) || rd.discusiones[pi] : null;
+        if (D && Array.isArray(D.lineas)) D.lineas.slice(0, 3).forEach((l) => { const k = String(l && l.juez || ""); if (N[k] && clean(l)) lines.push([N[k], clean(l)]); });
+        const mem = [["host", h], ["judge", a], [it.javi, jv]].filter(([, x]) => x && x.t).map(([j, x]) => ({ j, t: x.t, consejo: x.consejo || undefined }));
+        out.push({ key: it.key, lines, mem });
+      });
+      return out.length ? out : null;
+    },
+    /** Con IA: cómo reacciona el juez a la réplica de una jugadora. */
+    replicaIA: async ({ j, nombre, op, frase, efecto }) => {
+      if (!__REAL_IA.ready()) return null;
+      const J = DFTC.jueces;
+      const r = await __REAL_IA.chat(
+        `Eres ${J.fichaTxt(j)} ${J.LIMITES} Estás en las críticas de Drag Race España.`,
+        `A ti ${J.OPINION_TXT[op] || "te ha gustado"} lo que ha hecho ${nombre} esta semana. ${nombre} te contesta: «${frase}». Esa respuesta te sienta ${efecto > 0 ? "bien" : efecto < 0 ? "mal" : "ni bien ni mal"}. Escribe tu reacción en una sola frase, máximo 18 palabras, sin posiciones ni resultados. Devuelve JSON con "t".`,
+        { json: true, max: 90, temp: 0.85, timeout: 12000 },
+      ).catch(() => null);
+      const t = r && __REAL_IA.clean(String(r.t || "")).trim();
+      return t || null;
+    },
     /** Formato de la temporada para la sala. */
     formato: (seasonId) => {
       const t = (TEMPORADAS_HISTORIA[seasonId] || {}).twist;

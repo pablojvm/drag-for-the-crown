@@ -1,5 +1,5 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
-import { FICHAS, REPLICAS, replicaTxt, type Replica } from "../core/jueces";
+import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
@@ -383,6 +383,39 @@ const localKey = (code: string) => `dftc-mp-local-${code}-${room.me}`;
 const saveLocal = (code: string) => { try { localStorage.setItem(localKey(code), JSON.stringify(api().local())); } catch { /* sin espacio */ } };
 const loadLocal = (code: string) => { try { return JSON.parse(localStorage.getItem(localKey(code)) || "null"); } catch { return null; } };
 
+// Con IA, la anfitriona pide las críticas a los agentes de cada juez (una vez por episodio; si tardan o fallan, siguen las de siempre)
+let juecesAsked = "";
+function juecesAsk(s: RoomState) {
+  const id = `${s.code}:${s.ep}`;
+  if (!room.isHost || juecesAsked === id) return;
+  juecesAsked = id;
+  const ep = s.ep;
+  let done = false;
+  const send = (items: { key: string; lines: [string, string][]; mem: { j: string; t: string; consejo?: string }[] }[]) => { if (done) return; done = true; if (room.state && room.state.ep === ep && room.state.phase === "resultados") room.juecesIA(ep, items); };
+  setTimeout(() => send([]), 30000);
+  const items = (s.crit || []).filter((c) => c.ops && c.javi).map((c) => {
+    const mem = s.jueces?.[c.key] || { mem: {}, sim: {} };
+    const memTxt = (j: JuezId) => (mem.mem[j] || []).filter((x) => x.ep < ep).map((x) => `Ep. ${x.ep}: «${x.t}»${x.consejo ? ` (le pediste: ${x.consejo})` : ""}`).join(" ") || "";
+    return { key: c.key, nombre: keyName(s, c.key), nivel: c.nivel, partes: c.partes, javi: c.javi, ops: c.ops, pelea: c.pelea || null, mem: { host: memTxt("host"), judge: memTxt("judge"), [c.javi!]: memTxt(c.javi!) }, sim: mem.sim };
+  });
+  Promise.resolve(api().juecesIA?.({ temporada: W.seasonById?.(s.season)?.name || "Temporada", ep, reto: s.reto?.titulo || "", cat: s.reto?.cat?.n, items }))
+    .then((r: any) => send(Array.isArray(r) ? r : []))
+    .catch(() => send([]));
+}
+// Con IA, la anfitriona pide también la reacción de cada juez a las réplicas
+const repAsked = new Set<string>();
+function repAsk(s: RoomState) {
+  if (!s.ia || !room.isHost) return;
+  Object.entries(s.replicas || {}).forEach(([k, x]) => {
+    const id = `${s.code}:${x.ep}:${k}`;
+    if (x.ep !== s.ep || x.ia || repAsked.has(id)) return;
+    repAsked.add(id);
+    const c = (s.crit || []).find((cc) => cc.key === k);
+    Promise.resolve(api().replicaIA?.({ j: x.j, nombre: keyName(s, k), op: c?.ops?.[x.j] || c?.op, frase: replicaTxt(x.r, x.j), efecto: x.e }))
+      .then((t: string | null) => { if (t) room.repIA(k, t); })
+      .catch(() => {});
+  });
+}
 // Réplicas al jurado: la tuya (si te toca contestar) y las de las demás esta semana
 function replicasHTML(s: RoomState, pjW: boolean): string {
   const k = pkey(room.me);
@@ -478,6 +511,7 @@ function myStatus(s: RoomState) {
   return out.length ? `<div class="mp-status">${out.map((t) => `<p>${/^Llevas \d+ Legendary/.test(t) ? LL + " " : ""}${esc(t)}</p>`).join("")}</div>` : "";
 }
 function render(s: RoomState) {
+  repAsk(s);
   header(s);
   heartModal(s);
   const mine = s.players.find((p) => p.id === room.me);
@@ -560,6 +594,11 @@ function render(s: RoomState) {
     return waiting(s, "pasarela");
   }
   if (s.phase === "resultados") {
+    // Con IA: antes de las críticas, cada juez (un agente por juez) escribe las suyas desde la anfitriona
+    if (s.ia && s.critIA !== s.ep && (s.crit || []).some((c) => c.ops)) {
+      juecesAsk(s);
+      return info(`<p class="eyebrow">⚖️ El jurado delibera</p><h3>Cada juez está escribiendo sus críticas...</h3><div class="ia-dots"><i></i><i></i><i></i></div>`);
+    }
     // Como en la historia: primero se dice quién está a salvo y quiénes son las mejores y las peores; luego, sus críticas
     const { safe, judged, allCrit } = callOf(s);
     return watch(s, "panel", () => {

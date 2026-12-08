@@ -45,4 +45,22 @@ describe("jueces en el multijugador", () => {
     expect(applyOp({ ...s, phase: "untucked" } as RoomState, "A", { t: "replica", r: "agradecer" }, 10, e).replicas).toBeUndefined();
     expect(applyOp(s, "A", { t: "replica", r: "insultar" }, 10, e)).toBe(s);
   });
+  it("con IA, la anfitriona trae lo que escriben los jueces (una vez) y la reacción a cada réplica", () => {
+    const e = engine(3);
+    let s = enReto(e);
+    s = { ...s, players: [...s.players, { id: "B", name: "Bea", queen: "q2", joined: 2, alive: true }] } as RoomState;
+    s = { ...scoreWeek({ ...s, subs: { A: { reto: 10, walk: 10, final: 10 } } } as RoomState, e), phase: "resultados" } as RoomState;
+    const items = [{ key: "p:A", lines: [["Supremme", "Hoy no, cariño."], ["Ana Locking", "Sin acabados."], ["Hacker", "x"]] as [string, string][], mem: [{ j: "judge", t: "Sin acabados.", consejo: "Cuida los acabados" }] }];
+    expect(applyOp(s, "B", { t: "juecesia", ep: s.ep, items }, 10, e)).toBe(s); // solo la anfitriona
+    const t = applyOp(s, "A", { t: "juecesia", ep: s.ep, items }, 10, e);
+    const mine = t.crit!.find((c) => c.key === "p:A")!;
+    expect(mine.lines.slice(1)).toEqual([["Supremme", "Hoy no, cariño."], ["Ana Locking", "Sin acabados."]]);
+    expect(t.jueces!["p:A"].mem.judge!.slice(-1)[0].consejo).toBe("Cuida los acabados");
+    expect(t.critIA).toBe(s.ep);
+    expect(applyOp(t, "A", { t: "juecesia", ep: s.ep, items }, 10, e)).toBe(t);
+    const u = applyOp(t, "A", { t: "replica", r: "agradecer" }, 10, e);
+    const w = applyOp(u, "A", { t: "repia", key: "p:A", text: "Bien dicho, reina." }, 10, e);
+    expect(w.replicas!["p:A"].t).toBe("Bien dicho, reina.");
+    expect(applyOp(w, "A", { t: "repia", key: "p:A", text: "Otra" }, 10, e)).toBe(w);
+  });
 });

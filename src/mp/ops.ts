@@ -1,6 +1,7 @@
 // Lo que puede pedir cada jugadora a la sala, como datos. Lo aplican igual la anfitriona (sala entre navegadores)
 // y el servidor (Colyseus): así las reglas viven en un solo sitio (model.ts) y el servidor no se fía de nadie.
-import { efectoReplica, reaccionDe, cambiarSim, REPLICAS, type Replica } from "../core/jueces";
+import { efectoReplica, reaccionDe, cambiarSim, recordar, REPLICAS, FICHAS, type Replica, type JuezId } from "../core/jueces";
+import { NOMBRE_JURADO } from "../core/criticas";
 import { startSeason, applySubmit, setScript, hostNext, proposePause, votePause, advance, resumeRoom, type RoomState, type Engine, type Phase, type Sub, type Player } from "./model";
 
 export type Op =
@@ -16,6 +17,9 @@ export type Op =
   | { t: "pjnombres"; names: string[] }
   // Críticas: una jugadora contesta al juez que le toca (una vez por semana)
   | { t: "replica"; r: string }
+  // Con IA, la anfitriona trae lo que han escrito los jueces (críticas y lo que recuerda cada uno) y sus reacciones a las réplicas
+  | { t: "juecesia"; ep: number; items: { key: string; lines: [string, string][]; mem: { j: string; t: string; consejo?: string }[] }[] }
+  | { t: "repia"; key: string; text: string }
   // Solo la anfitriona (quien lleva la sala: pasa pantallas, empieza, cambia la partida personalizada)
   | { t: "script"; key: string; lines: [string, string][] }
   | { t: "next" }
@@ -23,7 +27,7 @@ export type Op =
   | { t: "start"; cast: string[]; names?: Record<string, string> }
   | { t: "custom"; c: NonNullable<RoomState["custom"]> };
 
-export const HOST_OPS: Op["t"][] = ["script", "next", "skip", "start", "custom", "pjnombres"];
+export const HOST_OPS: Op["t"][] = ["script", "next", "skip", "start", "custom", "pjnombres", "juecesia", "repia"];
 const str = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
 // La hora de cada movimiento del duelo la pone quien aplica (su reloj es el que cuenta para los topes)
@@ -85,6 +89,28 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
       const mem = JSON.parse(JSON.stringify(s.jueces?.[k] || { mem: {}, sim: {} }));
       cambiarSim(mem, c.rep, ef);
       return { ...s, jueces: { ...(s.jueces || {}), [k]: mem }, replicas: { ...(s.replicas || {}), [k]: { ep: s.ep, j: c.rep, r, e: ef, t: reaccionDe(c.rep, ef, e.rnd) } }, v: s.v + 1 };
+    }
+    case "juecesia": {
+      if (s.phase !== "resultados" || op.ep !== s.ep || s.critIA === s.ep || !Array.isArray(op.items)) return s;
+      const quien = new Set(Object.values(NOMBRE_JURADO));
+      const jueces = { ...(s.jueces || {}) };
+      const crit = (s.crit || []).map((c) => {
+        const it = op.items.find((x) => x && x.key === c.key);
+        if (!it || !Array.isArray(it.lines)) return c;
+        const L = it.lines.slice(0, 12).map(([w, t]) => [str(w, 40), str(t, 400).trim()] as [string, string]).filter(([w, t]) => quien.has(w) && t);
+        if (L.length < 2) return c;
+        const m = JSON.parse(JSON.stringify(jueces[c.key] || { mem: {}, sim: {} }));
+        (Array.isArray(it.mem) ? it.mem : []).forEach((x) => { const j = str(x && x.j, 12) as JuezId; if (FICHAS[j] && str(x.t, 220)) recordar(m, j, { ep: s.ep, op: c.ops?.[j] || "gusta", t: str(x.t, 220), consejo: x.consejo ? str(x.consejo, 120) : undefined }); });
+        jueces[c.key] = m;
+        return { ...c, lines: [c.lines[0], ...L] as [string, string][] };
+      });
+      return { ...s, crit, jueces, critIA: s.ep, v: s.v + 1 };
+    }
+    case "repia": {
+      const x = s.replicas?.[str(op.key, 40)];
+      const t = str(op.text, 240).trim();
+      if (!x || x.ep !== s.ep || x.ia || !t) return s;
+      return { ...s, replicas: { ...s.replicas, [op.key]: { ...x, t, ia: true } }, v: s.v + 1 };
     }
     case "script":
       return Array.isArray(op.lines) ? setScript(s, str(op.key, 80), op.lines.slice(0, 60).map(([w, t]) => [str(w, 40), str(t, 600)] as [string, string])) : s;

@@ -140,11 +140,13 @@ export interface RoomState {
   used: string[];
   subs: Record<string, Sub>;
   rows?: Row[];
-  crit?: { key: string; lines: [string, string][]; rep?: JuezId; op?: Opinion }[];
+  crit?: { key: string; lines: [string, string][]; rep?: JuezId; op?: Opinion; javi?: JuezId; ops?: Partial<Record<JuezId, Opinion>>; pelea?: [JuezId, JuezId] | null; partes?: { reto: number; pasarela: number | null }; nivel?: "top" | "mid" | "low" }[];
+  /** Con IA: episodio cuyas críticas ya ha escrito el jurado (los agentes de cada juez, desde la anfitriona). */
+  critIA?: number;
   /** Lo que recuerda cada juez de cada jugadora (y lo que le cae bien por sus réplicas). */
   jueces?: Record<string, MemJueces>;
   /** La réplica de cada jugadora al juez en las críticas de la semana. */
-  replicas?: Record<string, { ep: number; j: JuezId; r: Replica; e: number; t: string }>;
+  replicas?: Record<string, { ep: number; j: JuezId; r: Replica; e: number; t: string; ia?: boolean }>;
   pairs?: Pair[];
   decision?: Decision;
   reveal?: Reveal;
@@ -699,7 +701,7 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
       });
       jueces[r.key] = mem;
       const rep = aQuienContestar(op);
-      return { key: r.key, lines: L, rep, op: op[rep] };
+      return { key: r.key, lines: L, rep, op: op[rep], javi, ops: op, pelea, partes: { reto: partes.reto, pasarela: partes.pasarela }, nivel: level as "top" | "mid" | "low" };
     })
     .sort(() => e.rnd() - 0.5) // desordenadas: que el orden no delate posiciones
     // Supremme: «Hablamos con» a la primera y «Ahora hablamos con» a las demás
@@ -1417,7 +1419,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
         scored = { ...scored, rows: (scored.rows || []).map((r) => ({ ...r, label: topK.includes(r.key) ? "TOP2" : "3ª" })) };
       }
       // Que dé tiempo a escuchar las críticas de todas
-      const secs = D.resultados > 0 ? Math.max(D.resultados, 8 + (scored.crit || []).length * POR_CRITICA) : 0;
+      const secs = D.resultados > 0 ? Math.max(D.resultados, 8 + (scored.crit || []).length * POR_CRITICA) + (s.ia ? 25 : 0) : 0; // con IA, los jueces tardan un poco en escribir
       return { ...scored, phase: "resultados", deadline: limite(now, secs), v: s.v + 1 };
     }
     case "resultados":
