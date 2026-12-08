@@ -177,19 +177,19 @@ function allWinnersOrigin() {
   const used = new Set(), out = {};
   const add = (id, o) => { if (id && !used.has(id)) { used.add(id); out[id] = o; return true; } return false; };
   [...REGULAR_ES(), ...PLAYABLE_AS(), { id: "escustom", name: "All Stars a tu gusto", cast: [] }, { id: "esbr", name: "All Stars por brackets", cast: [] }, { id: "espj", name: "All Stars en parejas", cast: [] }].forEach((t) => {
-    const name = t.name || t.id;
+    const name = t.name || t.id, sid = t.id;
     const c = storyCrown(t.id);
     if (c) {
-      if (!add(c.queen, { season: name, how: "win" })) add(c.runner, { season: name, how: "runner" });
+      if (!add(c.queen, { season: name, sid, how: "win" })) add(c.runner, { season: name, sid, how: "runner" });
       // Corona doble (All Stars en parejas): tu pareja también ganó contigo y te puedes presentar con ella
-      if (c.duo && ALL_QUEEN_IDS().includes(c.duo)) add(c.duo, { season: name, how: "win" });
+      if (c.duo && ALL_QUEEN_IDS().includes(c.duo)) add(c.duo, { season: name, sid, how: "win" });
       return;
     }
     const cast = t.cast || [];
     // Temporadas sin ganadora de verdad (brackets, a tu gusto): entra la que ganó tu última partida, aunque no fueras tú
     const R = store.get("dftc-reinantes", {})[t.id];
-    if (!cast.length && R && R.queen && ALL_QUEEN_IDS().includes(R.queen)) { add(R.queen, { season: name, how: "canon" }); return; }
-    if (cast.length > 1 && !t.enEmision && !add(cast[cast.length - 1], { season: name, how: "canon" })) add(cast[cast.length - 2], { season: name, how: "canon" });
+    if (!cast.length && R && R.queen && ALL_QUEEN_IDS().includes(R.queen)) { add(R.queen, { season: name, sid, how: "canon" }); return; }
+    if (cast.length > 1 && !t.enEmision && !add(cast[cast.length - 1], { season: name, sid, how: "canon" })) add(cast[cast.length - 2], { season: name, sid, how: "canon" });
   });
   return out;
 }
@@ -409,7 +409,21 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 // Foto de una reina en una temporada concreta (si tiene look propio en esa temporada)
+// All Winners: cada reina sale con la foto de la temporada que ganó (la de su All Stars si fue ahí). Si fue un All Stars
+// sin fotos propias (a tu gusto, brackets, parejas), con la de su último All Stars; si no, la de siempre.
+let awCache = null, awAt = 0;
+function awLookSeason(id) {
+  if (typeof allWinnersOrigin !== "function" || typeof LOOKS === "undefined") return null;
+  if (!awCache || Date.now() - awAt > 1500) { awCache = allWinnersOrigin(); awAt = Date.now(); }
+  const o = awCache[id];
+  const has = (sid) => !!sid && (LOOKS[sid] || []).includes(id);
+  if (!o) return null;
+  if (has(o.sid)) return o.sid;
+  if (/^es(custom|br|pj)$/.test(o.sid || "")) { const as = PLAYABLE_AS().map((t) => t.id).filter(has); if (as.length) return as[as.length - 1]; }
+  return null;
+}
 function lookOf(q, seasonId) {
+  if (q && seasonId === "esaw") seasonId = awLookSeason(q.id) || seasonId;
   if (q && seasonId && typeof LOOKS !== "undefined" && (LOOKS[seasonId] || []).includes(q.id))
     return { sprite: `./images/queens/${seasonId}/${q.id}.png`, portrait: `./images/queens/${seasonId}/${q.id}_retrato.jpg` };
   return { sprite: q && q.sprite, portrait: q && q.portrait };

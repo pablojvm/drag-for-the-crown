@@ -186,6 +186,10 @@ const Cartas = (() => {
   let filtroT = "all", filtroR = "all", abierta = null;
   const sid = (t) => t.id;
   const temporadas = () => DFTC.temporada.REGULARES();
+  // En la rejilla también van los All Stars: cada reina que estuvo en uno tiene ahí su carta All Stars, aparte de la normal
+  // (en su mejor All Stars, para no repetirla si estuvo en dos)
+  const temporadasGrid = () => [...DFTC.temporada.REGULARES(), ...DFTC.temporada.ALLSTARS()];
+  const esTempAS = (tid) => DFTC.temporada.ALLSTARS().some((t) => t.id === tid);
   const nombreT = (id) => (TEMPORADAS_ES.find((t) => t.id === id) || {}).name || id;
   const corto = (id) => nombreT(id).replace(/^Temporada /, "T").replace(/^All Stars /, "AS");
   const pend = () => data().sobres.length;
@@ -201,19 +205,20 @@ const Cartas = (() => {
   }
 
   function cartaHTML(id, i, t) {
-    // En la temporada de una versión (The Macarena en la T3) se ve esa carta, con su rareza y su nivel
-    const kv = t && C.versionesDe(id).includes(t) ? t : false;
+    // Carta All Stars (en la temporada del All Stars) o normal; en la temporada de una versión (The Macarena en la T3), esa carta
+    const kAS = esTempAS(t);
+    const kv = kAS ? true : t && C.versionesDe(id).includes(t) ? t : false;
     const q = reina(id), r = rarezaK(id, kv), R = C.RAREZAS[r];
-    const c = carta(id, kv), has = tiene(id), asIds = C.allStarsDe(id), a = nivelAS(id);
-    const listo = (c.nivel && c.puede) || (a.nivel && a.puede);
+    const c = carta(id, kv), has = tiene(id);
+    const listo = c.nivel && c.puede;
     // Con las copias ya juntas pero sin rudollars: también se avisa (en ámbar)
-    const casi = !listo && ((c.nivel && c.lista) || (a.nivel && a.lista));
-    const pr = !c.nivel && has ? `<small>${kv ? `🔒 Aún no tienes su carta de la ${esc(corto(kv))}` : "Tienes otra de sus cartas"}</small>` : c.nivel ? barra(c) : `<small>🔒 Consigue su carta en un sobre</small>`;
-    return `<button class="kc-card r-${r} ${c.nivel || (!kv && has) ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" data-t="${esc(t || "")}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}, ${R.n}${has ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
-      <span class="kc-art" style="background-image:url('${esc(foto(id, t))}')"></span>
+    const casi = !listo && c.nivel && c.lista;
+    const pr = c.nivel ? barra(c) : !kAS && !kv && has ? `<small>Tienes otra de sus cartas</small>` : `<small>🔒 ${kAS ? "Consigue su carta All Stars en un sobre" : kv ? `Aún no tienes su carta de la ${esc(corto(kv))}` : "Consigue su carta en un sobre"}</small>`;
+    return `<button class="kc-card r-${r} ${kAS ? "kc-card-as" : ""} ${c.nivel || (!kv && has) ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" data-t="${esc(t || "")}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}${kAS ? " (All Stars)" : ""}, ${R.n}${c.nivel ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
+      <span class="kc-art" style="background-image:url('${esc(kAS ? fotoAS(id) : foto(id, t))}')"></span>
       <span class="kc-rar">${R.icon} ${R.n}</span>
       ${c.nivel ? `<span class="kc-lv">Nv ${c.nivel}</span>` : ""}
-      ${asIds.length ? `<span class="kc-as ${a.nivel ? "on" : ""}" style="--ac:${C.RAREZAS[a.rareza].color}" title="Versión All Stars · ${esc(C.RAREZAS[a.rareza].n)}${a.nivel ? ` · nivel ${a.nivel}` : " · aún no la tienes"}">⭐${a.nivel ? `<small>${a.nivel}</small>` : ""}</span>` : ""}
+      ${kAS ? `<span class="kc-astag">⭐ All Stars</span>` : ""}
       ${listo ? `<span class="kc-up" title="Se puede mejorar">⬆</span>` : casi ? `<span class="kc-up casi" title="Tienes las copias: te faltan rudollars para mejorarla">⬆</span>` : ""}
       <b class="kc-name">${esc(q.name)}</b>
       <span class="kc-prog">${pr}</span>
@@ -245,8 +250,11 @@ const Cartas = (() => {
     const d = data();
     const ab = new Set(abiertas());
     // Cada reina en su temporada (con la foto de esa temporada si la tiene)
-    const lista = temporadas().filter((t) => filtroT === "all" || t.id === filtroT).flatMap((t) => t.cast.slice().reverse().map((id) => ({ id, t: t.id })));
-    const shown = lista.filter(({ id, t }) => filtroR === "all" || rarezaK(id, C.versionesDe(id).includes(t) ? t : false) === filtroR || (C.allStarsDe(id).length && C.rarezaAS(id) === filtroR));
+    const lista = temporadasGrid().filter((t) => filtroT === "all" || t.id === filtroT).flatMap((t) => t.cast.slice().reverse()
+      .filter((id) => !esTempAS(t.id) || (C.puestoAS(id) || {}).temporada === t.id)
+      .map((id) => ({ id, t: t.id })));
+    const kOf = (id, t) => (esTempAS(t) ? true : C.versionesDe(id).includes(t) ? t : false);
+    const shown = lista.filter(({ id, t }) => filtroR === "all" || rarezaK(id, kOf(id, t)) === filtroR);
     const total = temporadas().flatMap((t) => t.cast).length;
     const mias = temporadas().flatMap((t) => t.cast).filter(tiene).length;
     const falta = gratisFalta();
@@ -257,7 +265,7 @@ const Cartas = (() => {
       </div>
       ${d.sobres.length ? `<div class="kc-cola">${d.sobres.map((x, i) => sobreHTML(x, i)).join("")}</div>` : ""}
       <div class="kc-filters" role="toolbar" aria-label="Filtros">
-        <div class="kc-chips">${[["all", "Todas"], ...temporadas().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
+        <div class="kc-chips">${[["all", "Todas"], ...temporadasGrid().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
         <div class="kc-chips">${[["all", "Todas las rarezas"], ...C.ORDEN_RAREZA.slice().reverse().map((r) => [r, `${C.RAREZAS[r].icon} ${C.RAREZAS[r].n}`])].map(([k, n]) => `<button class="chip ${k === filtroR ? "on" : ""}" data-fr="${k}">${esc(n)}</button>`).join("")}</div>
       </div>
       <div class="kc-grid">${shown.map((x, i) => cartaHTML(x.id, i, x.t)).join("") || `<p class="muted">No hay reinas con ese filtro.</p>`}</div>`;
