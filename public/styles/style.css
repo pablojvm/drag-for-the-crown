@@ -3523,4 +3523,10 @@ body.portrait #screen-cartas { padding-top: 30px; }
 body.portrait #screen-cartas > .title { margin-top: 70px; }
 /* Carta All Stars en la rejilla: va aparte de la normal, con su sello */
 .kc-astag { position: absolute; top: 36px; left: 10px; padding: 2px 8px; border-radius: 99px; background: #2b0a3a; color: #ffd84d; font-size: 11px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
-.kc-card-as { background-image: linear-gradient(160deg, rgba(255, 216, 77, .22), transparent 45%) !important; }
+/* Cartas All Stars: cristal oscuro (se ve el taller detrás) con el texto en claro para que se lea */
+.kc-card.kc-card-as { background: linear-gradient(165deg, rgba(70, 18, 92, .82), rgba(24, 4, 36, .88)) !important; backdrop-filter: blur(8px); color: #fff; }
+.kc-card-as .kc-name { color: #fff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.kc-card-as .kc-prog, .kc-card-as .kc-prog small { color: #f3d3e6 !important; }
+.kc-card-as .kc-bar { background: rgba(255, 255, 255, .18); }
+.kc-card-as .kc-bar em { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.kc-card-as.locked .kc-art { filter: grayscale(1) brightness(.55); }

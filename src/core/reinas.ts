@@ -160,15 +160,16 @@ export const TEMPORADAS_ES: Temporada[] = [
     "name": "All Stars 2",
     "year": 2026,
     "enEmision": true,
+    // Orden de expulsión; Dafne y Chanel, 3ª y 4ª en la gran final; La Niña Delantro y Venedita, top 2 (aún sin ganadora)
     "cast": [
-      "angelita-la-perversa",
-      "chanel-anorex",
-      "dafne-mugler",
+      "vania-vainilla",
       "denebola-murnau",
       "jota-carajota",
-      "la-nina-delantro",
       "megui-yeillow",
-      "vania-vainilla",
+      "angelita-la-perversa",
+      "dafne-mugler",
+      "chanel-anorex",
+      "la-nina-delantro",
       "venedita-von-dash"
     ]
   }
