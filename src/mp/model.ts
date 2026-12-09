@@ -1569,7 +1569,8 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       return { ...s, decision: { ...d, picks }, phase: "lipsync", deadline: anyP ? limite(now, D.lipsync) : now + 6000, v: s.v + 1 };
     }
     case "pintalabios":
-      return at("track", D.track);
+      // Quién se va ya lo ha dicho el pintalabios: en el track record no se repite
+      return at("track", D.track, { note: undefined });
     case "comodin":
       return resolveTwist(s, now, e);
     case "sorpresa": {

@@ -137,6 +137,8 @@ describe("temporada en directo", () => {
     const loser = top.find((k) => k !== d.by)!;
     expect(s.reveal).toEqual({ ep: s.ep, by: loser, go: d.picks[loser], went: d.go });
     s = advance(s, 3e6, e); // track
+    expect(s.phase).toBe("track");
+    expect(s.note).toBeUndefined(); // quién se va ya lo dijo el pintalabios: no se repite
     s = advance(s, 4e6, e); // siguiente episodio
     expect(s.reveal?.ep).toBe(s.ep - 1);
   });
