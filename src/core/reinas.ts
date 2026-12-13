@@ -120,8 +120,7 @@ export const TEMPORADAS_ES: Temporada[] = [
     "id": "es6",
     "name": "Temporada 6",
     "year": 2026,
-    "enEmision": true,
-    // Orden de expulsión hasta el episodio 10; las cuatro últimas son el top 4 (aún sin ganadora)
+    // Orden de expulsión; las cuatro últimas son el top 4 y la última, la ganadora: Sorny
     "cast": [
       "alex-marteen",
       "joan-chevalier",
@@ -131,10 +130,10 @@ export const TEMPORADAS_ES: Temporada[] = [
       "liak",
       "coco-luna",
       "maitetxu-mia",
-      "sorny",
       "kim-miller",
       "alma-desoul",
-      "buba-anorex"
+      "buba-anorex",
+      "sorny"
     ]
   },
   {
