@@ -120,7 +120,7 @@ export const TEMPORADAS_ES: Temporada[] = [
     "id": "es6",
     "name": "Temporada 6",
     "year": 2026,
-    // Orden de expulsión; las cuatro últimas son el top 4 y la última, la ganadora: Sorny
+    // Orden de expulsión; Kim Miller y Buba Anorex, 3ª y 4ª; Alma Desoul, finalista; gana Sorny
     "cast": [
       "alex-marteen",
       "joan-chevalier",
@@ -131,8 +131,8 @@ export const TEMPORADAS_ES: Temporada[] = [
       "coco-luna",
       "maitetxu-mia",
       "kim-miller",
-      "alma-desoul",
       "buba-anorex",
+      "alma-desoul",
       "sorny"
     ]
   },
