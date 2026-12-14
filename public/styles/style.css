@@ -3530,3 +3530,32 @@ body.portrait #screen-cartas > .title { margin-top: 70px; }
 .kc-card-as .kc-bar { background: rgba(255, 255, 255, .18); }
 .kc-card-as .kc-bar em { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .kc-card-as.locked .kc-art { filter: grayscale(1) brightness(.55); }
+/* Taller en vista isométrica */
+.wr-iso { width: 760px; max-width: 100%; margin: 6px auto 4px; border-radius: 26px; background: radial-gradient(120% 90% at 50% 40%, rgba(255, 255, 255, .55), rgba(255, 255, 255, .15)); box-shadow: 0 20px 50px -30px rgba(80, 10, 60, .6); overflow: hidden; }
+.wi-svg { display: block; width: 100%; height: auto; font-family: Poppins, sans-serif; }
+.wi-q { cursor: pointer; outline: none; }
+.wi-q.me { cursor: default; }
+.wi-q.wi-pick:hover .wi-body, .wi-q.wi-pick:focus-visible .wi-body { filter: drop-shadow(0 0 6px #ffd84d) brightness(1.06); }
+.wi-q.wi-pick:hover .wi-tag rect, .wi-q.wi-pick:focus-visible .wi-tag rect { fill: #c8006a; }
+.wi-tag-t { font-size: 11px; font-weight: 700; fill: #fff; }
+.wi-tag-t.me { fill: #2b0a3a; }
+.wi-tag-e { font-size: 12px; }
+/* Los nombres, al pasar por encima (el tuyo, siempre) */
+.wi-q.wi-pick .wi-tag, .wi-q.wi-look .wi-tag { opacity: 0; transition: opacity .15s; }
+.wi-q.wi-pick:hover .wi-tag, .wi-q.wi-pick:focus-visible .wi-tag, .wi-q.wi-look:hover .wi-tag { opacity: 1; }
+.wi-q.wi-look { cursor: default; }
+.mp-card .wr-iso { width: 100%; margin-top: 12px; }
+.wi-q:hover, .wi-q:focus-visible { z-index: 2; }
+.wi-lab-t { font-size: 12px; font-weight: 700; fill: #fff; }
+.wi-mesa.mine .wi-lab-t { fill: #ffd84d; }
+.wi-join { cursor: pointer; outline: none; }
+.wi-join:hover rect, .wi-join:focus-visible rect { fill: #9e0054; }
+.wi-join-t { font-size: 11.5px; font-weight: 700; fill: #fff; }
+.wi-bub { animation: wi-pop .25s ease-out both; pointer-events: none; }
+.wi-bub-t { font-size: 11.5px; font-weight: 600; fill: #3b0d4f; }
+.wi-bub-t.who { font-size: 10.5px; font-weight: 800; fill: #c8006a; }
+@keyframes wi-pop { from { opacity: 0; transform: translateY(6px); } }
+.wi-bulb { animation: wi-glow 2.4s ease-in-out infinite alternate; }
+@keyframes wi-glow { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wi-bulb, .wi-bub { animation: none; } }
+body.portrait .wr-iso { width: 100%; }

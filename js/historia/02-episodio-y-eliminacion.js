@@ -109,15 +109,23 @@
         <h3>¿Con quién quieres hablar?</h3>
         <p class="muted">Solo te da tiempo a una conversación antes del reto. Pincha en una compañera.</p>
         ${(() => { const r = radioLines(); return r.length ? `<div class="radio">${r.map((t) => `<p>📻 ${esc(t)}</p>`).join("")}</div>` : ""; })()}
-        <div class="wr-room">${werkroomTables()
+        ${typeof WerkIso !== "undefined" ? `<div class="wr-iso" id="wr-iso"></div>` : `<div class="wr-room">${werkroomTables()
           .map((t, i) => `<div class="wr-table ${t.mine ? "mine" : ""}" style="--i:${i}"><div class="wr-seats">${t.qs.map(seatHTML).join("")}</div><div class="wr-desk"><span>${esc(t.name)}</span>${IA.ready() && t.qs.filter((q) => q !== S.queen).length >= 2 ? `<button class="wr-join" data-t="${i}">💬 Sentarte con ellas</button>` : ""}</div></div>`)
-          .join("")}</div>
+          .join("")}</div>`}
         <p class="attr-row">Tus habilidades: ${attrChips(Object.keys(ATTR_NAMES))}</p>
         <div class="row"><button class="btn btn-ghost" id="hub-skip">🎯 Concentrarme en mi reto</button>${trackBtn()}</div>
       </div>`;
     bindTrack();
-    body().querySelectorAll(".hub-q").forEach((b) => b.addEventListener("click", () => approach(qById(b.dataset.id), then)));
     const tables = werkroomTables();
+    // El taller en vista isométrica: tus compañeras en sus mesas, que se mueven y charlan; pincha en una para hablar
+    const iso = $("#wr-iso");
+    if (iso) WerkIso.mount(iso, {
+      tables: tables.map((t) => ({ name: t.name, mine: t.mine, join: IA.ready() && t.qs.filter((q) => q !== S.queen).length >= 2, qs: t.qs.map((q) => ({ id: q.id, name: q.name, photo: photo(q), me: q === S.queen, cls: q === S.queen ? "me" : relOf(q) >= 2 ? "ally" : relOf(q) <= -2 ? "enemy" : "", tag: q !== S.queen && roleKnown(q) ? roleOf(q).icon : "" })) })),
+      onPick: (id) => approach(qById(id), then),
+      onJoin: (i) => groupTalk(tables[i].qs.filter((q) => q !== S.queen), then, `el taller, en la mesa «${tables[i].name}», mientras trabajan en el reto de la semana`),
+      lines: radioLines(),
+    });
+    body().querySelectorAll(".wr-seat.hub-q").forEach((b) => b.addEventListener("click", () => approach(qById(b.dataset.id), then)));
     body().querySelectorAll(".wr-join").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); groupTalk(tables[+b.dataset.t].qs.filter((q) => q !== S.queen), then, `el taller, en la mesa «${tables[+b.dataset.t].name}», mientras trabajan en el reto de la semana`); }));
     $("#hub-skip").addEventListener("click", () => {
       S.advice += 5;

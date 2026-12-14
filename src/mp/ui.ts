@@ -1152,7 +1152,27 @@ function waiting(s: RoomState, phase: "reto" | "pasarela") {
   const ps = alivePlayers(s);
   const done = ps.filter((p) => (phase === "reto" ? s.subs[p.id]?.reto != null || s.subs[p.id]?.final != null : s.subs[p.id]?.final != null));
   const mine = s.players.find((p) => p.id === room.me);
-  info(`<p class="eyebrow">${phase === "reto" ? esc(s.reto!.titulo) : `Pasarela: «${esc(s.reto!.cat?.n)}»`}</p><h3>${mine && mine.alive ? "Entregado. Esperando a las demás..." : "Estás viendo la temporada"}</h3><p>${done.length}/${ps.length} han terminado. ${s.ritmo === "libre" ? "Sin límite de tiempo: se espera a todas." : "Si alguna no llega a tiempo, se sigue sin ella."}</p><div class="call-faces">${ps.map((p) => face(s, pkey(p.id), done.includes(p) ? "ok" : "wait")).join("")}</div>${skipBtn(s)}`);
+  const txt = `<p class="eyebrow">${phase === "reto" ? esc(s.reto!.titulo) : `Pasarela: «${esc(s.reto!.cat?.n)}»`}</p><h3>${mine && mine.alive ? "Entregado. Esperando a las demás..." : "Estás viendo la temporada"}</h3><p>${done.length}/${ps.length} han terminado. ${s.ritmo === "libre" ? "Sin límite de tiempo: se espera a todas." : "Si alguna no llega a tiempo, se sigue sin ella."}</p><div class="call-faces">${ps.map((p) => face(s, pkey(p.id), done.includes(p) ? "ok" : "wait")).join("")}</div>${skipBtn(s)}`;
+  // Mientras esperas, el taller en vista isométrica: todas las reinas de la sala trabajando y charlando (no se reinicia
+  // cada vez que llega una entrega: solo cambia el texto de arriba)
+  const key = `${s.code}:${s.ep}:${phase}`;
+  const iso = $("#mp-iso") as HTMLElement | null;
+  if (iso && iso.dataset.key === key && $("#mp-wait-txt")) { ($("#mp-wait-txt") as HTMLElement).innerHTML = txt; return; }
+  info(`<div id="mp-wait-txt">${txt}</div>${W.WerkIso ? `<div class="wr-iso" id="mp-iso" data-key="${esc(key)}"></div>` : ""}`);
+  const el = $("#mp-iso") as HTMLElement | null;
+  if (el && W.WerkIso) W.WerkIso.mount(el, { tables: mesasSala(s) });
+}
+// Las mesas del taller en la sala: por grupos si los hay; si no, de tres en tres
+function mesasSala(s: RoomState) {
+  const me = pkey(room.me);
+  const alive = aliveKeys(s);
+  const G = s.groups && s.groups.ep === s.ep && s.groups.done ? s.groups : null;
+  const grupos: { name: string; ks: string[] }[] = G ? G.members.map((m, i) => ({ name: G.names[i], ks: m.filter((k) => alive.includes(k)) })).filter((g) => g.ks.length) : [];
+  if (!grupos.length) for (let i = 0; i < alive.length; i += 3) grupos.push({ name: `Mesa ${grupos.length + 1}`, ks: alive.slice(i, i + 3) });
+  return grupos.slice(0, 6).map((g) => ({
+    name: g.name, mine: g.ks.includes(me),
+    qs: g.ks.map((k) => ({ id: k, name: `${keyName(s, k)}${keyPlayer(s, k) && k !== me ? ` (${keyPlayer(s, k)})` : ""}`, photo: Q(keyQueen(s, k)).photo, me: k === me, cls: k !== me && isP(k) ? "player" : "" })),
+  }));
 }
 function play(s: RoomState, phase: string, start: (el: HTMLElement) => void) {
   // Ya en marcha: no se toca (las maletas cambian de pantalla por dentro, así que basta con saber que se empezaron)
