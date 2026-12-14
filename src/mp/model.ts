@@ -166,7 +166,8 @@ export interface RoomState {
   duelAt?: number;
   duelKey?: string;
   /** Reina de la suerte: las cajitas del primer día (en una está la suerte). */
-  boxes?: { n: number; win: number; owners?: Record<number, string> };
+  /** El Roscón de Reinas: un trozo por reina; en uno, la reina de la suerte; en otro, el haba (gafada, de broma). */
+  boxes?: { n: number; win: number; haba?: number; owners?: Record<number, string> };
   hearts?: Record<string, number>;
   pendingHearts?: Gift[];
   stars?: Record<string, number>;
@@ -335,6 +336,8 @@ export function startSeason(s: RoomState, cast: string[], now: number, e: Engine
   // La final se decide en secreto antes de empezar (se anuncia en el reencuentro): así se sabe si hace falta un último look
   const fin = decideFinal(s.fmt, plan, e);
   const base: RoomState = { ...s, ...fin, players, cast, npcs: cast.filter((q) => !taken.has(q)), ep: 0, plan, weeks, lzEp, subs: {}, hearts: {}, pendingHearts: [], stars: {}, phase: "maletas", deadline: limite(now, DURACION[s.ritmo].maletas), v: s.v + 1 };
+  // Temporada de los corazones: cada reina empieza con medio corazón (la primera que herede otro, ya puede salvar)
+  if (base.fmt === "corazon") base.hearts = Object.fromEntries(aliveKeys(base).map((k) => [k, 1]));
   // Reina de la suerte: una de las cajitas la tiene (en secreto)
   if (s.fmt === "suerte") { const all = aliveKeys(base); base.luck = all[Math.floor(e.rnd() * all.length)]; }
   return base;
@@ -1374,7 +1377,10 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       // Reina de la suerte: antes del primer episodio, cada una elige su cajita (como en el modo historia)
       if (s.fmt === "suerte" && !s.boxes) {
         const n = aliveKeys(s).length;
-        return { ...s, subs: {}, boxes: { n, win: Math.floor(e.rnd() * n) }, phase: "cajas", deadline: limite(now, D.cajas), v: s.v + 1 };
+        const win = Math.floor(e.rnd() * n);
+        let haba = Math.floor(e.rnd() * Math.max(1, n - 1));
+        if (haba >= win) haba++;
+        return { ...s, subs: {}, boxes: { n, win, haba: n > 1 ? haba : undefined }, phase: "cajas", deadline: limite(now, D.cajas), v: s.v + 1 };
       }
       return nextEpisode({ ...s, subs: {} }, now, e);
     case "cajas": {

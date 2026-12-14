@@ -32,8 +32,9 @@ export const TEMPORADAS_HISTORIA: Record<string, { twist?: string; lema: string;
     lema: "La reina de la suerte",
     intro: [
       ["host", "¡Bienvenidas a la cuarta temporada! Hoy empezamos con un regalo... o no."],
-      ["host", "Cada una va a elegir una cajita. En una de ellas está LA REINA DE LA SUERTE."],
+      ["host", "Os traigo el ROSCÓN DE REINAS. Cada una va a coger un trozo: en uno está LA REINA DE LA SUERTE."],
       ["host", "Quien la tenga podrá sacarla cuando quiera para salvarse, o salvar a una compañera, del lip sync."],
+      ["host", "Y ojo, que también hay haba. A quien le toque... gafada."],
     ],
   },
 
@@ -42,7 +43,7 @@ export const TEMPORADAS_HISTORIA: Record<string, { twist?: string; lema: string;
     lema: "La temporada de los corazones",
     intro: [
       ["host", "Bienvenidas a la temporada de los corazones."],
-      ["host", "Cada reina que se vaya dejará MEDIO CORAZÓN a una compañera antes de salir del taller."],
+      ["host", "Todas empezáis con MEDIO CORAZÓN. Cada reina que se vaya dejará el suyo a una compañera antes de salir del taller."],
       ["host", "Con un corazón entero podréis libraros del bottom. Así que cuidad a las que se van... porque deciden a quién ayudar."],
     ],
   },

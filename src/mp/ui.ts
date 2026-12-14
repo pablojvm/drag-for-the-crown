@@ -66,7 +66,7 @@ function header(s: RoomState | null) {
   if (ex && $("#screen-story")?.classList.contains("mp")) ex.innerHTML = s && !s.paused ? "<i>←</i><span>Salir de la sala</span>" : "<i>←</i><span>Volver</span>";
   const se = s ? W.seasonById(s.season) : null;
   $("#story-season")!.textContent = s ? `👯 Temporada en directo · ${s.season === CUSTOM ? `Personalizada · ${FORMATOS[(s.fmt || "normal") as Formato].n}` : se ? se.name : ""} · Sala ${s.code}` : "👯 Temporada en directo";
-  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "La reina de la suerte", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!" };
+  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!" };
   $("#story-ep")!.innerHTML = `${esc(s ? (s.paused ? "Pausada" : title[s.phase]) : "Multijugador")} <span class="mp-timer" id="mp-timer"></span>`;
   // Pausa (con acuerdo de todas): solo con la temporada en marcha
   let pb = $("#mp-pause");
@@ -167,8 +167,8 @@ const FMT_LOOK: Record<Formato, { c: string; c2: string; reglas: string[] }> = {
   allstars: { c: "#e0245e", c2: "#7a1fa2", reglas: ["Las dos mejores bailan por el poder", "Cada una guarda en secreto su pintalabios", "La ganadora manda a casa a una del bottom"] },
   winners: { c: "#f5b700", c2: "#ff6b3d", reglas: ["Aquí no se va nadie", "El top 2 baila por la estrella y bloquea", "Las 4 con más estrellas, a la final"] },
   repesca: { c: "#2bb8d6", c2: "#6a5cff", reglas: ["Cuando quedan siete, vuelven las eliminadas", "Monólogo por parejas", "Lip sync a tres bandas: se salva una"] },
-  suerte: { c: "#2fbf71", c2: "#00a6a6", reglas: ["Una cajita esconde la reina de la suerte", "Salva a quien quiera, una sola vez", "Nadie sabe quién la tiene"] },
-  corazon: { c: "#ff4d6d", c2: "#c2127f", reglas: ["Cada eliminada deja medio corazón", "Con uno entero, salvas a una del bottom", "Los corazones se destapan en el veredicto"] },
+  suerte: { c: "#2fbf71", c2: "#00a6a6", reglas: ["Un trozo del Roscón de Reinas esconde la reina de la suerte", "Salva a quien quiera, una sola vez", "Y quien saque el haba, gafada (es broma)"] },
+  corazon: { c: "#ff4d6d", c2: "#c2127f", reglas: ["Todas empezáis con medio corazón", "Cada eliminada deja el suyo a una compañera", "Con uno entero, salvas a una del bottom"] },
   moneda: { c: "#c9a227", c2: "#8a5a00", reglas: ["Bottom de tres cada semana", "Cara: las salvadas votan a quién salvar", "Cruz: votan a quién condenar"] },
   parejas: { c: "#ff3d9a", c2: "#ffb000", reglas: ["Parejas fijas con nombre propio", "La misma nota para las dos", "Las dos peores parejas: lip sync, y se va la pareja entera"] },
   brackets: { c: "#e0458f", c2: "#7b3fc4", reglas: ["Tres brackets con alianzas por parejas", "Pasa la mitad de cada bracket", "Final: vuelve una y Lalaparuza por eliminatorias"] },
@@ -557,7 +557,11 @@ function render(s: RoomState) {
       // All Stars en parejas: solo la sorpresa (cómo se decide la final se anuncia al final de la temporada)
       if (s.fmt === "parejas" && s.ep === 1) lines.splice(1, 0, ["host", "¡Bienvenidas al All Stars!"], ["host", "Para esta edición os traemos una sorpresa..."], ["host", "¡Competiréis en parejas!"]);
       else if (s.season === CUSTOM && s.ep === 1) lines.splice(1, 0, ["host", `¡Bienvenidas a una temporada muy especial! Reinas de todas las ediciones... y la dinámica: ${FORMATOS[(s.fmt || "normal") as Formato].n}.`], ["judge", FORMATOS[(s.fmt || "normal") as Formato].d]);
-      if (s.fmt === "suerte" && s.ep === 1) lines.push(["host", "Ya tenéis vuestras cajitas. Quien tenga la reina de la suerte podrá salvar a quien quiera del lip sync, una vez. Y es secreto: que nadie diga nada."]);
+      if (s.fmt === "suerte" && s.ep === 1) {
+        lines.push(["host", "Ya habéis cogido vuestro trozo de roscón. Quien tenga la reina de la suerte podrá salvar a quien quiera del lip sync, una vez. Y es secreto: que nadie diga nada."]);
+        const hb = s.boxes?.haba != null ? s.boxes.owners?.[s.boxes.haba] : undefined;
+        if (hb) lines.push(["host", `Eso sí, el haba se canta: ¡${keyName(s, hb)} se la ha llevado! Gafada, reina. Es broma... o no.`]);
+      }
       if (s.rp && s.rp.ep === s.ep) {
         const mc = mcOf(s);
         lines.splice(1, 0, ["host", "Reinas, hoy no estáis solas. ¡Que pasen las eliminadas!"], ["host", "Cada una de vosotras hará un monólogo con una de ellas. La eliminada de la pareja ganadora... vuelve a la competición. Y las tres peores parejas: lip sync a tres bandas, se salva una."], ...(mc ? [["host", `${keyName(s, mc)}, tú ganaste la semana pasada: esta semana no compites. Serás nuestra maestra de ceremonias.`] as [string, string]] : []));
@@ -893,23 +897,26 @@ function equiposPhase(s: RoomState) {
   }, () => { if (room.isHost) room.skip(); }));
 }
 
-// Reina de la suerte: antes del episodio 1 cada una elige su cajita (solo ve lo que hay en la suya)
+// Reina de la suerte: antes del episodio 1 cada una coge su trozo del Roscón de Reinas (solo ve lo que hay en el suyo)
 function cajas(s: RoomState, me: { id: string } | null) {
   const b = s.boxes!;
   const mine = s.subs[room.me]?.box;
   const ownerOf = (i: number) => s.players.find((p) => s.subs[p.id]?.box === i);
   const ps = alivePlayers(s);
   const done = ps.filter((p) => s.subs[p.id]?.box != null);
-  const boxes = Array.from({ length: b.n }, (_, i) => {
+  const slices = Array.from({ length: b.n }, (_, i) => {
     const o = ownerOf(i);
-    if (mine === i) return `<button class="box open mine" disabled style="--i:${i}">${i === b.win ? "🍀" : "✖"}</button>`;
-    if (o) return `<button class="box closed" disabled style="--i:${i}" title="${esc(o.name)}">🎁<small>${esc(o.name)}</small></button>`;
-    return `<button class="box" data-box="${i}" ${me && mine == null ? "" : "disabled"} style="--i:${i}">🎁</button>`;
+    const st = `--a:${(360 / b.n) * i}deg;--i:${i}`;
+    if (mine === i) return `<button class="slice open mine" disabled style="${st}"><span>${i === b.win ? "👑" : i === b.haba ? "🫘" : "🍞"}</span></button>`;
+    if (o) return `<button class="slice closed" disabled style="${st}" title="${esc(o.name)}"><span>🍰</span><small>${esc(o.name)}</small></button>`;
+    return `<button class="slice" data-box="${i}" ${me && mine == null ? "" : "disabled"} style="${st}" aria-label="Trozo ${i + 1}"><span>🍰</span></button>`;
   }).join("");
   const res = mine == null ? "" : mine === b.win
-    ? `<p class="twist-note">🍀 <b>¡Te ha tocado a TI!</b> Nadie lo sabe. Guárdala para el momento justo.</p>`
-    : `<p class="muted">✖ Tu caja está vacía. Alguna compañera la tiene... pero nadie dice quién.</p>`;
-  info(`<p class="eyebrow">🍀 La reina de la suerte</p><h3>${me && mine == null ? "Elige tu cajita" : "Las reinas eligen su cajita"}</h3><p>En una de ellas está la reina de la suerte: podrá usarla una vez para salvarse, o salvar a una compañera, del lip sync.</p><div class="boxes">${boxes}</div>${res}<p class="muted">${done.length}/${ps.length} han elegido. Las cajas que sobren se las quedan las demás reinas.</p>${room.isHost && done.length < ps.length ? `<button class="btn btn-ghost" id="mp-skip">Seguir sin esperar</button>` : ""}`, () =>
+    ? `<p class="twist-note">👑 <b>¡Te ha tocado la reina!</b> Nadie lo sabe. Guárdala para el momento justo.</p>`
+    : mine === b.haba
+      ? `<p class="twist-note">🫘 <b>¡Te ha tocado el haba!</b> Estás gafada... (es broma: no pasa nada).</p>`
+      : `<p class="muted">🍞 Solo bizcocho. La reina la tiene alguna compañera... pero nadie dice quién.</p>`;
+  info(`<p class="eyebrow">👑 El Roscón de Reinas</p><h3>${me && mine == null ? "Coge tu trozo" : "Las reinas cogen su trozo"}</h3><p>En un trozo está la reina de la suerte: podrá usarla una vez para salvarse, o salvar a una compañera, del lip sync. En otro está el haba... y quien la saque, gafada.</p><div class="roscon" style="--n:${b.n}"><div class="roscon-ring"></div>${slices}</div>${res}<p class="muted">${done.length}/${ps.length} han cogido su trozo. Los que sobren se los quedan las demás reinas.</p>${room.isHost && done.length < ps.length ? `<button class="btn btn-ghost" id="mp-skip">Seguir sin esperar</button>` : ""}`, () =>
     document.querySelectorAll<HTMLElement>("[data-box]").forEach((x) => (x.onclick = () => { room.submit({ box: +x.dataset.box! }); })));
 }
 // Antes del episodio 1: cada una prepara sus maletas con el presupuesto de la sala
@@ -1033,7 +1040,7 @@ function sorpresa(s: RoomState) {
   if (r.kind === "corazones") {
     // Como en la historia: la grabación de cada eliminada destapa a quién dejó su medio corazón
     return watch(s, "panel", () => {
-      const lines: [string, string][] = [["host", "Pero antes del lip sync... esta es la temporada del corazón."]];
+      const lines: [string, string][] = [["host", "Pero antes del lip sync... esta es la temporada del corazón."], ["host", "Mi querido espejo mágico: ¿el destino de qué reina será hoy menos trágico?"]];
       (r.gifts || []).forEach((g) => {
         const vid: [string, string][] = api().heartVideo(g.chosen || Math.random() < 0.5);
         vid.forEach(([w, t]) => lines.push([w === "r1" ? `q:${keyQueen(s, g.from)}` : w, t.replace(/\{dest\}/g, nm(g.to)).replace(/\{r1\}/g, nm(g.from))]));

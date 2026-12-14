@@ -3559,3 +3559,22 @@ body.portrait #screen-cartas > .title { margin-top: 70px; }
 @keyframes wi-glow { from { opacity: .55; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wi-bulb, .wi-bub { animation: none; } }
 body.portrait .wr-iso { width: 100%; }
+/* El Roscón de Reinas: un trozo por reina, en corona */
+.roscon { position: relative; width: 380px; height: 380px; margin: 14px auto; }
+.roscon-ring { position: absolute; inset: 40px; border-radius: 50%; background:
+  radial-gradient(circle at 30% 25%, #e8402f 0 7px, transparent 8px), radial-gradient(circle at 70% 30%, #2fa84f 0 7px, transparent 8px),
+  radial-gradient(circle at 80% 65%, #ffb800 0 7px, transparent 8px), radial-gradient(circle at 25% 72%, #e8402f 0 7px, transparent 8px),
+  radial-gradient(circle at 50% 88%, #2fa84f 0 6px, transparent 7px), radial-gradient(circle at 50% 12%, #ffb800 0 6px, transparent 7px),
+  radial-gradient(circle, transparent 0 34%, #fff5e0 35% 38%, #d98b3a 40% 62%, #b8682a 66%, transparent 67%);
+  box-shadow: 0 18px 40px -20px rgba(120, 60, 10, .6); }
+.roscon .slice { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50% 50% 46% 46%; border: 3px solid #fff3dc; background: radial-gradient(circle at 35% 30%, #f3b064, #c97a35 70%); box-shadow: 0 8px 16px -8px rgba(90, 40, 0, .6); cursor: pointer; transform: rotate(var(--a)) translateY(-136px); transition: transform .25s var(--ease-spring), filter .2s; animation: slice-in .4s ease both !important; animation-delay: calc(var(--i, 0) * 40ms) !important; padding: 0; }
+@keyframes slice-in { from { opacity: 0; } }
+.roscon .slice span { display: inline-block; font-size: 26px; transform: rotate(calc(-1 * var(--a))); }
+.roscon .slice:hover:not(:disabled) { transform: rotate(var(--a)) translateY(-150px) scale(1.08); filter: brightness(1.08); }
+/* (no la animación de las cajitas: movía el trozo al centro) */
+.roscon .slice.open { animation: slice-in .3s ease both !important; }
+.roscon .slice.mine { outline: 4px solid var(--gold); background: radial-gradient(circle at 35% 30%, #fff1c9, #ffd36b 70%); }
+.roscon .slice.mine span { font-size: 32px; }
+.roscon .slice.closed { filter: grayscale(.35) brightness(.9); cursor: default; }
+.roscon .slice small { position: absolute; left: 50%; top: 100%; transform: translateX(-50%) rotate(calc(-1 * var(--a))); font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; padding: 1px 6px; border-radius: 99px; }
+body.portrait .roscon { transform: scale(.9); }

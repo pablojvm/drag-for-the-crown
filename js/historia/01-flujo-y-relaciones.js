@@ -26,6 +26,8 @@
     S = { rng: newSeed() };
     const rivals = shuffle(season.cast.filter((id) => id !== queen.id).map(qById).filter(Boolean));
     S = { ...blankState(queen, season, rivals), rng: S.rng };
+    // Temporada de los corazones: cada reina empieza con medio corazón (el primero que herede, ya puede salvar)
+    if (twistOf() === "corazon") { S.hearts.me = 1; rivals.forEach((q) => (S.hearts[q.id] = 1)); }
     // Roles detrás de cámaras: uno por reina (se descubren jugando)
     const roles = shuffle(ROLES_ORDEN);
     shuffle(rivals).forEach((q, i) => (S.roles[q.id] = i < roles.length ? roles[i] : pick1(["graciosa", "madre", "diva", "sensible", "novata", "estratega"])));
@@ -631,7 +633,7 @@
     const tw = twistOf();
     if (tw === "moneda") chip = "🪙 Bottom de 3 y moneda al aire";
     if (tw === "corazon") { const h = (S.hearts.me || 0) / 2; chip = `❤️ Tienes ${String(h).replace(".", ",")} ${h === 1 ? "corazón" : "corazones"}`; }
-    if (tw === "suerte") chip = S.luck === undefined ? "🍀 Cajitas por abrir" : S.luck === "me" ? "🍀 ¡La tienes tú! (en secreto)" : S.luck ? "🍀 ¿Quién la tendrá?" : "🍀 Ya se ha usado";
+    if (tw === "suerte") chip = S.luck === undefined ? "👑 Roscón por repartir" : S.luck === "me" ? "🍀 ¡La tienes tú! (en secreto)" : S.luck ? "🍀 ¿Quién la tendrá?" : "🍀 Ya se ha usado";
     if (tw === "makeover") chip = S.flags.repesca ? "💄 La repesca: hecha" : "💄 Cuando queden seis... vuelven";
     if (tw === "repesca") chip = S.flags.repesca ? "🔁 Segunda Oportunidrag: hecha" : "🔁 Segunda Oportunidrag: pendiente";
     if (tw === "allstars") chip = "💄 Decide la ganadora";

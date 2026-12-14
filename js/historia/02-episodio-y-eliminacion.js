@@ -1140,7 +1140,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
         const k = keyOf(to);
         const fav = to === S.queen ? relOf(from) >= 1 : Math.random() < 0.5;
         const ctx = { ...ctxWith(from), q: { r1: from }, r1: from.name, dest: to === S.queen ? S.queen.name : to.name, tension: true };
-        const pre = first ? [["host", `Las valoraciones están hechas. ${btmNames}: vais al lip sync.`], ["host", "Pero antes... esta es la temporada del corazón."]] : [];
+        const pre = first ? [["host", `Las valoraciones están hechas. ${btmNames}: vais al lip sync.`], ["host", "Pero antes... esta es la temporada del corazón."], ["host", "Mi querido espejo mágico: ¿el destino de qué reina será hoy menos trágico?"]] : [];
         first = false;
         dialog([...pre, ...pickFresh(CORAZON_VIDEO.intro), ...pickFresh(CORAZON_VIDEO[fav ? "cariño" : "estrategia"])], ctx, () => {
           S.hearts[k] = (S.hearts[k] || 0) + 1;
@@ -1427,41 +1427,49 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
     });
   }
 
-  // T4: al empezar, cada reina elige una cajita. Una esconde a la reina de la suerte
+  // T4: el Roscón de Reinas. Cada una coge un trozo: en uno está la reina de la suerte (la que salva del lip sync, una
+  // vez y en secreto) y en otro el haba, que solo significa que estás gafada (es la coña: no hace nada)
   function pickLuckBox(then) {
     const all = [S.queen, ...S.rivals];
     const winnerIdx = Math.floor(Math.random() * all.length);
+    let habaIdx = Math.floor(Math.random() * (all.length - 1));
+    if (habaIdx >= winnerIdx) habaIdx++;
     body().innerHTML = `
       <div class="story-card">
-        <p class="eyebrow">🍀 La reina de la suerte</p>
-        <h3>Elige tu cajita</h3>
-        <p>En una de ellas está la reina de la suerte: podrás usarla una vez para salvarte, o salvar a una compañera, del lip sync.</p>
-        <div class="boxes">${all.map((_, i) => `<button class="box" data-b="${i}" style="--i:${i}">🎁</button>`).join("")}</div>
+        <p class="eyebrow">👑 El Roscón de Reinas</p>
+        <h3>Coge tu trozo</h3>
+        <p>En un trozo está la reina de la suerte: podrás usarla una vez para salvarte, o salvar a una compañera, del lip sync. En otro está el haba... y quien la saque, gafada.</p>
+        ${rosconHTML(all.length)}
       </div>`;
     body().querySelectorAll("[data-b]").forEach((b) =>
       b.addEventListener("click", () => {
         const mine = +b.dataset.b;
-        // Las demás cogen las cajas que quedan
+        // Las demás cogen los trozos que quedan
         const others = shuffle(S.rivals);
         let k = 0;
         const owner = all.map((_, i) => (i === mine ? S.queen : others[k++]));
-        const lucky = owner[winnerIdx];
+        const lucky = owner[winnerIdx], haba = owner[habaIdx];
         S.luck = keyOf(lucky);
-        // Es secreto: solo ves lo que hay en TU caja
-        body().querySelectorAll(".box").forEach((x, i) => {
+        S.haba = keyOf(haba);
+        // La reina es secreto: solo ves lo que hay en TU trozo
+        body().querySelectorAll(".slice").forEach((x, i) => {
           x.disabled = true;
-          if (i === mine) {
-            x.classList.add("open", "mine");
-            x.innerHTML = i === winnerIdx ? "🍀" : "✖";
-          } else x.classList.add("closed");
+          if (i === mine) { x.classList.add("open", "mine"); x.innerHTML = `<span>${i === winnerIdx ? "👑" : i === habaIdx ? "🫘" : "🍞"}</span>`; }
+          else x.classList.add("closed");
         });
         setTimeout(() => {
           header();
-          Toast.show(lucky === S.queen ? "🍀 ¡Te ha tocado a TI!" : "✖ Tu caja está vacía", lucky === S.queen ? "Nadie lo sabe. Guárdala para el momento justo" : "Alguna compañera la tiene... pero nadie dice quién");
-          then();
+          Toast.show(lucky === S.queen ? "👑 ¡Te ha tocado la reina!" : haba === S.queen ? "🫘 ¡Te ha tocado el haba!" : "🍞 Solo bizcocho", lucky === S.queen ? "Nadie lo sabe. Guárdala para el momento justo" : haba === S.queen ? "Estás gafada... (es broma: no pasa nada)" : "La reina la tiene alguna compañera... pero nadie dice quién");
+          // El haba sí se canta: Supremme se ríe de la que la ha sacado
+          const ctx = { ...ctxWith(haba === S.queen ? pick1(S.rivals) : haba), tension: false };
+          dialog([["host", haba === S.queen ? "¡Ay, {yo}, que te ha tocado el haba! Estás gafada, cariño. Es broma... o no." : `¡${haba.name} se ha llevado el haba! Gafada, reina. Es broma... o no.`]], ctx, then);
         }, 1600);
       }),
     );
+  }
+  // El roscón: un trozo por reina, en corona
+  function rosconHTML(n) {
+    return `<div class="roscon" style="--n:${n}"><div class="roscon-ring"></div>${Array.from({ length: n }, (_, i) => `<button class="slice" data-b="${i}" style="--a:${(360 / n) * i}deg;--i:${i}" aria-label="Trozo ${i + 1}"><span>🍰</span></button>`).join("")}</div>`;
   }
 
   // T5: cada eliminada deja medio corazón a una compañera
