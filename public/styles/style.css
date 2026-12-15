@@ -3584,3 +3584,12 @@ body.portrait .roscon { transform: scale(.9); }
 .story-card.werkroom .wr-iso { width: 700px; }
 /* Sin los medios corazones sobre las caras del reparto (se ven en la barra y en las fichas) */
 #story-cast i[data-h]::after { display: none !important; }
+/* Ficha de la compañera al acercarte: rol, grupo, corazones y fama en un recuadro a la derecha */
+.ap-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 6px; }
+.ap-head h3 { margin: 0; }
+.ap-ficha { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 6px; margin: 0; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.75); border: 1px solid rgba(200,0,106,.18); box-shadow: 0 4px 14px rgba(80,0,60,.08); }
+.ap-ficha > div { padding: 6px 9px; border-radius: 10px; background: rgba(255,240,248,.9); }
+.ap-ficha dt { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft, #6a3f7d); }
+.ap-ficha dd { margin: 2px 0 0; }
+.ap-ficha dd em, .ap-ficha dd .role-chip { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; font-style: normal; font-weight: 700; font-size: 14px; color: #3a1048; white-space: nowrap; }
+@media (max-width: 640px) { .ap-ficha { grid-template-columns: 1fr 1fr; width: 100%; } }

@@ -138,9 +138,15 @@
       <div class="story-card intro">
         <img class="story-queen" src="${sprite(q)}" alt="">
         <div>
-          <p class="eyebrow">${esc(relLabel(q))}</p>
-          <h3>${esc(q.name)}</h3>
-          <p>${roleChip(q)} ${groupChip(q)} ${heartChip(q)} <span class="role-chip">${rankOf(q).join(" ")}</span></p>
+          <div class="ap-head">
+            <div><p class="eyebrow">${esc(relLabel(q))}</p><h3>${esc(q.name)}</h3></div>
+            <dl class="ap-ficha">${[
+              ["Rol", roleChip(q)],
+              ["Grupo", groupChip(q) || `<em class="group-chip unk">Sin grupo</em>`],
+              ...(twistOf() === "corazon" ? [["Corazones", heartChip(q)]] : []),
+              ["En el taller", `<em class="role-chip">${rankOf(q).join(" ")}</em>`],
+            ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+          </div>
           <p class="trs">${["fort", "deb", "car"].filter((sl) => Nem.knows(q.id, sl)).map((sl) => `<span class="tr ${sl}">${RASGOS[sl][traitsOf(q)[sl]].icon} ${esc(RASGOS[sl][traitsOf(q)[sl]].n)}</span>`).join("")}</p>
           <p>¿Qué quieres hacer?</p>
           <div class="approach-list">${[...HISTORIA.enfoques,
