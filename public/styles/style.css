@@ -3578,3 +3578,9 @@ body.portrait .wr-iso { width: 100%; }
 .roscon .slice.closed { filter: grayscale(.35) brightness(.9); cursor: default; }
 .roscon .slice small { position: absolute; left: 50%; top: 100%; transform: translateX(-50%) rotate(calc(-1 * var(--a))); font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; padding: 1px 6px; border-radius: 99px; }
 body.portrait .roscon { transform: scale(.9); }
+/* Taller (tiempo libre): título más pequeño y, si no cabe, se puede bajar */
+#story-body .story-card.werkroom { max-height: 770px !important; overflow-y: auto !important; overscroll-behavior: contain; }
+.story-card.werkroom > h3 { font-size: 24px !important; padding: 4px 18px !important; }
+.story-card.werkroom .wr-iso { width: 700px; }
+/* Sin los medios corazones sobre las caras del reparto (se ven en la barra y en las fichas) */
+#story-cast i[data-h]::after { display: none !important; }
