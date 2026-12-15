@@ -43,6 +43,12 @@ if (new URLSearchParams(location.search).has("mpfast")) Object.values(DURACION).
 const room = new Room(engine, castOf);
 let chatLog: { name: string; text: string; me?: boolean }[] = [];
 let playing: { ep: number; phase: string } | null = null;
+// Lip syncs ya bailados: hasta que llega el estado con tu entrega puede llegar otro más viejo (de otra jugadora, del reloj...),
+// y sin esto se volvía a lanzar el mismo lip sync. Se recuerda por sala, episodio, fase y ronda.
+const lsSent = new Set<string>();
+const lsKey = (s: RoomState) => `${s.code}:${s.ep}:${s.phase}:${s.finalStage ?? ""}:${s.lala?.round ?? ""}:${(s.pairs || []).map((p) => p.a + "-" + p.b).join(",")}`;
+const lsDone = (s: RoomState): boolean => !!(s.subs[room.me] || {}).ls || lsSent.has(lsKey(s));
+const sendLs = (s: RoomState, won: boolean, score: number) => { lsSent.add(lsKey(s)); playing = null; room.submit({ ls: { won, score } }); };
 let begun = false;
 let timer = 0;
 const myName = () => room.state?.players.find((p) => p.id === room.me)?.name || (W.store?.get("dftc-name", "") || "").trim() || "Reina";
@@ -1239,10 +1245,10 @@ function lalaparuza(s: RoomState, myKey: string | null) {
   if (L.show) {
     return info(`<p class="eyebrow">🏆 Lalaparuza</p><h3>Ahora: ${esc(rn)}</h3>${intro0}<div class="lz-next">${pairs.map((p) => `<span class="${p.a === myKey || p.b === myKey ? "me" : ""}">${esc(keyName(s, p.a))} <b>vs</b> ${esc(keyName(s, p.b))}</span>`).join("")}</div>${mine ? `<p class="twist-note">Te toca: si ganas, te salvas.</p>` : myKey && L.saved[myKey] ? `<p class="twist-note">💺 Estás a salvo en el camerino.</p>` : ""}${lzBracket(s)}`);
   }
-  if (mine && myKey && isP(mine.a) && isP(mine.b) && !(s.subs[room.me] || {}).ls) return duel(s, mine, myKey, `🏆 Lalaparuza · ${rn}`);
-  if (mine && !(s.subs[room.me] || {}).ls) {
+  if (mine && myKey && isP(mine.a) && isP(mine.b) && !lsDone(s)) return duel(s, mine, myKey, `🏆 Lalaparuza · ${rn}`);
+  if (mine && !lsDone(s)) {
     const rival = mine.a === myKey ? mine.b : mine.a;
-    return play(s, `lalaparuza${L.round}` as any, (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: `🏆 Lalaparuza · ${rn}`, curtain: "LALAPARUZA", note: "La que gane se salva; la que pierda sigue en peligro." }, (won: boolean, score: number) => { playing = null; room.submit({ ls: { won, score } }); }));
+    return play(s, `lalaparuza${L.round}` as any, (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: `🏆 Lalaparuza · ${rn}`, curtain: "LALAPARUZA", note: "La que gane se salva; la que pierda sigue en peligro." }, (won: boolean, score: number) => sendLs(s, won, score)));
   }
   info(`<p class="eyebrow">🏆 Lalaparuza</p><h3>${esc(rn)}${pairs.length === 1 ? `: ${esc(keyName(s, pairs[0].a))} vs ${esc(keyName(s, pairs[0].b))}` : ""}</h3>${intro0}${mine ? `<p class="twist-note">¡Hecho! Esperando a que terminen los demás duelos...</p>` : myKey && L.saved[myKey] ? `<p class="twist-note">💺 Estás a salvo en el camerino.</p>` : ""}${lzBracket(s)}`);
 }
@@ -1281,9 +1287,9 @@ function lipsync(s: RoomState, myKey: string | null) {
   if (s.quad) {
     const T = s.quad;
     const lbl = `💃 Lip sync a ${T.length === 3 ? "tres" : "cuatro"}`;
-    if (myKey && T.includes(myKey) && !(s.subs[room.me] || {}).ls) {
+    if (myKey && T.includes(myKey) && !lsDone(s)) {
       const others = T.filter((k) => k !== myKey);
-      return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, others[0]), { eyebrow: `${lbl} · gran final`, curtain: T.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO", note: `Contra ${names(s, others)}. De este lip sync sale la ganadora.`, rivals: others.map((k) => keyQueen(s, k)) }, (won: boolean, score: number) => { playing = null; room.submit({ ls: { won, score } }); }));
+      return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, others[0]), { eyebrow: `${lbl} · gran final`, curtain: T.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO", note: `Contra ${names(s, others)}. De este lip sync sale la ganadora.`, rivals: others.map((k) => keyQueen(s, k)) }, (won: boolean, score: number) => sendLs(s, won, score)));
     }
     if (myKey && T.includes(myKey)) return info(`<p class="eyebrow">${lbl}</p><h3>¡Hecho! Esperando al jurado...</h3>`);
     return info(`<p class="eyebrow">${lbl} · gran final</p><h3>${esc(names(s, T))}</h3><div class="vs three">${T.map((k) => `<img src="${Q(keyQueen(s, k)).photo}" alt="${esc(keyName(s, k))}">`).join("")}</div><p class="muted">Todas bailan la misma canción. De este lip sync sale la ganadora.</p>${T.some(isP) ? skipBtn(s) : ""}`);
@@ -1291,9 +1297,9 @@ function lipsync(s: RoomState, myKey: string | null) {
   // Lip sync a tres bandas: cada jugadora baila contra la más fuerte de las otras dos
   if (s.triple) {
     const T = s.triple;
-    if (myKey && T.includes(myKey) && !(s.subs[room.me] || {}).ls) {
+    if (myKey && T.includes(myKey) && !lsDone(s)) {
       const rival = T.filter((k) => k !== myKey)[0];
-      return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: "💄 Lip sync a tres bandas", curtain: "LIP SYNC A TRES BANDAS", note: `Contra ${names(s, T.filter((k) => k !== myKey))}. Solo se queda una.`, rivals: T.filter((k) => k !== myKey).map((k) => keyQueen(s, k)) }, (won: boolean, score: number) => { playing = null; room.submit({ ls: { won, score } }); }));
+      return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: "💄 Lip sync a tres bandas", curtain: "LIP SYNC A TRES BANDAS", note: `Contra ${names(s, T.filter((k) => k !== myKey))}. Solo se queda una.`, rivals: T.filter((k) => k !== myKey).map((k) => keyQueen(s, k)) }, (won: boolean, score: number) => sendLs(s, won, score)));
     }
     if (myKey && T.includes(myKey)) return info(`<p class="eyebrow">💄 Lip sync a tres bandas</p><h3>¡Hecho! Esperando el veredicto...</h3>`);
     return info(`<p class="eyebrow">💄 Lip sync a tres bandas</p><h3>${esc(names(s, T))}</h3><div class="vs three">${T.map((k) => `<img src="${Q(keyQueen(s, k)).photo}" alt="${esc(keyName(s, k))}">`).join("")}</div><p class="muted">Las tres lo dan todo. Solo una se queda.</p>${T.some(isP) ? skipBtn(s) : ""}`);
@@ -1301,8 +1307,8 @@ function lipsync(s: RoomState, myKey: string | null) {
   const pairs = s.pairs || [];
   const mine = myKey ? pairs.find((p) => (p.a === myKey || p.b === myKey) && !p.winner) : null;
   // Contra otra jugadora: duelo a la vez, paso a paso
-  if (mine && myKey && isP(mine.a) && isP(mine.b) && !(s.subs[room.me] || {}).ls) return duel(s, mine, myKey, s.phase === "final" ? (brLabel(s) || ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? "🔥 La reina de la pista" : "Gran final · semifinal")) : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : "💔 Lip sync for your life");
-  if (mine && !(s.subs[room.me] || {}).ls) {
+  if (mine && myKey && isP(mine.a) && isP(mine.b) && !lsDone(s)) return duel(s, mine, myKey, s.phase === "final" ? (brLabel(s) || ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? "🔥 La reina de la pista" : "Gran final · semifinal")) : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : "💔 Lip sync for your life");
+  if (mine && !lsDone(s)) {
     const rivalKey = mine.a === myKey ? mine.b : mine.a;
     const br = s.phase === "final" ? brLabel(s) : null;
     const o = br ? { eyebrow: br, curtain: s.bracket!.alive.length === 2 ? (s.bracket!.kind === "qosd" ? "QoSDADHH" : "REINA DE REINAS") : "GRAN FINAL", note: `${s.note ? s.note + " " : ""}La que pierda se queda fuera.` }
@@ -1311,9 +1317,9 @@ function lipsync(s: RoomState, myKey: string | null) {
       : AS(s) ? { eyebrow: "💄 Lip sync por el poder", curtain: "LIP SYNC POR EL PODER", note: "La que gane se lleva el reto y saca su pintalabios." }
       : s.fmt === "winners" ? { eyebrow: `${LL} Lip sync por la estrella`, curtain: "LIP SYNC POR LA ESTRELLA", note: "La que gane bloquea a una rival." }
       : { eyebrow: "💔 Lip sync for your life", curtain: "LIP SYNC FOR YOUR LIFE", note: "La que pierda se va a casa." };
-    return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, rivalKey), o, (won: boolean, score: number) => { playing = null; room.submit({ ls: { won, score } }); }));
+    return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, rivalKey), o, (won: boolean, score: number) => sendLs(s, won, score)));
   }
-  if (myKey && pairs.some((p) => p.a === myKey || p.b === myKey) && (s.subs[room.me] || {}).ls) return info(`<p class="eyebrow">💄 Lip sync</p><h3>¡Hecho! Esperando el veredicto...</h3>`);
+  if (myKey && pairs.some((p) => p.a === myKey || p.b === myKey) && lsDone(s)) return info(`<p class="eyebrow">💄 Lip sync</p><h3>¡Hecho! Esperando el veredicto...</h3>`);
   info(`${s.phase === "final" && s.finalStage === 1 ? revealHTML(s) : ""}<p class="eyebrow">${s.phase === "final" && brLabel(s) ? brLabel(s) : s.phase === "final" ? ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? `🔥 La reina de la pista${s.chain?.length ? ` · esperan ${names(s, s.chain)}` : " · último duelo"}` : "Gran final · semifinales") : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : pjPhase(s) && (s.bottom || []).length >= 3 ? "👯 Lip sync por parejas: baila una de cada pareja y la que pierde se va entera" : brPhase(s) ? "🏆 Lip sync por la victoria: uno por bracket (3 puntos a la ganadora, 2 a la otra)" : "Lip sync for your life"}</p>${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${pairs.map((p) => `<div class="mp-vs">${face(s, p.a)}${s.fmt === "winners" && s.phase === "lipsync" ? `<img class="ll-vs" src="./images/legendary-star.png?v=2" alt="Legendary Legend Star">` : "<span>VS</span>"}${face(s, p.b)}</div>`).join("")}<p class="muted">${pairs.some((p) => isP(p.a) || isP(p.b)) ? "Las jugadoras del lip sync están bailando..." : "Las reinas lo dan todo en el escenario..."}</p>${pairs.some((p) => isP(p.a) || isP(p.b)) ? skipBtn(s) : ""}`);
 }
 function track(s: RoomState) {
