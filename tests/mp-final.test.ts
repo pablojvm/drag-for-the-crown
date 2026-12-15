@@ -80,6 +80,24 @@ describe("gran final del multijugador", () => {
       expect(applySubmit(s, voter.id, s.ep, "votacion", { pick: "zz" }).subs[voter.id]).toBeUndefined();
     }
   });
+  it("votan las eliminadas: si hay empate, nadie elige a dedo y la corona va a un lip sync", () => {
+    const { s: r, e } = toReunion(5, "votan");
+    let s = r, g = 0;
+    while (s.phase !== "votacion" && g++ < 500) s = advance(s, g * 1000, e);
+    expect(s.phase).toBe("votacion");
+    // Votan solo dos reinas del juego, una a cada finalista
+    const npcOut = s.out.filter((o) => !s.players.some((p) => !p.alive && o.key.includes(p.id))).slice(0, 2);
+    let flip = 0;
+    const e2: Engine = { ...e, rnd: () => (flip++ % 2 ? 0.95 : 0.05) };
+    s = { ...s, out: npcOut, subs: {} };
+    const t = advance(s, 1e9, e2);
+    expect(t.vote?.tie).toBe(true);
+    expect(t.phase).toBe("final");
+    expect(t.pairs?.[0]).toMatchObject({ a: s.vote!.a, b: s.vote!.b });
+    let u = t; g = 0;
+    while (u.phase !== "corona" && g++ < 50) u = advance(u, 1e9 + g * 1e6, e);
+    expect([s.vote!.a, s.vote!.b]).toContain(u.champion);
+  });
   for (const fmt of (Object.keys(FINALES) as FinalFmt[]).filter((f) => f !== "parejas")) {
     it(`con pase directo, la final «${FINALES[fmt].n}» llega a la corona y la del pase llega al último duelo`, () => {
       for (const seed of [1, 2, 3, 7]) {

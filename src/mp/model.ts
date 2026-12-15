@@ -236,7 +236,7 @@ export interface RoomState {
   /** La reina de la pista: las que esperan su turno (en orden). */
   chain?: string[];
   /** Votan las eliminadas: las dos de la final y, al acabar, los votos. */
-  vote?: { a: string; b: string; tally?: Record<string, number> };
+  vote?: { a: string; b: string; tally?: Record<string, number>; tie?: boolean };
   /** All Winners: eliminatoria de lip syncs (primero la QoSDADHH y luego la corona). */
   bracket?: { kind: "qosd" | "corona"; seeds: string[]; alive: string[]; round: number; bye?: string };
   awFinal?: { top: string[]; bottom: string[]; tierB: string; tierQ?: string; qosd?: string };
@@ -1359,7 +1359,13 @@ function countVotes(s: RoomState, now: number, e: Engine): RoomState {
     const pa = Math.max(0.2, Math.min(0.8, 0.5 + (ppeOf(s, v.a) - ppeOf(s, v.b)) * 0.15));
     tally[e.rnd() < pa ? v.a : v.b]++;
   });
-  const champ = tally[v.a] !== tally[v.b] ? (tally[v.a] > tally[v.b] ? v.a : v.b) : ppeOf(s, v.a) >= ppeOf(s, v.b) ? v.a : v.b;
+  // Empate: nadie decide por su cuenta, la corona se la juegan en un lip sync
+  if (tally[v.a] === tally[v.b]) {
+    const pair: Pair = { a: v.a, b: v.b };
+    const anyP = isP(v.a) || isP(v.b);
+    return { ...s, vote: { ...v, tally, tie: true }, pairs: [pair], finalStage: 2, subs: {}, note: `Empate a ${tally[v.a]} ${tally[v.a] === 1 ? "voto" : "votos"}: la corona se decide en un lip sync entre ${nameOfKey(s, v.a, e)} y ${nameOfKey(s, v.b, e)}.`, phase: "final", deadline: anyP ? limite(now, DURACION[s.ritmo].final) : now + 8000, v: s.v + 1 };
+  }
+  const champ = tally[v.a] > tally[v.b] ? v.a : v.b;
   const loser = champ === v.a ? v.b : v.a;
   let t: RoomState = { ...s, vote: { ...v, tally } };
   t = eliminate(t, loser, "2ª", "RUNNER-UP");

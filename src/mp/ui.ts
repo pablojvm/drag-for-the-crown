@@ -764,6 +764,7 @@ function coronaLines(s: RoomState): [string, string][] {
   if (s.vote?.tally) {
     const t = s.vote.tally;
     L.push(["host", `Las eliminadas han votado. ${keyName(s, s.vote.a)}: ${t[s.vote.a]} ${t[s.vote.a] === 1 ? "voto" : "votos"}. ${keyName(s, s.vote.b)}: ${t[s.vote.b]} ${t[s.vote.b] === 1 ? "voto" : "votos"}.`]);
+    if (s.vote.tie) L.push(["host", "Empate. Y como aquí nadie elige a dedo, la corona se ha decidido en el escenario, con un lip sync."]);
   }
   const qr = s.quadResult;
   if (qr) {
