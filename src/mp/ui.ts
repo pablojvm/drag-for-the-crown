@@ -1457,7 +1457,8 @@ function recordHTML() {
   return `<div class="mp-record"><span>💄 <b>${lent.toLocaleString("es-ES")}</b> lipsticks</span><span>👗 <b>${prendas}</b> ${prendas === 1 ? "prenda" : "prendas"} en tu armario</span><span>🎬 <b>${r.partidas}</b> ${r.partidas === 1 ? "temporada" : "temporadas"}</span><span>🏆 <b>${r.victorias}</b> retos ganados</span><span>👑 <b>${r.coronas}</b> ${r.coronas === 1 ? "corona" : "coronas"}</span></div>`;
 }
 // Lo que se gana en el multijugador va a tus lipsticks (con ellos compras en tu armario del multijugador)
-const PAY: Record<string, number> = { LOST1: 20, LOST2: 22, WIN: 25, BWIN: 25, TOP2: 20, BTOP: 20, HIGH: 18, SAFE: 15, RTRN: 15, LOW: 12, BTM2: 10, BTM3: 10, ELIM: 10, ELIMF: 10, "3ª": 20, QOSD: 25, "RUNNER-UP": 30, WINNER: 60 };
+// (más o menos el triple que antes: una temporada entera da para un par de looks buenos)
+const PAY: Record<string, number> = { LOST1: 60, LOST2: 65, WIN: 90, BWIN: 90, TOP2: 70, BTOP: 70, HIGH: 60, SAFE: 45, RTRN: 45, LOW: 40, BTM2: 35, BTM3: 35, ELIM: 30, ELIMF: 30, "3ª": 100, QOSD: 120, "RUNNER-UP": 150, WINNER: 300 };
 function payout(s: RoomState | null) {
   if (!s || s.phase === "lobby" || s.phase === "maletas") return;
   const mine = pkey(room.me);
@@ -1465,7 +1466,7 @@ function payout(s: RoomState | null) {
   const key = `dftc-mp-paid:${s.code}:${room.me}`;
   if (W.store?.get(key, false)) return;
   const labs = Object.values(s.track[mine] || {}) as string[];
-  const n = 20 + labs.reduce((a, l) => a + (PAY[l] || 0), 0);
+  const n = 60 + labs.reduce((a, l) => a + (PAY[l] || 0), 0);
   W.store?.set(key, n);
   const won = s.champion === mine || s.champion2 === mine;
   // Tu historial en el multijugador (se guarda de una partida a otra)
