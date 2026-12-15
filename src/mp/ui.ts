@@ -1,4 +1,5 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
+import { corazonesTxt } from "../core/dinamicas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
@@ -504,7 +505,7 @@ function myStatus(s: RoomState) {
   const k = pkey(room.me);
   const out: string[] = [];
   if (s.fmt === "suerte" && s.luck === k) out.push("🍀 Tienes la reina de la suerte. Solo tú lo sabes: podrás usarla antes de un lip sync.");
-  if (s.fmt === "corazon" && s.hearts?.[k]) out.push(`❤️ Tienes ${s.hearts[k] >= 2 ? "un corazón entero" : "medio corazón"}.`);
+  if (s.fmt === "corazon" && s.hearts?.[k]) out.push(`❤️ Tienes ${corazonesTxt(s.hearts[k])}.`);
   if (s.fmt === "winners") { out.push(`Llevas ${s.stars?.[k] || 0} ${(s.stars?.[k] || 0) === 1 ? "Legendary Legend Star" : "Legendary Legend Stars"}. Semana ${s.ep} de ${s.weeks}.`); if (s.block && s.block.ep === s.ep && s.block.id === k) out.push(`🚫 ${keyName(s, s.block.by)} te ha bloqueado: esta semana no puedes ganar estrella.`); }
   const rp = s.rp && s.rp.ep === s.ep ? s.rp.pairs.find((p) => p.c === k || p.o === k) : undefined;
   if (rp) { const mate = rp.c === k ? rp.o : rp.c; out.push(mate ? `🎙️ Tu pareja de monólogo: ${keyName(s, mate)}${rp.o === k ? ". Si ganáis, ¡vuelves!" : ""}` : "🎙️ Haces el monólogo sola."); }
@@ -1072,7 +1073,7 @@ function sorpresa(s: RoomState) {
 }
 const heartsTable = (s: RoomState) => {
   const list = aliveKeys(s).filter((k) => s.hearts?.[k]);
-  return list.length ? `<p class="muted">${list.map((k) => `${esc(keyName(s, k))}: ${"❤️".repeat(Math.floor((s.hearts![k]) / 2))}${s.hearts![k] % 2 ? "💔" : ""}`).join(" · ")}</p>` : "";
+  return list.length ? `<p class="muted">${list.map((k) => `${esc(keyName(s, k))}: ${s.hearts![k] >= 2 ? "❤️" : "💔"} ${corazonesTxt(s.hearts![k])}`).join(" · ")}</p>` : "";
 };
 
 // Temporada del corazón: la que se va deja medio corazón (se sabrá la semana que viene con su grabación)

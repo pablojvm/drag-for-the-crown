@@ -429,7 +429,7 @@
   // Afinidad de a hacia b por los grupos: se apoyan dentro, chocan fuera
   const groupAff = (a, b) => { const ga = groupOf(a), gb = groupOf(b); return !ga || !gb ? 0 : ga === gb ? 2.5 : -0.8; };
   // T5: corazones de cada reina (medio corazón = 1)
-  const heartsTxt = (k) => { const h = (S.hearts[k] || 0) / 2; return h ? `❤️ ${String(h).replace(".", ",")}` : "🤍 0"; };
+  const heartsTxt = (k) => { const n = S.hearts[k] || 0; return n ? `❤️ ${DFTC.corazonesTxt(n)}` : "🤍 0"; };
   const heartChip = (q) => (twistOf() === "corazon" ? `<em class="heart-chip">${heartsTxt(keyOf(q))}</em>` : "");
   const groupChip = (q) => { const g = groupOf(q); return g ? `<em class="group-chip">${g.icon} ${esc(g.name)}</em>` : ""; };
   const groupMembers = (g) => g.members.map(qById).filter((q) => q && S.rivals.includes(q));
@@ -638,7 +638,7 @@
     let chip = "";
     const tw = twistOf();
     if (tw === "moneda") chip = "🪙 Bottom de 3 y moneda al aire";
-    if (tw === "corazon") { const h = (S.hearts.me || 0) / 2; chip = `❤️ Tienes ${String(h).replace(".", ",")} ${h === 1 ? "corazón" : "corazones"}`; }
+    if (tw === "corazon") chip = `❤️ Tienes ${DFTC.corazonesTxt(S.hearts.me || 0)}`;
     if (tw === "suerte") chip = S.luck === undefined ? "👑 Roscón por repartir" : S.luck === "me" ? "🍀 ¡La tienes tú! (en secreto)" : S.luck ? "🍀 ¿Quién la tendrá?" : "🍀 Ya se ha usado";
     if (tw === "makeover") chip = S.flags.repesca ? "💄 La repesca: hecha" : "💄 Cuando queden seis... vuelven";
     if (tw === "repesca") chip = S.flags.repesca ? "🔁 Segunda Oportunidrag: hecha" : "🔁 Segunda Oportunidrag: pendiente";
@@ -664,7 +664,7 @@
         .map((q) => {
           const r = q === S.queen ? "me" : relOf(q) >= 2 ? "ally" : relOf(q) <= -2 ? "enemy" : "";
           const ht = twistOf() === "corazon" ? ` · ${heartsTxt(keyOf(q))}` : "";
-          return `<i title="${esc(q.name)} · ${esc(q === S.queen ? "Tú" : relLabel(q))}${ht}" data-h="${twistOf() === "corazon" && S.hearts[keyOf(q)] ? String(S.hearts[keyOf(q)] / 2).replace(".", ",") : ""}" class="${r}" style="background-image:url('${photo(q)}')"></i>`;
+          return `<i title="${esc(q.name)} · ${esc(q === S.queen ? "Tú" : relLabel(q))}${ht}" data-h="${twistOf() === "corazon" && S.hearts[keyOf(q)] ? DFTC.corazonesCorto(S.hearts[keyOf(q)]) : ""}" class="${r}" style="background-image:url('${photo(q)}')"></i>`;
         })
         .join("") +
       S.out.map((q) => `<i title="${esc(q.name)}" class="out" style="background-image:url('${photo(q)}')"></i>`).join("");

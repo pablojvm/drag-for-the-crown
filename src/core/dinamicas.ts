@@ -47,3 +47,12 @@ export function addHalfHearts(hearts: Record<string, number>, gifts: { to: strin
   const full = Object.keys(out).filter((k) => alive(k) && out[k] >= 2);
   return { hearts: out, full };
 }
+
+/** Corazones en palabras (medio corazón = 1): «medio corazón», «1 corazón», «1 corazón y medio», «2 corazones». */
+export function corazonesTxt(n: number): string {
+  const e = Math.floor((n || 0) / 2), m = (n || 0) % 2 === 1;
+  if (!e) return m ? "medio corazón" : "ningún corazón";
+  return `${e} ${e === 1 ? "corazón" : "corazones"}${m ? " y medio" : ""}`;
+}
+/** En corto, para las insignias: ½, 1, 1½... */
+export const corazonesCorto = (n: number) => { const e = Math.floor((n || 0) / 2); return `${e || ""}${(n || 0) % 2 ? "½" : ""}` || "0"; };
