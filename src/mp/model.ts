@@ -169,6 +169,8 @@ export interface RoomState {
   /** El Roscón de Reinas: un trozo por reina; en uno, la reina de la suerte; en otro, el haba (gafada, de broma). */
   boxes?: { n: number; win: number; haba?: number; owners?: Record<number, string> };
   hearts?: Record<string, number>;
+  /** Corazones: ya se ha dado el medio corazón del principio (las salas de antes lo reciben al empezar el siguiente episodio). */
+  medioInicial?: boolean;
   pendingHearts?: Gift[];
   stars?: Record<string, number>;
   block?: { ep: number; id: string; by: string };
@@ -337,7 +339,7 @@ export function startSeason(s: RoomState, cast: string[], now: number, e: Engine
   const fin = decideFinal(s.fmt, plan, e);
   const base: RoomState = { ...s, ...fin, players, cast, npcs: cast.filter((q) => !taken.has(q)), ep: 0, plan, weeks, lzEp, subs: {}, hearts: {}, pendingHearts: [], stars: {}, phase: "maletas", deadline: limite(now, DURACION[s.ritmo].maletas), v: s.v + 1 };
   // Temporada de los corazones: cada reina empieza con medio corazón (la primera que herede otro, ya puede salvar)
-  if (base.fmt === "corazon") base.hearts = Object.fromEntries(aliveKeys(base).map((k) => [k, 1]));
+  if (base.fmt === "corazon") { base.hearts = Object.fromEntries(aliveKeys(base).map((k) => [k, 1])); base.medioInicial = true; }
   // Reina de la suerte: una de las cajitas la tiene (en secreto)
   if (s.fmt === "suerte") { const all = aliveKeys(base); base.luck = all[Math.floor(e.rnd() * all.length)]; }
   return base;
@@ -375,6 +377,12 @@ export function makePlan(n: number, e: Pick<Engine, "retos" | "categorias" | "rn
 export const planCats = (s: Pick<RoomState, "plan" | "finalReto">) => [...(s.plan || []).map((p) => p.cat?.n), s.finalReto?.cat?.n].filter(Boolean) as string[];
 
 function nextEpisode(s0: RoomState, now: number, e: Engine): RoomState {
+  // Salas de la temporada de los corazones empezadas antes del medio corazón inicial: se reparte ahora, una vez
+  if (s0.fmt === "corazon" && !s0.medioInicial && s0.ep > 0) {
+    const h = { ...(s0.hearts || {}) };
+    aliveKeys(s0).forEach((k) => (h[k] = (h[k] || 0) + 1));
+    s0 = { ...s0, hearts: h, medioInicial: true };
+  }
   const s: RoomState = { ...s0, mini: undefined, groups: undefined, draft: undefined, quien: undefined, fallo: undefined };
   const all = e.retos();
   const ep = s.ep + 1;

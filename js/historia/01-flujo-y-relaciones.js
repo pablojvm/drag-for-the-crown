@@ -27,7 +27,7 @@
     const rivals = shuffle(season.cast.filter((id) => id !== queen.id).map(qById).filter(Boolean));
     S = { ...blankState(queen, season, rivals), rng: S.rng };
     // Temporada de los corazones: cada reina empieza con medio corazón (el primero que herede, ya puede salvar)
-    if (twistOf() === "corazon") { S.hearts.me = 1; rivals.forEach((q) => (S.hearts[q.id] = 1)); }
+    if (twistOf() === "corazon") { S.hearts.me = 1; rivals.forEach((q) => (S.hearts[q.id] = 1)); S.medioInicial = true; }
     // Roles detrás de cámaras: uno por reina (se descubren jugando)
     const roles = shuffle(ROLES_ORDEN);
     shuffle(rivals).forEach((q, i) => (S.roles[q.id] = i < roles.length ? roles[i] : pick1(["graciosa", "madre", "diva", "sensible", "novata", "estratega"])));
@@ -119,6 +119,12 @@
     S.out = d.out.map(qById).filter(Boolean);
     Object.keys(d).forEach((k) => { if (!META.has(k) && d[k] !== undefined) S[k] = d[k]; });
     if (typeof S.rng !== "number") S.rng = newSeed();
+    // Partidas de la temporada de los corazones empezadas antes de que se empezara con medio corazón: se da ahora
+    if (twistOf() === "corazon" && !S.medioInicial) {
+      if (!S.meOut) S.hearts.me = (S.hearts.me || 0) + 1;
+      S.rivals.forEach((q) => (S.hearts[q.id] = (S.hearts[q.id] || 0) + 1));
+      S.medioInicial = true;
+    }
     S.epPending = false;
     UI.show("story");
     Sound.stopAll();
