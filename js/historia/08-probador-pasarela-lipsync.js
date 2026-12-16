@@ -215,7 +215,7 @@
       const bc = BALLS.flatMap((b) => b.c).find((x) => x[0] === cat);
       const catDesc = TH ? TH.d : bc ? bc[2] : "";
       const catTag = TH ? TH.tag : bc ? bc[1] : CAT_TAG[cat] || lookTag;
-      return window.__dftcAwait("runway", { cat, catDesc, catTag, tag: lookTag, pieces, queen: S.queen.id, concept: IA.ready() && !S.meOut, attrs: DFTC.stageAttrs(a), extras: extras.map((x) => x.id) }, (r) => {
+      return window.__dftcAwait("runway", { cat, catDesc, catTag, tag: lookTag, pieces, queen: S.queen.id, concept: IA.ready() && !S.meOut, attrs: DFTC.stageAttrs(a) }, (r) => {
         const flags = {};
         if (r.concept) flags.concepto = r.concept;
         if (r.reveal) flags.reveal = true;
@@ -425,7 +425,7 @@
       const strength = DFTC.rivalStrength(attrsOf(rival), { form: S.form[rival.id] || 0, boost: seasonBoost(), noise: rnd(-12, 12) });
       el.innerHTML = `<div class="story-card"><p class="eyebrow">💋 Lip sync</p><h3>${esc(S.queen.name)} vs ${esc(rival.name)}</h3><p class="muted">En el escenario...</p></div>`;
       Music.stop();
-      return window.__dftcAwait("lipsync", { rival: rival.id, queen: S.queen.id, strength, attrs: DFTC.stageAttrs(a) }, (r) => {
+      return window.__dftcAwait("lipsync", { rival: rival.id, queen: S.queen.id, strength, attrs: DFTC.stageAttrs(a), extras: extras.map((x) => x.id) }, (r) => {
         const mine = (r.mine || 0) + bonus;
         done(mine >= strength, Math.round(Math.min(100, (mine / Math.max(1, strength)) * 60)), mine / Math.max(1, strength));
       });
