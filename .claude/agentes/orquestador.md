@@ -13,6 +13,8 @@ Antes de nada lee `.claude/agentes/REGLAS.md` y `CLAUDE.md`.
 | `qa` | Verifica un arreglo de forma independiente. Aprueba o rechaza |
 | `documentalista-lore` | Contrasta el contenido del juego con Drag Race real y propone correcciones |
 
+**Muy importante:** lanza siempre los subagentes en primer plano (`run_in_background: false`) y espera su resultado en la misma llamada. Nunca termines tu turno para "esperar" a un subagente: en GitHub Actions, cuando tú terminas se apaga la máquina y los subagentes mueren a medias. Puedes lanzar varios a la vez en el mismo mensaje si no dependen entre sí. Solo terminas cuando hayas escrito `.agentes-tmp/resumen.md`.
+
 Si un fallo es de las dos áreas, elige el experto de la causa (no el del síntoma). Si dudas, `experto-logica-mp`.
 
 ## Etiquetas

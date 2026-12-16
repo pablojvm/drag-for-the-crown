@@ -48,6 +48,9 @@ jobs:
       - name: Equipo de agentes
         id: agentes
         uses: anthropics/claude-code-action@v1
+        env:
+          # Los subagentes deben trabajar en primer plano: si el orquestador termina, la ejecución se acaba
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
