@@ -4,7 +4,7 @@ import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { mcOf, capOf, brPhase, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato } from "./model";
+import { mcOf, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -517,7 +517,15 @@ function myStatus(s: RoomState) {
   if (rp) { const mate = rp.c === k ? rp.o : rp.c; out.push(mate ? `🎙️ Tu pareja de monólogo: ${keyName(s, mate)}${rp.o === k ? ". Si ganáis, ¡vuelves!" : ""}` : "🎙️ Haces el monólogo sola."); }
   return out.length ? `<div class="mp-status">${out.map((t) => `<p>${/^Llevas \d+ Legendary/.test(t) ? LL + " " : ""}${esc(t)}</p>`).join("")}</div>` : "";
 }
-function render(s: RoomState) {
+// All Stars por brackets: en pantalla, solo el bracket de las jugadoras (los otros compiten fuera de cámara)
+function brView(s: RoomState): RoomState {
+  const v = brVisibles(s);
+  if (!v) return s;
+  return { ...s, rows: s.rows?.filter((r) => v.has(r.key)), pairs: s.pairs?.filter((p) => v.has(p.a) || v.has(p.b)), mini: s.mini && s.mini.rank ? { ...s.mini, rank: s.mini.rank.filter((k) => v.has(k)) } : s.mini };
+}
+const vivas = (s: RoomState) => { const v = brVisibles(s); return aliveKeys(s).filter((k) => !v || v.has(k)); };
+function render(s0: RoomState) {
+  const s = brView(s0);
   repAsk(s);
   header(s);
   heartModal(s);
@@ -536,7 +544,7 @@ function render(s: RoomState) {
     pendingLocal = null;
     begun = true;
   }
-  if (begun) api().setEp(s.ep, aliveKeys(s).map((k) => keyQueen(s, k)).filter((x) => x && x !== mine?.queen));
+  if (begun) api().setEp(s.ep, vivas(s).map((k) => keyQueen(s, k)).filter((x) => x && x !== mine?.queen));
   const me = mine && mine.alive && mine.queen ? mine : null;
   const sub = s.subs[room.me] || {};
   if (s.phase === "lobby") { api().scene("werkroom"); return lobby(s); }
@@ -882,13 +890,25 @@ function equiposPhase(s: RoomState) {
     if (alive.includes(me) && !mine) return info(`<p class="eyebrow">👯 All Stars en parejas · los carteles</p><h3>¿Con quién quieres ir?</h3><p class="muted">Escribe en tu cartel el nombre de la reina con la que quieres hacer pareja toda la temporada. Las reinas del juego aceptan; si otra jugadora te elige a ti y tú a ella, sois pareja seguro.</p><div class="hub-grid">${alive.filter((k) => k !== me).map((k) => qBtn(s, k)).join("")}</div><p class="muted">${quien}</p>`, bindPicks);
     return info(`<p class="eyebrow">👯 All Stars en parejas · los carteles</p><h3>${mine ? `Has elegido a ${esc(keyName(s, mine))}` : "Las reinas eligen pareja..."}</h3><p class="muted">Esperando a que las demás escriban su cartel: ${quien}</p>`);
   }
+  // All Stars por brackets: a quién le propones alianza (las de tu bracket)
+  if (brPhase(s) && s.al?.pick && s.al.ep === s.ep) {
+    const picks = s.al.picks || {};
+    const who = s.al.who || [];
+    const quien = who.map((k) => `${esc(keyPlayer(s, k) || keyName(s, k))} ${picks[k] ? "✅" : "⏳"}`).join(" · ");
+    const g = s.br!.groups.find((x) => x.includes(me)) || [];
+    const al = new Set(aliveKeys(s));
+    const sigue = (s.al.kept || []).find((p) => p.includes(me));
+    if (who.includes(me) && !picks[me]) return info(`<p class="eyebrow">👯 All Stars por brackets · alianzas</p><h3>${s.ep === s.br!.start ? "Elige a tu aliada" : "¿A quién le propones alianza?"}</h3><p class="muted">Mejor alguien que te complemente: fuerte en lo que tú flojeas. El jurado os valora en pareja. Las reinas del juego pueden decirte que no (sobre todo si ya van con alguien); si dos jugadoras os elegís, vais juntas seguro.</p><div class="hub-grid">${g.filter((k) => k !== me && al.has(k)).map((k) => qBtn(s, k)).join("")}</div><p class="muted">${quien}</p>`, bindPicks);
+    return info(`<p class="eyebrow">👯 All Stars por brackets · alianzas</p><h3>${picks[me] ? `Se lo has propuesto a ${esc(keyName(s, picks[me]))}` : sigue ? `Sigues con ${esc(keyName(s, sigue.find((k) => k !== me)!))}` : "Las reinas eligen aliada..."}</h3><p class="muted">Esperando a las demás: ${quien}</p>`);
+  }
   const G = s.groups && s.groups.ep === s.ep ? s.groups : null;
   pjBautizo(s);
   if (G) {
     const cap = G.done ? null : capOf(s);
     const mine = cap === me;
     const cols = G.members.map((m, i) => `<div class="group-col ${m.includes(me) ? "mine" : ""} ${!G.done && i === G.turn % G.members.length ? "on" : ""}" style="--i:${i}"><b>${esc(G.names[i])}</b>${m.map((k, j) => `<span><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i>${esc(k === me ? "Tú" : keyName(s, k))}${j === 0 && s.fmt !== "parejas" && !brPhase(s) ? " 👑" : ""}</span>`).join("")}</div>`).join("");
-    return info(`${miniRes(s)}<p class="eyebrow">${pjPhase(s) ? "👯 All Stars en parejas · el reto lo hacéis juntas: la misma nota para las dos" : brPhase(s) ? "👯 Alianzas de la semana · el jurado os valora en pareja (si una hunde a la otra, por separado)" : `${G.size === 2 ? "Reto por parejas" : "Reto por grupos"} · las ganadoras del minirreto son las capitanas`}</p><h3>${G.done ? (G.size === 2 ? "¡Así quedan las parejas!" : "¡Así quedan los grupos!") : mine ? "Te toca elegir" : `Elige ${esc(keyName(s, cap!))}...`}</h3><div class="groups-grid">${cols}</div>${mine ? `<div class="hub-grid">${draftPool(s).map((k) => qBtn(s, k)).join("")}</div>${s.ritmo === "libre" ? "" : `<p class="muted">Si no eliges a tiempo, elige el juego por ti.</p>`}` : G.done ? `${pjRenameHTML(s)}<p class="muted">Ahora, ¡al reto!</p>` : ""}`, () => { bindPicks(); bindPjRename(s); });
+    const noTe = brPhase(s) && s.al?.ep === s.ep && s.al.no?.[me] ? `<p class="twist-note">🙅 ${esc(keyName(s, s.al.no[me]))} no ha querido ser tu aliada esta semana.</p>` : "";
+    return info(`${miniRes(s)}${noTe}<p class="eyebrow">${pjPhase(s) ? "👯 All Stars en parejas · el reto lo hacéis juntas: la misma nota para las dos" : brPhase(s) ? "👯 Alianzas de la semana · el jurado os valora en pareja (si una hunde a la otra, por separado)" : `${G.size === 2 ? "Reto por parejas" : "Reto por grupos"} · las ganadoras del minirreto son las capitanas`}</p><h3>${G.done ? (G.size === 2 ? "¡Así quedan las parejas!" : "¡Así quedan los grupos!") : mine ? "Te toca elegir" : `Elige ${esc(keyName(s, cap!))}...`}</h3><div class="groups-grid">${cols}</div>${mine ? `<div class="hub-grid">${draftPool(s).map((k) => qBtn(s, k)).join("")}</div>${s.ritmo === "libre" ? "" : `<p class="muted">Si no eliges a tiempo, elige el juego por ti.</p>`}` : G.done ? `${pjRenameHTML(s)}<p class="muted">Ahora, ¡al reto!</p>` : ""}`, () => { bindPicks(); bindPjRename(s); });
   }
   // Segunda Oportunidrag: la ganadora del minirreto elige a su eliminada; el resto, a sorteo
   const d = s.draft && s.draft.ep === s.ep ? s.draft : null;
@@ -1180,7 +1200,7 @@ function waiting(s: RoomState, phase: "reto" | "pasarela") {
 // Las mesas del taller en la sala: por grupos si los hay; si no, de tres en tres
 function mesasSala(s: RoomState) {
   const me = pkey(room.me);
-  const alive = aliveKeys(s);
+  const alive = vivas(s);
   const G = s.groups && s.groups.ep === s.ep && s.groups.done ? s.groups : null;
   const grupos: { name: string; ks: string[] }[] = G ? G.members.map((m, i) => ({ name: G.names[i], ks: m.filter((k) => alive.includes(k)) })).filter((g) => g.ks.length) : [];
   if (!grupos.length) for (let i = 0; i < alive.length; i += 3) grupos.push({ name: `Mesa ${grupos.length + 1}`, ks: alive.slice(i, i + 3) });
@@ -1320,7 +1340,7 @@ function lipsync(s: RoomState, myKey: string | null) {
     return play(s, s.phase, (el) => api().lipsyncShow(el, keyQueen(s, rivalKey), o, (won: boolean, score: number) => sendLs(s, won, score)));
   }
   if (myKey && pairs.some((p) => p.a === myKey || p.b === myKey) && lsDone(s)) return info(`<p class="eyebrow">💄 Lip sync</p><h3>¡Hecho! Esperando el veredicto...</h3>`);
-  info(`${s.phase === "final" && s.finalStage === 1 ? revealHTML(s) : ""}<p class="eyebrow">${s.phase === "final" && brLabel(s) ? brLabel(s) : s.phase === "final" ? ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? `🔥 La reina de la pista${s.chain?.length ? ` · esperan ${names(s, s.chain)}` : " · último duelo"}` : "Gran final · semifinales") : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : pjPhase(s) && (s.bottom || []).length >= 3 ? "👯 Lip sync por parejas: baila una de cada pareja y la que pierde se va entera" : brPhase(s) ? "🏆 Lip sync por la victoria: uno por bracket (3 puntos a la ganadora, 2 a la otra)" : "Lip sync for your life"}</p>${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${pairs.map((p) => `<div class="mp-vs">${face(s, p.a)}${s.fmt === "winners" && s.phase === "lipsync" ? `<img class="ll-vs" src="./images/legendary-star.png?v=2" alt="Legendary Legend Star">` : "<span>VS</span>"}${face(s, p.b)}</div>`).join("")}<p class="muted">${pairs.some((p) => isP(p.a) || isP(p.b)) ? "Las jugadoras del lip sync están bailando..." : "Las reinas lo dan todo en el escenario..."}</p>${pairs.some((p) => isP(p.a) || isP(p.b)) ? skipBtn(s) : ""}`);
+  info(`${s.phase === "final" && s.finalStage === 1 ? revealHTML(s) : ""}<p class="eyebrow">${s.phase === "final" && brLabel(s) ? brLabel(s) : s.phase === "final" ? ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? `🔥 La reina de la pista${s.chain?.length ? ` · esperan ${names(s, s.chain)}` : " · último duelo"}` : "Gran final · semifinales") : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : pjPhase(s) && (s.bottom || []).length >= 3 ? "👯 Lip sync por parejas: baila una de cada pareja y la que pierde se va entera" : brPhase(s) ? "🏆 Lip sync por la victoria (3 puntos a la ganadora, 2 a la otra)" : "Lip sync for your life"}</p>${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${pairs.map((p) => `<div class="mp-vs">${face(s, p.a)}${s.fmt === "winners" && s.phase === "lipsync" ? `<img class="ll-vs" src="./images/legendary-star.png?v=2" alt="Legendary Legend Star">` : "<span>VS</span>"}${face(s, p.b)}</div>`).join("")}<p class="muted">${pairs.some((p) => isP(p.a) || isP(p.b)) ? "Las jugadoras del lip sync están bailando..." : "Las reinas lo dan todo en el escenario..."}</p>${pairs.some((p) => isP(p.a) || isP(p.b)) ? skipBtn(s) : ""}`);
 }
 function track(s: RoomState) {
   const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);

@@ -313,7 +313,7 @@ describe("temporada en directo", () => {
         if (x.br && !groups.length) groups = x.br.groups;
         if (x.br && !x.br.done) {
           expect(x.out).toHaveLength(0); // en los brackets no se va nadie
-          if (x.phase === "equipos" && x.al?.ep === x.ep) { alianzas++; x.al.pairs.forEach((p) => expect(groups.some((g) => p.every((k) => g.includes(k)))).toBe(true)); }
+          if (x.phase === "equipos" && x.al?.ep === x.ep && !x.al.pick) { alianzas++; x.al.pairs.forEach((p) => expect(groups.some((g) => p.every((k) => g.includes(k)))).toBe(true)); }
           if (x.phase === "lipsync") duelos = Math.max(duelos, (x.pairs || []).length);
         }
         if (x.br?.done && !cut) cut = x;
@@ -334,6 +334,35 @@ describe("temporada en directo", () => {
       expect(labs).toContain("WINNER");
       expect(aliveKeys(s)).toHaveLength(1);
       expect(s.out.filter((o) => o.place === "3º/4º")).toHaveLength(2);
+    }
+  });
+  it("All Stars por brackets: las jugadoras van juntas en el bracket que se ve, eligen aliada y el jurado solo valora ese bracket", () => {
+    for (const seed of [1, 2, 3]) {
+      const e = engine(seed);
+      let { s } = fmtRoom("brackets", seed, 18);
+      let g = 0;
+      while (!(s.phase === "equipos" && s.al?.pick) && g++ < 200) s = advance(s, g * 1000, e);
+      expect(s.al?.pick).toBe(true);
+      const B = s.br!;
+      expect(B.live).toEqual([B.groups.findIndex((x) => x.includes("p:A"))]);
+      expect(B.groups[B.live![0]]).toContain("p:B");
+      expect(s.al!.who!.sort()).toEqual(["p:A", "p:B"]);
+      // No se puede elegir a una de otro bracket
+      const otra = B.groups.find((_, i) => i !== B.live![0])![0];
+      expect(applySubmit(s, "A", s.ep, "equipos", { pick: otra }).al!.picks!["p:A"]).toBeUndefined();
+      // Las dos se eligen: van juntas
+      s = applySubmit(s, "A", s.ep, "equipos", { pick: "p:B" });
+      s = applySubmit(s, "B", s.ep, "equipos", { pick: "p:A" });
+      s = advance(s, 1e9, e);
+      expect(s.al!.pick).toBeFalsy();
+      expect(s.al!.pairs.some((p) => p.includes("p:A") && p.includes("p:B"))).toBe(true);
+      // En pantalla, solo las alianzas del bracket de las jugadoras
+      expect(s.groups!.members.flat().every((k) => B.groups[B.live![0]].includes(k))).toBe(true);
+      // Las críticas, solo de ese bracket
+      g = 0;
+      while (s.phase !== "resultados" && g++ < 200) s = advance(s, 1e9 + g * 1000, e);
+      expect((s.crit || []).length).toBeGreaterThan(0);
+      expect((s.crit || []).every((c) => B.groups[B.live![0]].includes(c.key))).toBe(true);
     }
   });
   it("All Stars en parejas: parejas fijas con nombre, la misma nota, las dos peores parejas al lip sync y se va la pareja entera", () => {

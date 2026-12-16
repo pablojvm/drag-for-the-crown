@@ -11,7 +11,7 @@ import { opinionNota, opinionDe, anclaDe, desacuerdo, recordar, retomar, discusi
 import { allWinnersCut, allWinnersBottom } from "../core/finales";
 import { lalaStart, lalaPending, lalaResolve, lalaScoreDe, type Lala } from "../core/lala";
 import { rescueFromBottom, coinResult, lipstickKind, addHalfHearts } from "../core/dinamicas";
-import { repartirBrackets, clasificacion, formarAlianzas, notaEnPareja, rompe, puntos, eligeMvq, votanMvq, BRACKET_NOMBRES, BRACKET_SEMANAS, BRACKETS_FINAL, nombrePareja, etiquetasParejas, coronaPareja, type Mvq } from "../core/alianzas";
+import { clasificacion, formarAlianzas, notaEnPareja, rompe, puntos, eligeMvq, votanMvq, BRACKET_NOMBRES, BRACKET_SEMANAS, BRACKETS_FINAL, nombrePareja, etiquetasParejas, coronaPareja, type Mvq } from "../core/alianzas";
 
 export type Phase = "lobby" | "maletas" | "cajas" | "lalaparuza" | "anuncio" | "mini" | "equipos" | "reto" | "pasarela" | "resultados" | "untucked" | "veredicto" | "decision" | "quien" | "comodin" | "sorpresa" | "lipsync" | "pintalabios" | "track" | "reencuentro" | "finalistas" | "votacion" | "final" | "corona";
 export type Ritmo = "normal" | "rapido" | "libre";
@@ -183,9 +183,9 @@ export interface RoomState {
   rp?: { ep: number; pairs: { c: string; o: string | null }[]; mc?: string };
   rpDone?: boolean;
   /** All Stars por brackets: los tres grupos, desde qué episodio y cuántas semanas compiten; al acabar, done. */
-  br?: { groups: string[][]; start: number; per: number; done?: boolean; back?: string; final?: boolean; /** Votos MVQ de cada semana (quién da su punto a quién). */ mvq?: Mvq; /** Puntos de cada reina en el corte (al apuntar ELIM se pisa la etiqueta de esa semana). */ pts?: Record<string, number> };
+  br?: { groups: string[][]; start: number; per: number; done?: boolean; /** Los brackets que se ven (los de las jugadoras); los demás compiten fuera de cámara. */ live?: number[]; back?: string; final?: boolean; /** Votos MVQ de cada semana (quién da su punto a quién). */ mvq?: Mvq; /** Puntos de cada reina en el corte (al apuntar ELIM se pisa la etiqueta de esa semana). */ pts?: Record<string, number> };
   /** Alianzas por parejas de la semana (dentro de cada bracket) y el top 2 de cada bracket. */
-  al?: { ep: number; pairs: string[][] };
+  al?: { ep: number; pairs: string[][]; /** Eligiendo aliada: quiénes eligen, lo que ha elegido cada una y las alianzas que siguen */ pick?: boolean; who?: string[]; picks?: Record<string, string>; kept?: string[][]; /** A quién se lo propusiste y te dijo que no */ no?: Record<string, string> };
   brTop?: string[][];
   /** All Stars en parejas: las parejas (con su nombre) y la semana en la que no se va nadie. */
   pj?: { pairs: string[][]; names: string[]; libre: number; /** Ya bautizadas por la IA (o con nombre puesto por ellas) */ ai?: boolean; custom?: number[]; /** El primer día cada jugadora elige con quién quiere ir */ picks?: Record<string, string>; chosen?: boolean; at?: number };
@@ -275,6 +275,26 @@ export function newRoom(code: string, host: Player, season: string, ritmo: Ritmo
 const isAS = (s: Pick<RoomState, "fmt">) => s.fmt === "allstars";
 /** All Stars por brackets: ¿estamos en la fase de grupos? */
 export const brPhase = (s: Pick<RoomState, "fmt" | "br">) => s.fmt === "brackets" && !!s.br && !s.br.done;
+/** All Stars por brackets: las reinas que se ven (los brackets con jugadoras). Fuera de los brackets, null (se ven todas). */
+export const brVisibles = (s: Pick<RoomState, "fmt" | "br">): Set<string> | null => {
+  if (!brPhase(s)) return null;
+  const B = s.br!;
+  const live = B.live && B.live.length ? B.live : B.groups.map((_, i) => i);
+  return new Set(live.flatMap((i) => B.groups[i] || []));
+};
+/** Reparte los brackets con las jugadoras juntas en el primero (si caben): así el bracket que se ve es el vuestro. */
+export function brReparto(keys: string[], rnd: () => number): { groups: string[][]; live: number[] } {
+  const mix = (a: string[]) => a.map((k) => [rnd(), k] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const all = [...mix(keys.filter(isP)), ...mix(keys.filter((k) => !isP(k)))];
+  const n = all.length, base = Math.floor(n / 3), extra = n % 3;
+  const groups: string[][] = [];
+  let i = 0;
+  for (let g = 0; g < 3; g++) { const size = base + (g < extra ? 1 : 0); groups.push(all.slice(i, i + size)); i += size; }
+  // Dentro de cada bracket, en otro orden (que las jugadoras no salgan siempre las primeras)
+  const out = groups.map(mix);
+  const live = out.map((g, gi) => (g.some(isP) ? gi : -1)).filter((gi) => gi >= 0);
+  return { groups: out, live: live.length ? live : [0] };
+}
 /** La regla de la semana: en los brackets, la suya; después, la de siempre. */
 const twistOf = (s: Pick<RoomState, "fmt" | "br">) => (s.fmt === "brackets" ? (brPhase(s) ? "brackets" : "normal") : s.fmt || "normal");
 const isAW = (s: Pick<RoomState, "fmt">) => s.fmt === "winners";
@@ -401,7 +421,7 @@ function nextEpisode(s0: RoomState, now: number, e: Engine): RoomState {
   // All Stars por brackets: el primer episodio se reparten los tres grupos (hacen falta al menos nueve)
   if (s.fmt === "brackets" && !s.br) {
     const alive = aliveKeys(s);
-    s.br = alive.length >= 9 ? { groups: repartirBrackets(alive, e.rnd), start: ep, per: BRACKET_SEMANAS } : { groups: [], start: ep, per: 0, done: true };
+    s.br = alive.length >= 9 ? { ...brReparto(alive, e.rnd), start: ep, per: BRACKET_SEMANAS } : { groups: [], start: ep, per: 0, done: true };
   }
   // Lalaparuza: cuando quedan 8 (o 16), como en la historia; en All Winners, una semana al azar
   const n = aliveKeys(s).length;
@@ -556,12 +576,40 @@ function alianzasStep(s: RoomState, now: number, e: Engine): RoomState | null {
   const lab = (k: string) => (s.track[k] || {})[s.ep - 1];
   const breaks = (x: string, y: string) => !isP(x) && rompe({ suya: lab(y), deEllaAntes: lab(x), rel: 0, rnd: e.rnd });
   const kept = prev.filter(([a, b]) => !breaks(a, b) && !breaks(b, a));
-  const members: string[][] = [], names: string[] = [];
-  s.br!.groups.forEach((g, gi) => {
-    const ks = g.filter((k) => alive.has(k));
-    formarAlianzas(ks, () => e.rnd(), kept.filter((p) => ks.includes(p[0]))).forEach((p) => { members.push(p); names.push(`Bracket ${BRACKET_NOMBRES[gi]}`); });
+  // Las jugadoras sin aliada (el primer día, o si se la han roto) eligen a quién se lo proponen
+  const who = alivePlayers(s).map((p) => pkey(p.id)).filter((k) => alive.has(k) && !kept.some((p) => p.includes(k)));
+  if (who.length) return { ...s, al: { ep: s.ep, pairs: [], pick: true, who, picks: {}, kept }, phase: "equipos", deadline: s.ritmo === "libre" ? 0 : now + PICK_MS * 2, v: s.v + 1 };
+  return alForm(s, kept, {}, now, e);
+}
+/** Las alianzas de la semana: las que eligen entre sí dos jugadoras, las que acepta una reina del juego, las que siguen y el resto. */
+export function alForm(s: RoomState, kept: string[][], picks: Record<string, string>, now: number, e: Pick<Engine, "rnd">): RoomState {
+  const alive = new Set(aliveKeys(s));
+  const used = new Set<string>();
+  const fijas: string[][] = [];
+  const no: Record<string, string> = {};
+  const B = s.br!;
+  const grp = (k: string) => B.groups.findIndex((g) => g.includes(k));
+  const add = (a: string, b: string) => { if (a === b || used.has(a) || used.has(b) || !alive.has(a) || !alive.has(b) || grp(a) !== grp(b)) return false; fijas.push([a, b]); used.add(a); used.add(b); return true; };
+  Object.entries(picks).forEach(([a, b]) => { if (picks[b] === a) add(a, b); });
+  Object.entries(picks).forEach(([a, b]) => {
+    if (used.has(a)) return;
+    // Otra jugadora que ha elegido a otra, o una reina que ya va con alguien: no
+    if (used.has(b) || (isP(b) && picks[b] && picks[b] !== a)) { no[a] = b; return; }
+    const conAlguien = kept.some((p) => p.includes(b));
+    if (isP(b) || e.rnd() < (conAlguien ? 0.45 : 0.8)) { if (!add(a, b)) no[a] = b; } else no[a] = b;
   });
-  return { ...s, al: { ep: s.ep, pairs: members.filter((p) => p.length === 2) }, groups: { ep: s.ep, size: 2, names, members, turn: members.length, at: now, done: true }, phase: "equipos", deadline: now + VER_EQUIPOS, v: s.v + 1 };
+  kept.forEach(([a, b]) => add(a, b));
+  const vis = brVisibles(s);
+  const pairs: string[][] = [], members: string[][] = [], names: string[] = [];
+  B.groups.forEach((g, gi) => {
+    const ks = g.filter((k) => alive.has(k));
+    formarAlianzas(ks, () => e.rnd(), fijas.filter((p) => ks.includes(p[0]))).forEach((p) => {
+      if (p.length === 2) pairs.push(p);
+      // En pantalla, solo los brackets que se ven
+      if (!vis || p.some((k) => vis.has(k))) { members.push(p); names.push(`Bracket ${BRACKET_NOMBRES[gi]}`); }
+    });
+  });
+  return { ...s, al: { ep: s.ep, pairs, no }, groups: { ep: s.ep, size: 2, names, members, turn: members.length, at: now, done: true }, phase: "equipos", deadline: now + VER_EQUIPOS, v: s.v + 1 };
 }
 /** La capitana a la que le toca elegir. */
 export const capOf = (s: RoomState) => { const g = s.groups!; return g.members[g.turn % g.members.length][0]; };
@@ -606,8 +654,10 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   const pairOf = (k: string) => (s.rp && s.rp.ep === s.ep ? s.rp.pairs.find((p) => p.c === k) : undefined);
   // Reto por grupos (y sin grupos, la ganadora del minirreto lleva ventaja)
   const G = !brPhase(s) && s.groups && s.groups.ep === s.ep && s.groups.done ? s.groups : null;
-  const miniWin = !G && s.mini && s.mini.ep === s.ep ? s.mini.rank?.[0] : undefined;
-  let rows: Row[] = aliveKeys(s).filter((k) => k !== mcOf(s)).map((k) => { const pr = pairOf(k); const sc = Math.min(100, own(k) + (k === miniWin ? MINI_VENTAJA : 0) + (isP(k) && !lz ? bonoSim(s.jueces?.[k]) : 0)); return { key: k, score: pr && pr.o ? Math.round(sc * 0.6 + own(pr.o) * 0.4) : sc, label: "" }; });
+  // (en los brackets, la mejor de cada bracket en el minirreto)
+  const miniRank = !G && s.mini && s.mini.ep === s.ep ? s.mini.rank || [] : [];
+  const miniWins = new Set<string>(brPhase(s) ? s.br!.groups.map((g) => miniRank.find((k) => g.includes(k))).filter((k): k is string => !!k) : miniRank.slice(0, 1));
+  let rows: Row[] = aliveKeys(s).filter((k) => k !== mcOf(s)).map((k) => { const pr = pairOf(k); const sc = Math.min(100, own(k) + (miniWins.has(k) ? MINI_VENTAJA : 0) + (isP(k) && !lz ? bonoSim(s.jueces?.[k]) : 0)); return { key: k, score: pr && pr.o ? Math.round(sc * 0.6 + own(pr.o) * 0.4) : sc, label: "" }; });
   // All Stars por brackets: las aliadas se valoran en pareja (salvo que una haya hundido a la otra)
   if (brPhase(s) && s.al && s.al.ep === s.ep) s.al.pairs.forEach(([a, b]) => {
     const ra = rows.find((r) => r.key === a), rb = rows.find((r) => r.key === b);
@@ -671,9 +721,12 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   }
   // Doble victoria: si las dos mejores van casi empatadas, a veces ganan las dos
   if (!G && !isAS(s) && !isAW(s) && n >= 5 && rows[0]?.label === "WIN" && rows[1]?.label === "HIGH" && rows[0].score - rows[1].score <= 1 && e.rnd() < 0.5) rows[1].label = "WIN";
-  const allCrit = allCritiqued(n, twist);
+  // All Stars por brackets: el jurado solo valora (en pantalla) el bracket que se ve; los otros compiten fuera de cámara
+  const vis = brVisibles(s);
+  const allCrit = allCritiqued(vis ? rows.filter((r) => vis.has(r.key)).length : n, twist);
   const jueces: Record<string, MemJueces> = { ...(s.jueces || {}) };
   const crit = rows
+    .filter((r) => !vis || vis.has(r.key))
     .filter((r) => allCrit || r.label !== "SAFE")
     .map((r) => {
       const level = /WIN|TOP2|BTOP|HIGH/.test(r.label) ? "top" : r.label === "SAFE" ? "mid" : "low";
@@ -821,10 +874,13 @@ function bracketLipsync(s: RoomState, now: number, e: Engine): RoomState {
   t = { ...t, br: B };
   const rec: Record<string, number> = {};
   Object.values(votos).forEach((k) => (rec[k] = (rec[k] || 0) + 1));
-  const mvqTxt = Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${nm(k)} (${n})`).join(", ");
-  const wonTxt = pairs.filter((p) => p.winner).map((p) => nm(p.winner!)).join(", ");
+  // En la nota de la semana, solo lo del bracket que se ve (los otros compiten fuera de cámara)
+  const vis = brVisibles(s);
+  const ve = (k: string) => !vis || vis.has(k);
+  const mvqTxt = Object.entries(rec).filter(([k]) => ve(k)).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${nm(k)} (${n})`).join(", ");
+  const wonTxt = pairs.filter((p) => p.winner && ve(p.winner)).map((p) => nm(p.winner!)).join(", ");
   const D = DURACION[s.ritmo];
-  if (s.ep < B.start + B.per - 1) return { ...t, note: `Ganan el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Nadie se va a casa: se suman los puntos.`, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
+  if (s.ep < B.start + B.per - 1) return { ...t, note: `Gana el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Nadie se va a casa: se suman los puntos.`, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
   // El corte: pasa la mitad de cada bracket (las de más puntos); las demás, a casa
   const eps = Array.from({ length: B.per }, (_, i) => B.start + i);
   const alive = new Set(aliveKeys(t));
@@ -841,7 +897,7 @@ function bracketLipsync(s: RoomState, now: number, e: Engine): RoomState {
   const A = alive.size - gone.length;
   const place = gone.length > 1 ? `${A + 1}º/${A + gone.length}º` : `${A + 1}º`;
   gone.forEach((k) => (t = eliminate(t, k, place, "ELIM", e)));
-  const note = `Ganan el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Fin de los brackets (pasan las de más puntos): pasan ${adv.map(nm).join(", ")}. Desde ahora, cada una por su cuenta.`;
+  const note = `Gana el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Fin de los brackets (pasan las de más puntos): pasan ${adv.map(nm).join(", ")}. Desde ahora, cada una por su cuenta.`;
   return { ...t, br: { ...B, done: true, pts }, al: undefined, brTop: undefined, note, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
 }
 /** ¿Toca ya la final del All Stars por brackets? Con siete (o menos) tras los brackets. */
@@ -1416,6 +1472,8 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
     case "equipos": {
       // All Stars en parejas: se acabó el tiempo para elegir pareja
       if (s.fmt === "parejas" && s.pj && !s.pj.chosen) return pjForm(s, now, e);
+      // All Stars por brackets: se acabó el tiempo para elegir aliada
+      if (brPhase(s) && s.al?.pick && s.al.ep === s.ep) return alForm(s, s.al.kept || [], s.al.picks || {}, now, e);
       // Si no ha terminado la elección (se acabó el tiempo o la anfitriona sigue), se completa sola
       const g = s.groups && s.groups.ep === s.ep ? s.groups : null;
       if (g && !g.done) { let t = s; while (t.groups && !t.groups.done) t = draftPick(t, capOf(t), autoPick(t, e), now); return t; }
@@ -1738,6 +1796,14 @@ export function applySubmit(s: RoomState, pid: string, ep: number, phase: Phase,
       const t: RoomState = { ...s, pj: { ...s.pj, picks: { ...(s.pj.picks || {}), [me]: to } }, v: s.v + 1 };
       // Cuando lo han dicho todas, se forman ya (en el siguiente paso de la sala)
       return alivePlayers(t).every((p) => t.pj!.picks![pkey(p.id)]) ? { ...t, deadline: now + 300 } : t;
+    }
+    // All Stars por brackets: a quién le propones alianza (de tu bracket)
+    if (brPhase(s) && s.al?.pick && s.al.ep === s.ep) {
+      const me = pkey(pid), to = String(data.pick);
+      const g = s.br!.groups.find((x) => x.includes(me));
+      if (!(s.al.who || []).includes(me) || me === to || !g || !g.includes(to) || !aliveKeys(s).includes(to)) return s;
+      const t: RoomState = { ...s, al: { ...s.al, picks: { ...(s.al.picks || {}), [me]: to } }, v: s.v + 1 };
+      return (t.al!.who || []).every((k) => t.al!.picks![k]) ? { ...t, deadline: now + 300 } : t;
     }
     if (s.groups && s.groups.ep === s.ep && !s.groups.done) return draftPick(s, pkey(pid), String(data.pick), now);
     if (s.draft && s.draft.ep === s.ep && !s.draft.done && s.draft.by === pkey(pid)) return pairPick(s, pkey(pid), String(data.pick), now);
