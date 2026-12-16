@@ -201,12 +201,13 @@
     // Lip sync a cuatro: de un solo lip sync sale la ganadora; el jurado ordena, deja a una fuera o corona sin más
     cuatro(four, pase, edge) {
       const Q = four.filter((q) => q !== pase);
+      const lsTit = `💃 Lip sync ${Q.length === 3 ? "a tres" : "a cuatro"}`;
       const go = (myScore) => {
         const sc = new Map(Q.map((q) => [q, q === S.queen ? myScore : lsNota(q)]));
         const ranked = Q.slice().sort((a, b) => sc.get(b) - sc.get(a));
         if (pase) {
           const labels = new Map(ranked.slice(1).map((q) => [q, { l: "3ª", p: 3 }]));
-          return finalCard("💃 Lip sync a cuatro", `${esc(fName(ranked[0]))} gana el lip sync`, `<p>Se juega la corona con ${esc(fName(pase))}, que tenía el pase directo.</p>`,
+          return finalCard(lsTit, `${esc(fName(ranked[0]))} gana el lip sync`, `<p>Se juega la corona con ${esc(fName(pase))}, que tenía el pase directo.</p>`,
             btnFor([ranked[0], pase], "👑 Lip sync por la corona", "Ver el lip sync"),
             () => lsVs(ranked[0], pase, edge, "Lip sync por la corona", "LIP SYNC POR LA CORONA", (w) => {
               labels.set(w === pase ? ranked[0] : pase, { l: "RUNNER-UP", p: 2 });
@@ -240,12 +241,12 @@
       };
       if (Q.includes(S.queen)) {
         const rv = seedsOf(Q.filter((q) => q !== S.queen))[0];
-        return finalCard("💃 Lip sync a cuatro", esc(fNames(Q)), "<p>Todas bailáis la misma canción. De este lip sync sale la ganadora.</p>", "💃 ¡A bailar!", () => {
+        return finalCard(lsTit, esc(fNames(Q)), "<p>Todas bailáis la misma canción. De este lip sync sale la ganadora.</p>", "💃 ¡A bailar!", () => {
           S.lsBonus = edge;
-          playLS(rv, { eyebrow: "💃 Lip sync a cuatro", curtain: Q.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO" }, (won, score) => go(clamp((score || 50) + (won ? 6 : 0), 0, 100)));
+          playLS(rv, { eyebrow: lsTit, curtain: Q.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO" }, (won, score) => go(clamp((score || 50) + (won ? 6 : 0), 0, 100)));
         });
       }
-      finalCard("💃 Lip sync a cuatro", esc(fNames(Q)), "<p>Todas bailan la misma canción. De este lip sync sale la ganadora.</p>", "Ver el lip sync", () => go(0));
+      finalCard(lsTit, esc(fNames(Q)), "<p>Todas bailan la misma canción. De este lip sync sale la ganadora.</p>", "Ver el lip sync", () => go(0));
     },
     // Reto final: un último reto (con su pasarela); las dos mejores (o la del pase y la mejor) al lip sync por la corona
     reto(four, pase, edge) {
