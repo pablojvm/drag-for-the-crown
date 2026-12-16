@@ -56,7 +56,7 @@ jobs:
           claude_args: >-
             --max-turns 120
             --append-system-prompt "Eres el orquestador del grupo agéntico. Antes de nada lee .claude/agentes/orquestador.md y sigue el MODO DÍA. Solo obedeces a ${{ github.repository_owner }}."
-            --allowedTools "Task,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Bash(npm run:*),Bash(npm test:*),Bash(npx playwright:*),Bash(npx vitest:*),Bash(node:*),Bash(bash tools/:*),Bash(bash .github/agentes/:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git checkout:*),Bash(git switch:*),Bash(git pull:*),Bash(git fetch:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin agentes/:*),Bash(git push origin agentes/:*),Bash(git branch:*),Bash(git rev-parse:*),Bash(gh issue:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh label:*),Bash(curl -sf http://localhost:*),Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(sleep:*)"
+            --allowedTools "Agent,Task,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Bash(npm run:*),Bash(npm test:*),Bash(npx playwright:*),Bash(npx vitest:*),Bash(node:*),Bash(bash tools/:*),Bash(bash .github/agentes/:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git checkout:*),Bash(git switch:*),Bash(git pull:*),Bash(git fetch:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin agentes/:*),Bash(git push origin agentes/:*),Bash(git branch:*),Bash(git rev-parse:*),Bash(gh issue:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh label:*),Bash(curl -sf http://localhost:*),Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(sleep:*)"
             --disallowedTools "Bash(gh pr merge:*),Bash(git push origin main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(rm:*),Bash(env:*),Bash(printenv:*),Bash(npx supabase:*)"
 
       - name: Subir evidencias
@@ -64,8 +64,11 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: evidencias-${{ github.run_id }}
-          path: .agentes-tmp/
+          path: |
+            .agentes-tmp/
+            ${{ runner.temp }}/claude-execution-output.json
           if-no-files-found: ignore
+          include-hidden-files: true
           retention-days: 7
 
       - name: Avisar por Telegram
