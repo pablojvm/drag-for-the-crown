@@ -11,3 +11,5 @@ supabase/.temp/
 # Copias temporales
 dftc-src.tgz
 vite.config.ts.timestamp-*
+
+.agentes-tmp/

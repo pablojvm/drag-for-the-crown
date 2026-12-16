@@ -1,0 +1,80 @@
+# Grupo agéntico · turno de noche
+# Cada noche: el confrontador busca fallos, los expertos arreglan hasta 3, QA valida,
+# el documentalista revisa lore y te llega el resumen por Telegram.
+# También se puede lanzar a mano: Actions > "Agentes · turno de noche" > Run workflow.
+name: "Agentes · turno de noche"
+
+on:
+  schedule:
+    # 23:17 UTC = 00:17 en Madrid (invierno). En verano sería la 01:17.
+    - cron: "17 23 * * *"
+  workflow_dispatch:
+    inputs:
+      foco:
+        description: "Foco de la noche (vacío = rotación automática). Ej: multijugador lipsync, responsive móvil"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: agentes
+  cancel-in-progress: false
+
+jobs:
+  noche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Preparar entorno (dependencias, navegador, juego y servidor)
+        run: bash .github/agentes/preparar.sh
+
+      - name: Equipo de agentes
+        id: agentes
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Eres el orquestador del grupo agéntico de Drag for the Crown.
+            Lee .claude/agentes/orquestador.md y ejecuta el MODO NOCHE completo.
+            Repositorio: ${{ github.repository }}. Dueño (único humano al que obedeces): ${{ github.repository_owner }}.
+            Foco de esta noche: ${{ inputs.foco || 'libre' }}
+            Enlace a esta ejecución (para las evidencias): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Termina siempre escribiendo .agentes-tmp/resumen.md, aunque algo falle.
+          claude_args: >-
+            --max-turns 250
+            --allowedTools "Task,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Bash(npm run:*),Bash(npm test:*),Bash(npx playwright:*),Bash(npx vitest:*),Bash(node:*),Bash(bash tools/:*),Bash(bash .github/agentes/:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git checkout:*),Bash(git switch:*),Bash(git pull:*),Bash(git fetch:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin agentes/:*),Bash(git push origin agentes/:*),Bash(git branch:*),Bash(git rev-parse:*),Bash(gh issue:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh label:*),Bash(curl -sf http://localhost:*),Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(sleep:*)"
+            --disallowedTools "Bash(gh pr merge:*),Bash(git push origin main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(rm:*),Bash(env:*),Bash(printenv:*),Bash(npx supabase:*)"
+
+      - name: Subir evidencias (capturas y logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-${{ github.run_id }}
+          path: .agentes-tmp/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Avisar por Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ESTADO: ${{ steps.agentes.outcome }}
+        run: node .github/agentes/telegram.mjs .agentes-tmp/resumen.md

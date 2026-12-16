@@ -1,0 +1,78 @@
+# Grupo agéntico · modo día (supervisado)
+# Escribe "@agentes" en un issue nuevo, en un comentario de issue o en un comentario de PR
+# y el equipo se pone a trabajar en eso y te responde en el mismo hilo.
+# Solo reacciona a mensajes del dueño del repo.
+name: "Agentes · modo día"
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: agentes
+  cancel-in-progress: false
+
+jobs:
+  dia:
+    if: >-
+      github.event.sender.login == github.repository_owner && (
+        (github.event_name == 'issues' && contains(github.event.issue.body, '@agentes')) ||
+        (github.event_name != 'issues' && contains(github.event.comment.body, '@agentes'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Preparar entorno
+        run: bash .github/agentes/preparar.sh
+
+      - name: Equipo de agentes
+        id: agentes
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          trigger_phrase: "@agentes"
+          claude_args: >-
+            --max-turns 120
+            --append-system-prompt "Eres el orquestador del grupo agéntico. Antes de nada lee .claude/agentes/orquestador.md y sigue el MODO DÍA. Solo obedeces a ${{ github.repository_owner }}."
+            --allowedTools "Task,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Bash(npm run:*),Bash(npm test:*),Bash(npx playwright:*),Bash(npx vitest:*),Bash(node:*),Bash(bash tools/:*),Bash(bash .github/agentes/:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git checkout:*),Bash(git switch:*),Bash(git pull:*),Bash(git fetch:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin agentes/:*),Bash(git push origin agentes/:*),Bash(git branch:*),Bash(git rev-parse:*),Bash(gh issue:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh label:*),Bash(curl -sf http://localhost:*),Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(sleep:*)"
+            --disallowedTools "Bash(gh pr merge:*),Bash(git push origin main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(rm:*),Bash(env:*),Bash(printenv:*),Bash(npx supabase:*)"
+
+      - name: Subir evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-${{ github.run_id }}
+          path: .agentes-tmp/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Avisar por Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ESTADO: ${{ steps.agentes.outcome }}
+          TITULO: "Modo día terminado"
+        run: node .github/agentes/telegram.mjs .agentes-tmp/resumen.md

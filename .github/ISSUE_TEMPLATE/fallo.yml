@@ -1,0 +1,28 @@
+name: Fallo para los agentes
+description: Cuenta un fallo y el grupo agéntico lo cogerá esta noche (o ahora mismo si escribes @agentes)
+labels: ["agentes"]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué hice y qué pasó
+      description: Pasos, modo de juego, temporada y dispositivo. Cuanto más concreto, mejor.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué debería pasar
+  - type: dropdown
+    id: gravedad
+    attributes:
+      label: Gravedad
+      options:
+        - alta (rompe la partida)
+        - media (molesta pero se puede seguir)
+        - baja (estético)
+  - type: textarea
+    id: ahora
+    attributes:
+      label: ¿Lo quieres ya?
+      description: Escribe @agentes aquí si quieres que empiecen ahora en vez de esperar a la noche.
