@@ -7,6 +7,8 @@ import type { TrackSnap } from "./game/track";
 export type Screen = "boot" | "menu" | "arcade" | "result" | "lipsync" | "runway" | "historia";
 export interface LipSyncState {
   rivalId: string;
+  /** Otras reinas que bailan en el mismo escenario (lip sync a tres o a cuatro del multijugador). */
+  extras?: string[];
   step: number;
   energy: number;
   lastTag: string;

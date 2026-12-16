@@ -193,7 +193,7 @@ Devuelve JSON {"discusiones":[{"n":1,"lineas":[{"juez":"host|judge|ambrossi|calv
         Music.stop();
         setSet("stage");
         el.innerHTML = `<div id="mp-ls-play"></div>`;
-        runLipsync(el.querySelector("#mp-ls-play"), rival, (won, score) => { cleanup = null; cb(!!won, Math.round(score || 0)); });
+        runLipsync(el.querySelector("#mp-ls-play"), rival, (won, score) => { cleanup = null; cb(!!won, Math.round(score || 0)); }, null, 0, (o.rivals || []).filter((id) => id !== rivalId).map(qById).filter(Boolean));
       }, o.curtain || "LIP SYNC"));
     },
     retos: () => MP_RETOS.filter((k) => RETOS[k]).map((k) => ({ tipo: k, titulo: RETOS[k].titulo(), desc: RETOS[k].desc, noRunway: !!RETOS[k].noRunway, ctrl: RETOS[k].ctrl, attrs: RETOS[k].attrs, ...(RETOS[k].groups ? { groups: RETOS[k].groups } : {}) })),

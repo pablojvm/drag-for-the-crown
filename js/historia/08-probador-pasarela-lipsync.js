@@ -215,7 +215,7 @@
       const bc = BALLS.flatMap((b) => b.c).find((x) => x[0] === cat);
       const catDesc = TH ? TH.d : bc ? bc[2] : "";
       const catTag = TH ? TH.tag : bc ? bc[1] : CAT_TAG[cat] || lookTag;
-      return window.__dftcAwait("runway", { cat, catDesc, catTag, tag: lookTag, pieces, queen: S.queen.id, concept: IA.ready() && !S.meOut, attrs: DFTC.stageAttrs(a) }, (r) => {
+      return window.__dftcAwait("runway", { cat, catDesc, catTag, tag: lookTag, pieces, queen: S.queen.id, concept: IA.ready() && !S.meOut, attrs: DFTC.stageAttrs(a), extras: extras.map((x) => x.id) }, (r) => {
         const flags = {};
         if (r.concept) flags.concepto = r.concept;
         if (r.reveal) flags.reveal = true;
@@ -418,7 +418,7 @@
   // Las reglas del lip sync (trucos, energía, repetir, fuerza de la rival) viven en src/core/lipsync.ts
   const EMOTES = DFTC.EMOTES;
   const REPITE = DFTC.REPITE;
-  function runLipsync(el, rival, done, songPick, bonus = 0) {
+  function runLipsync(el, rival, done, songPick, bonus = 0, extras = []) {
     // Dentro de la versión nueva: el lip sync se baila en su escena (Phaser), con tus atributos y la misma rival
     if (window.__dftcAwait) {
       const a = attrsOf(S.queen);
@@ -472,10 +472,11 @@
       top: (cfgTop = (st) => {
         const mx = Math.max(rival_, st.mine, 120);
         const rv = rival_ * (st.step / 6);
-        return `<div class="ls-stage">
+        return `<div class="ls-stage${extras.length ? " ls-multi" : ""}">
           <div class="ls-q me ${st.anim || ""}"><img src="${sprite(S.queen)}" alt=""><b>Tú</b></div>
           <div class="ls-vs">VS</div>
           <div class="ls-q rival ${st.ranim || ""}"><img src="${sprite(rival)}" alt=""><b>${esc(rival.name)}</b></div>
+          ${extras.map((x) => `<div class="ls-q rival extra ${st.ranim || ""}"><img src="${sprite(x)}" alt=""><b>${esc(x.name)}</b></div>`).join("")}
         </div>
         <div class="ls-crowd"><span>👏 Público</span><div class="ls-bar"><i class="me" style="width:${(st.mine / mx) * 100}%"></i></div><div class="ls-bar"><i class="rv" style="width:${(rv / mx) * 100}%"></i></div></div>`;
       }),

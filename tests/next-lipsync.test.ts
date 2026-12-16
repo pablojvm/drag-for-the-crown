@@ -18,4 +18,11 @@ describe("lip sync del motor nuevo", () => {
     lipSyncMove("Cara", rnd);
     expect(store.getState().ls!.step).toBe(6);
   });
+
+  it("a tres o a cuatro: las demás reinas del escenario se guardan en la partida", () => {
+    startLipSync("jimbo", Math.random, { rivalId: "inti", extras: ["vulcano", "macarena"] });
+    expect(store.getState().ls!.extras).toEqual(["vulcano", "macarena"]);
+    startLipSync("jimbo", Math.random, { rivalId: "inti" });
+    expect(store.getState().ls!.extras).toBeUndefined();
+  });
 });

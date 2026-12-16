@@ -14,7 +14,7 @@ export class LipSync extends Phaser.Scene {
   constructor() { super("LipSync"); }
   preload() {
     const ls = get().ls;
-    const ids = [get().queenId, ls?.rivalId].filter(Boolean) as string[];
+    const ids = [get().queenId, ls?.rivalId, ...(ls?.extras || [])].filter(Boolean) as string[];
     loadQueens(this, ids);
     loadPlayback(this, ids);
   }
@@ -25,8 +25,11 @@ export class LipSync extends Phaser.Scene {
     bg.setScale(Math.max(W / bg.width, H / bg.height));
     this.add.rectangle(W / 2, H / 2, W, H, 0x14031f, 0.25);
     const h = H * 0.58;
-    const me = new Performer(this, get().queenId, W * 0.3, H * 0.92, h, false);
-    const them = new Performer(this, ls.rivalId, W * 0.7, H * 0.92, h, true);
+    // A tres o a cuatro: todas en el escenario (tú y tu rival delante, las demás en medio, algo más pequeñas)
+    const ex = ls.extras || [];
+    const me = new Performer(this, get().queenId, W * (ex.length ? 0.16 : 0.3), H * 0.92, ex.length ? h * 0.9 : h, false);
+    const them = new Performer(this, ls.rivalId, W * (ex.length ? 0.84 : 0.7), H * 0.92, ex.length ? h * 0.9 : h, true);
+    ex.forEach((id, i) => new Performer(this, id, W * (0.5 + (i - (ex.length - 1) / 2) * 0.2), H * 0.9, h * 0.8, i % 2 === 1));
     this.dir = new Director(this, { me, them });
     // Si se ha reiniciado la escena (cambio de tamaño) con la canción ya acabada, directo al veredicto
     if (ls.done && !ls.reveal) this.dir.veredicto();
