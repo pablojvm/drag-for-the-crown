@@ -494,7 +494,7 @@ Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mej
     let pick = null;
     const choices = [...Object.keys(J.REPLICAS).map((k) => ({ txt: J.replicaTxt(k, j), fx: () => (pick = k) })), { txt: "(Asientes en silencio)", fx: () => (pick = null) }];
     const nom = J.FICHAS[j].nombre;
-    dialog([["host", j === "host" ? "¿Algo que decirme, {yo}?" : `¿Algo que decirle a ${nom.split(" ")[0]}, {yo}?`]], ctx, async () => {
+    dialog([["host", j === "host" ? "¿Algo que decirme, {yo}?" : `¿Algo que decirle a ${nom.split(" ")[0]}, {yo}?`]], { ...ctx, sayTo: j }, async () => {
       if (!pick) return then();
       const e = J.efectoReplica(j, pick, op[j]);
       let t = J.reaccionDe(j, e);
