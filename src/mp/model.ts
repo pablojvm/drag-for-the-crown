@@ -915,7 +915,7 @@ function bracketMvq(s: RoomState, now: number, e: Engine): RoomState {
   const A = alive.size - gone.length;
   const place = gone.length > 1 ? `${A + 1}º/${A + gone.length}º` : `${A + 1}º`;
   gone.forEach((k) => (t = eliminate(t, k, place, "ELIM", e)));
-  const note = `${wonTxt} gana el lip sync por la victoria. Fin de los brackets (pasan las de más puntos): pasan ${adv.map(nm).join(", ")}. Desde ahora, cada una por su cuenta.`;
+  const note = `${wonTxt} gana el lip sync por la victoria. Fin de los brackets: de cada bracket pasan las de más puntos (${adv.length} en total) y las demás se van a casa. Desde ahora, cada una por su cuenta.`;
   return { ...t, br: { ...B, done: true, pts }, al: undefined, brTop: undefined, note, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
 }
 /** ¿Toca ya la final del All Stars por brackets? Con siete (o menos) tras los brackets. */

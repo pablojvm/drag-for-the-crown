@@ -3615,3 +3615,4 @@ body.portrait #toasts:has(.toast-solo) { top: auto !important; bottom: 8px !impo
 body.portrait #toasts .toast-solo:nth-last-child(n+2) { display: none; }
 body.portrait #toasts .toast.toast-solo { max-width: 94vw !important; flex-direction: column !important; align-items: flex-start !important; white-space: normal !important; border-radius: 14px !important; padding: 8px 14px !important; }
 body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { flex: 0 0 auto; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; }
+.br-box span em { white-space: nowrap; }
