@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planCats, newRoom, startSeason, tick, advance, applySubmit, allIn, topeEpisodio, pkey, nkey, aliveKeys, standings, ppeOf, setScript, hostNext, proposePause, votePause, resumeRoom, winnersWeeks, type Engine, type RoomState } from "../src/mp/model";
+import { planCats, newRoom, startSeason, tick, advance, applySubmit, allIn, topeEpisodio, pkey, nkey, aliveKeys, standings, ppeOf, setScript, hostNext, proposePause, votePause, resumeRoom, winnersWeeks, idOf, type Engine, type RoomState } from "../src/mp/model";
 import { makeRng } from "../src/core";
 import { coronaPareja } from "../src/core/alianzas";
 
@@ -363,6 +363,17 @@ describe("temporada en directo", () => {
       while (s.phase !== "resultados" && g++ < 200) s = advance(s, 1e9 + g * 1000, e);
       expect((s.crit || []).length).toBeGreaterThan(0);
       expect((s.crit || []).every((c) => B.groups[B.live![0]].includes(c.key))).toBe(true);
+      // Tras el lip sync por la victoria, las jugadoras que no lo han bailado dan su punto MVQ
+      g = 0;
+      while (!["mvq", "track"].includes(s.phase) && g++ < 200) s = advance(s, 2e9 + g * 1000, e);
+      if (s.phase === "mvq") {
+        const v = s.mvqVote!.voters;
+        expect(v.every((k) => B.groups[B.live![0]].includes(k))).toBe(true);
+        const voter = v[0], to = B.groups[B.live![0]].find((k) => k !== voter)!;
+        s = applySubmit(s, idOf(voter), s.ep, "mvq", { pick: to });
+        const t = advance(s, 3e9, e);
+        expect(t.br!.mvq![s.ep][voter]).toBe(to);
+      }
     }
   });
   it("All Stars en parejas: parejas fijas con nombre, la misma nota, las dos peores parejas al lip sync y se va la pareja entera", () => {

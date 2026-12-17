@@ -1,5 +1,6 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
 import { corazonesTxt } from "../core/dinamicas";
+import { puntos } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
@@ -73,7 +74,7 @@ function header(s: RoomState | null) {
   if (ex && $("#screen-story")?.classList.contains("mp")) ex.innerHTML = s && !s.paused ? "<i>←</i><span>Salir de la sala</span>" : "<i>←</i><span>Volver</span>";
   const se = s ? W.seasonById(s.season) : null;
   $("#story-season")!.textContent = s ? `👯 Temporada en directo · ${s.season === CUSTOM ? `Personalizada · ${FORMATOS[(s.fmt || "normal") as Formato].n}` : se ? se.name : ""} · Sala ${s.code}` : "👯 Temporada en directo";
-  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!" };
+  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
   $("#story-ep")!.innerHTML = `${esc(s ? (s.paused ? "Pausada" : title[s.phase]) : "Multijugador")} <span class="mp-timer" id="mp-timer"></span>`;
   // Pausa (con acuerdo de todas): solo con la temporada en marcha
   let pb = $("#mp-pause");
@@ -625,7 +626,8 @@ function render(s0: RoomState) {
       const n = (s.rows || []).length;
       // «Ya no hay salvadas» se explica solo la primera semana que pasa
       const prevN = Object.keys(s.track).filter((k) => (s.track[k] || {})[s.ep - 1]).length;
-      const firstAll = allCrit && (s.ep === 1 || prevN > 6);
+      // (en los brackets se valora a todas desde el principio: no hay «a partir de ahora»)
+      const firstAll = allCrit && !brPhase(s) && (s.ep === 1 || prevN > 6);
       const pjW = pjPhase(s) && !!s.gcrit?.length;
       const nmL = (ks: string[]) => (pjW ? pjList(s, ks) : names(s, ks));
       const safeL: [string, string][] = safe.length ? [["host", `${nmL(sh(safe))}: estáis salvadas. Podéis volver al backstage.`]] : [];
@@ -671,6 +673,9 @@ function render(s0: RoomState) {
       return watch(s, "panel", () => [["host", "Reinas, he tomado algunas decisiones."], ["host", `${pjList(s, of("WIN"))}, ¡enhorabuena, habéis ganado el reto!`], ...(of("HIGH").length ? [["host", `${pjList(s, of("HIGH"))}: buen trabajo, estáis a salvo.`] as [string, string]] : []), ["host", nb >= 2 ? `${pjList(s, btm)}: sois las dos peores parejas de la semana. Cada pareja elegirá quién hace el lip sync, y la pareja que pierda puede irse a casa.` : `${pjList(s, btm)}: es la hora del lip sync for your life.`]],
         () => `<p class="eyebrow">Las decisiones del jurado</p><div class="verdict">${grpP(["WIN"], "👑 Pareja ganadora del reto", "win")}${grpP(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grpP(["SAFE"], "🙂 A salvo", "high")}${grpP(["LOW"], "😬 A salvo... por los pelos", "low")}${grpP(["BTM2", "BTM3"], "💔 Bottom: las dos peores parejas", "btm")}</div>`);
     }
+    // All Stars por brackets: el top 2 del bracket se juega la victoria; nadie se va a casa
+    if (brPhase(s)) return watch(s, "panel", () => [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, of("TOP2"))}: sois las dos mejores del bracket esta semana. Os lleváis 2 puntos... ¡y os jugáis la victoria en un lip sync! La que gane, 1 punto más.`], ...(of("HIGH").length ? [["host", `${names(s, of("HIGH"))}: buen trabajo, estáis a salvo.`] as [string, string]] : []), ["host", "Las demás, estáis a salvo. Aquí no se va nadie: después del lip sync, cada una dará su punto MVQ."]],
+      () => `<p class="eyebrow">Las decisiones del jurado</p><div class="verdict">${grp(["TOP2"], "🏆 Top 2: lip sync por la victoria", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE", "LOW"], "🙂 A salvo", "high")}</div>`);
     return watch(s, "panel", () => AW
       ? [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, [...of("TOP2"), ...of("BTOP")])}: sois las dos mejores de la semana. ¡Os jugáis la Legendary Legend Star en un lip sync!`], ...(of("BTOP").length ? [["host", `${names(s, of("BTOP"))}, estás bloqueada: esta semana no hay estrella para ti.`] as [string, string]] : []), ["host", "El resto, estáis a salvo. Aquí no se va nadie."]]
       : AS(s)
@@ -681,6 +686,7 @@ function render(s0: RoomState) {
   if (s.phase === "reencuentro") return reencuentro(s);
   if (s.phase === "finalistas") return finalistas(s);
   if (s.phase === "votacion") { api().scene("stage"); return votacion(s); }
+  if (s.phase === "mvq") { api().scene("werkroom"); return mvqVoto(s); }
   if (s.phase === "lalaparuza") { api().scene("stage"); return lalaparuza(s, me ? pkey(me.id) : null); }
   if (s.phase === "lipsync" || s.phase === "final") { api().scene("stage"); return lipsync(s, me ? pkey(me.id) : null); }
   if (s.phase === "decision") { api().scene("panel"); return decision(s); }
@@ -1342,15 +1348,30 @@ function lipsync(s: RoomState, myKey: string | null) {
   if (myKey && pairs.some((p) => p.a === myKey || p.b === myKey) && lsDone(s)) return info(`<p class="eyebrow">💄 Lip sync</p><h3>¡Hecho! Esperando el veredicto...</h3>`);
   info(`${s.phase === "final" && s.finalStage === 1 ? revealHTML(s) : ""}<p class="eyebrow">${s.phase === "final" && brLabel(s) ? brLabel(s) : s.phase === "final" ? ((s.finalStage === 2 || s.finalStage === 9) ? "👑 Lip sync por la corona" : s.finalStage === 4 ? `🔥 La reina de la pista${s.chain?.length ? ` · esperan ${names(s, s.chain)}` : " · último duelo"}` : "Gran final · semifinales") : AS(s) ? "💄 Lip sync por el poder" : s.fmt === "winners" ? `${LL} Lip sync por la estrella` : pjPhase(s) && (s.bottom || []).length >= 3 ? "👯 Lip sync por parejas: baila una de cada pareja y la que pierde se va entera" : brPhase(s) ? "🏆 Lip sync por la victoria (3 puntos a la ganadora, 2 a la otra)" : "Lip sync for your life"}</p>${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${pairs.map((p) => `<div class="mp-vs">${face(s, p.a)}${s.fmt === "winners" && s.phase === "lipsync" ? `<img class="ll-vs" src="./images/legendary-star.png?v=2" alt="Legendary Legend Star">` : "<span>VS</span>"}${face(s, p.b)}</div>`).join("")}<p class="muted">${pairs.some((p) => isP(p.a) || isP(p.b)) ? "Las jugadoras del lip sync están bailando..." : "Las reinas lo dan todo en el escenario..."}</p>${pairs.some((p) => isP(p.a) || isP(p.b)) ? skipBtn(s) : ""}`);
 }
+// All Stars por brackets: puntos de cada reina en su bracket hasta esta semana (jurado + MVQ)
+const brPts = (s: RoomState, k: string) => { const B = s.br; if (!B) return 0; const eps = Array.from({ length: Math.max(0, s.ep - B.start + 1) }, (_, i) => B.start + i); return puntos(s.track[k], eps, B.mvq, k); };
+function mvqVoto(s: RoomState) {
+  const me = pkey(room.me);
+  const V = s.mvqVote;
+  const voters = V?.voters || [];
+  const quien = voters.map((k) => `${esc(keyPlayer(s, k) || keyName(s, k))} ${s.subs[idOf(k)]?.pick ? "✅" : "⏳"}`).join(" · ");
+  const g = s.br?.groups.find((x) => x.includes(me)) || [];
+  const al = new Set(aliveKeys(s));
+  const mio = s.subs[room.me]?.pick;
+  if (voters.includes(me) && !mio) return info(`<p class="eyebrow">⭐ Tu punto MVQ</p><h3>¿A quién le das tu punto?</h3><p class="muted">Las que no habéis hecho lip sync dais un punto a una compañera del bracket. Al acabar la tercera semana pasan las de más puntos: piensa a quién ayudas.</p><div class="hub-grid">${g.filter((k) => k !== me && al.has(k)).map((k) => `<button class="hub-q" data-pick="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span><small>${brPts(s, k)} pts${keyPlayer(s, k) ? ` · ${esc(keyPlayer(s, k)!)}` : ""}</small></button>`).join("")}</div><p class="muted">${quien}</p>`, bindPicks);
+  return info(`<p class="eyebrow">⭐ Los puntos MVQ</p><h3>${mio ? `Le das tu punto a ${esc(keyName(s, mio))}` : "Las reinas reparten sus puntos MVQ..."}</h3><p class="muted">Esperando a las demás: ${quien}</p>${s.ritmo === "libre" && room.isHost ? skipBtn(s) : ""}`);
+}
 function track(s: RoomState) {
   const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);
-  const rows = standings(s);
+  // All Stars por brackets: solo tu bracket, ordenado por puntos (y con la columna de puntos)
+  const vis = brVisibles(s);
+  const rows = vis ? standings(s).filter((r) => vis.has(r.key)).sort((a, b) => brPts(s, b.key) - brPts(s, a.key)).map((r, i) => ({ ...r, place: `${i + 1}º` })) : standings(s);
   const cls = (l: string) => ({ WIN: "t-win", BWIN: "t-win t-blocked", WINNER: "t-win", TOP2: "t-top2", BTOP: "t-top2 t-blocked", HIGH: "t-high", SAFE: "t-safe", LOW: "t-low", BTM2: "t-btm", BTM3: "t-btm", ELIM: "t-elim", ELIMF: "t-elim", RTRN: "t-rtrn", MC: "t-mc", "RUNNER-UP": "t-runner", "3ª": "t-third", P3: "t-third", P4: "t-third", QOSD: "t-qosd", LOST1: "t-lost", LOST2: "t-lost" } as Record<string, string>)[l] || "t-none";
   const lab = (l: string) => ({ WINNER: "GANADORA", "RUNNER-UP": "RUNNER-UP", "3ª": "3ª/4ª", BWIN: "WIN", BTOP: "TOP2", ELIMF: "ELIMINADA", QOSD: "QoSDADHH", P3: "3ª", P4: "4ª", LOST1: "PIERDE 1ª RONDA", LOST2: "PIERDE 2ª RONDA" } as Record<string, string>)[l] || l;
   const AW = s.fmt === "winners";
   const lastEp = (k: string) => Math.max(0, ...eps.filter((e) => (s.track[k] || {})[e]));
-  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${eps.map((e) => `<th>Ep. ${e}<small>${esc(s.epNames[e])}</small></th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>PPE</th></tr></thead><tbody>${rows
-    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${eps.map((e) => { const l = (s.track[k] || {})[e]; return `<td class="${l ? cls(l) : r.out && e > lastEp(k) ? "t-gone" : "t-none"}">${l ? lab(l) : ""}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${Object.keys(s.track[k] || {}).length ? ppeOf(s, k).toFixed(2) : "–"}</td></tr>`; })
+  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${eps.map((e) => `<th>Ep. ${e}<small>${esc(s.epNames[e])}</small></th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>${vis ? "Puntos" : "PPE"}</th></tr></thead><tbody>${rows
+    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${eps.map((e) => { const l = (s.track[k] || {})[e]; return `<td class="${l ? cls(l) : r.out && e > lastEp(k) ? "t-gone" : "t-none"}">${l ? lab(l) : ""}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${vis ? brPts(s, k) : Object.keys(s.track[k] || {}).length ? ppeOf(s, k).toFixed(2) : "–"}</td></tr>`; })
     .join("")}</tbody></table></div>`;
 }
 // Ficha de la reina como en el modo normal: retrato, frase, atributos de historia, carácter y fortaleza

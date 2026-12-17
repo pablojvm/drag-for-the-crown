@@ -13,7 +13,7 @@ import { lalaStart, lalaPending, lalaResolve, lalaScoreDe, type Lala } from "../
 import { rescueFromBottom, coinResult, lipstickKind, addHalfHearts } from "../core/dinamicas";
 import { clasificacion, formarAlianzas, notaEnPareja, rompe, puntos, eligeMvq, votanMvq, BRACKET_NOMBRES, BRACKET_SEMANAS, BRACKETS_FINAL, nombrePareja, etiquetasParejas, coronaPareja, type Mvq } from "../core/alianzas";
 
-export type Phase = "lobby" | "maletas" | "cajas" | "lalaparuza" | "anuncio" | "mini" | "equipos" | "reto" | "pasarela" | "resultados" | "untucked" | "veredicto" | "decision" | "quien" | "comodin" | "sorpresa" | "lipsync" | "pintalabios" | "track" | "reencuentro" | "finalistas" | "votacion" | "final" | "corona";
+export type Phase = "lobby" | "maletas" | "cajas" | "lalaparuza" | "anuncio" | "mini" | "equipos" | "reto" | "pasarela" | "resultados" | "untucked" | "veredicto" | "decision" | "quien" | "comodin" | "sorpresa" | "lipsync" | "pintalabios" | "track" | "reencuentro" | "finalistas" | "votacion" | "final" | "corona" | "mvq";
 export type Ritmo = "normal" | "rapido" | "libre";
 /** Formato de la temporada: normal (las dos peores hacen lip sync) o All Stars (lip sync del top 2 y la ganadora elimina). */
 export type Formato = "normal" | "allstars" | "winners" | "repesca" | "suerte" | "corazon" | "moneda" | "brackets" | "parejas";
@@ -41,9 +41,9 @@ const CAJAS_VER = 3500;
 export const DURACION: Record<Ritmo, Record<Exclude<Phase, "lobby" | "corona">, number>> = {
   // Las pantallas que se miran (anuncio, críticas, Untucked, veredicto, pintalabios, track) no tienen reloj:
   // las pasa la anfitriona, y todas ven lo mismo que ella. El reloj es solo para lo que se juega.
-  normal: { lalaparuza: 180, cajas: 60, maletas: 600, anuncio: 0, mini: 120, equipos: 0, reto: 240, pasarela: 150, resultados: 0, untucked: 0, veredicto: 0, lipsync: 180, decision: 45, quien: 45, comodin: 45, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 60, final: 180 },
-  rapido: { lalaparuza: 150, cajas: 40, maletas: 420, anuncio: 0, mini: 90, equipos: 0, reto: 170, pasarela: 110, resultados: 0, untucked: 0, veredicto: 0, lipsync: 150, decision: 30, quien: 30, comodin: 30, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 45, final: 150 },
-  libre: { lalaparuza: 0, cajas: 0, maletas: 0, anuncio: 0, mini: 0, equipos: 0, reto: 0, pasarela: 0, resultados: 0, untucked: 0, veredicto: 0, lipsync: 0, decision: 0, quien: 0, comodin: 0, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 0, final: 0 },
+  normal: { lalaparuza: 180, cajas: 60, maletas: 600, anuncio: 0, mini: 120, equipos: 0, reto: 240, pasarela: 150, resultados: 0, untucked: 0, veredicto: 0, lipsync: 180, decision: 45, quien: 45, comodin: 45, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 60, final: 180, mvq: 45 },
+  rapido: { lalaparuza: 150, cajas: 40, maletas: 420, anuncio: 0, mini: 90, equipos: 0, reto: 170, pasarela: 110, resultados: 0, untucked: 0, veredicto: 0, lipsync: 150, decision: 30, quien: 30, comodin: 30, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 45, final: 150, mvq: 35 },
+  libre: { lalaparuza: 0, cajas: 0, maletas: 0, anuncio: 0, mini: 0, equipos: 0, reto: 0, pasarela: 0, resultados: 0, untucked: 0, veredicto: 0, lipsync: 0, decision: 0, quien: 0, comodin: 0, sorpresa: 0, pintalabios: 0, track: 0, reencuentro: 0, finalistas: 0, votacion: 0, final: 0, mvq: 0 },
 };
 /** Pantallas que lleva la anfitriona (diálogo sincronizado y botón de seguir). */
 export const WATCH: Phase[] = ["anuncio", "resultados", "untucked", "veredicto", "sorpresa", "pintalabios", "track", "reencuentro", "finalistas", "corona"];
@@ -187,6 +187,8 @@ export interface RoomState {
   /** Alianzas por parejas de la semana (dentro de cada bracket) y el top 2 de cada bracket. */
   al?: { ep: number; pairs: string[][]; /** Eligiendo aliada: quiénes eligen, lo que ha elegido cada una y las alianzas que siguen */ pick?: boolean; who?: string[]; picks?: Record<string, string>; kept?: string[][]; /** A quién se lo propusiste y te dijo que no */ no?: Record<string, string> };
   brTop?: string[][];
+  /** All Stars por brackets: el punto MVQ de las jugadoras (las que no han hecho lip sync eligen a quién se lo dan) */
+  mvqVote?: { ep: number; voters: string[] };
   /** All Stars en parejas: las parejas (con su nombre) y la semana en la que no se va nadie. */
   pj?: { pairs: string[][]; names: string[]; libre: number; /** Ya bautizadas por la IA (o con nombre puesto por ellas) */ ai?: boolean; custom?: number[]; /** El primer día cada jugadora elige con quién quiere ir */ picks?: Record<string, string>; chosen?: boolean; at?: number };
   /** Minirreto de la semana: cuál es y, al acabar, la nota de cada una y el orden (la primera, la ganadora). */
@@ -472,6 +474,10 @@ export function allIn(s: RoomState): boolean {
     return ps.every((k) => s.subs[idOf(k)]?.elim != null);
   }
   if (s.phase === "quien") return !!s.quien && s.quien.pairs.every((_, i) => s.quien!.picks[i]);
+  if (s.phase === "mvq") {
+    const vs = (s.mvqVote?.voters || []).filter(isP).map(idOf);
+    return vs.length > 0 && vs.every((id) => s.subs[id]?.pick != null);
+  }
   if (s.phase === "votacion") {
     const vs = finalVoters(s).filter(isP).map(idOf);
     return vs.length > 0 && vs.every((id) => s.subs[id]?.pick != null);
@@ -855,9 +861,23 @@ function bracketLipsync(s: RoomState, now: number, e: Engine): RoomState {
   const pairs = resolvePairs(s, e);
   const track = { ...s.track };
   pairs.forEach((p) => p.winner && (track[p.winner] = { ...(track[p.winner] || {}), [s.ep]: "WIN" }));
-  let t: RoomState = { ...s, pairs, track };
+  const t: RoomState = { ...s, pairs, track };
+  // Las jugadoras que no han hecho lip sync eligen a quién dan su punto MVQ (las del bracket que se ve)
+  const B = s.br!;
+  const alive = new Set(aliveKeys(t));
+  const voters = B.groups.flatMap((g) => {
+    const ks = g.filter((k) => alive.has(k));
+    const top2 = (s.brTop || []).find((p) => p.some((k) => g.includes(k))) || [];
+    return votanMvq(ks, top2).filter(isP);
+  });
+  if (voters.length) return { ...t, mvqVote: { ep: s.ep, voters }, subs: {}, phase: "mvq", deadline: limite(now, DURACION[s.ritmo].mvq), v: s.v + 1 };
+  return bracketMvq(t, now, e);
+}
+/** Votos MVQ (como el All Stars 10): las que no han hecho lip sync dan su punto a una compañera del bracket. */
+function bracketMvq(s: RoomState, now: number, e: Engine): RoomState {
+  let t: RoomState = { ...s, mvqVote: undefined };
+  const pairs = s.pairs || [];
   const nm = (k: string) => nameOfKey(t, k, e);
-  // Votos MVQ (como el All Stars 10): las que no han hecho lip sync dan su punto a una compañera del bracket
   const B0 = s.br!;
   const alive0 = new Set(aliveKeys(t));
   const epsYa = Array.from({ length: s.ep - B0.start + 1 }, (_, i) => B0.start + i);
@@ -867,7 +887,8 @@ function bracketLipsync(s: RoomState, now: number, e: Engine): RoomState {
     const top2 = (s.brTop || []).find((p) => p.some((k) => g.includes(k))) || [];
     votanMvq(ks, top2).forEach((k) => {
       const aliada = (s.al?.pairs.find((p) => p.includes(k)) || []).find((x) => x !== k) || null;
-      votos[k] = eligeMvq({ yo: k, cands: ks, aliada, rel: () => 0, pts: (x) => puntos(t.track[x], epsYa, B0.mvq, x), rnd: e.rnd });
+      const mio = isP(k) ? s.subs[idOf(k)]?.pick : undefined;
+      votos[k] = mio && mio !== k && ks.includes(mio) ? mio : eligeMvq({ yo: k, cands: ks, aliada, rel: () => 0, pts: (x) => puntos(t.track[x], epsYa, B0.mvq, x), rnd: e.rnd });
     });
   });
   const B = { ...B0, mvq: { ...(B0.mvq || {}), [s.ep]: votos } };
@@ -1674,6 +1695,8 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       return startFinal({ ...s, subs: {} }, now, e);
     case "votacion":
       return countVotes(s, now, e);
+    case "mvq":
+      return bracketMvq(s, now, e);
     case "final": {
       if (s.finalStage === PJ_FINAL && s.quien) return pjFinalEnd(s, e);
       if (s.bracket) return bracketNext(s, now, e);
@@ -1810,6 +1833,13 @@ export function applySubmit(s: RoomState, pid: string, ep: number, phase: Phase,
     return s;
   }
   const p = s.players.find((x) => x.id === pid);
+  // Punto MVQ de los brackets: a una compañera de tu bracket (no a ti)
+  if (phase === "mvq" && s.mvqVote && s.mvqVote.ep === s.ep) {
+    const me = pkey(pid), to = String(data.pick || "");
+    const g = s.br?.groups.find((x) => x.includes(me));
+    if (!s.mvqVote.voters.includes(me) || !g || !g.includes(to) || to === me || !aliveKeys(s).includes(to)) return s;
+    return { ...s, subs: { ...s.subs, [pid]: { ...(s.subs[pid] || {}), pick: to } }, v: s.v + 1 };
+  }
   // Votos del reencuentro (Miss Simpatía) y de la final: votan todas, también las eliminadas
   if (p && (phase === "reencuentro" || phase === "votacion")) {
     const pick = String(data.pick || "");
