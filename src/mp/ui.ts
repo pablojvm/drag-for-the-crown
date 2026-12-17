@@ -74,7 +74,7 @@ function header(s: RoomState | null) {
   if (ex && $("#screen-story")?.classList.contains("mp")) ex.innerHTML = s && !s.paused ? "<i>←</i><span>Salir de la sala</span>" : "<i>←</i><span>Volver</span>";
   const se = s ? W.seasonById(s.season) : null;
   $("#story-season")!.textContent = s ? `👯 Temporada en directo · ${s.season === CUSTOM ? `Personalizada · ${FORMATOS[(s.fmt || "normal") as Formato].n}` : se ? se.name : ""} · Sala ${s.code}` : "👯 Temporada en directo";
-  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
+  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: s?.fmt === "brackets" && s.br?.final ? "La Lalaparuza" : "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
   $("#story-ep")!.innerHTML = `${esc(s ? (s.paused ? "Pausada" : title[s.phase]) : "Multijugador")} <span class="mp-timer" id="mp-timer"></span>`;
   // Pausa (con acuerdo de todas): solo con la temporada en marcha
   let pb = $("#mp-pause");
@@ -745,7 +745,33 @@ function reencuentro(s: RoomState) {
   }, () => `<p class="eyebrow">💋 El reencuentro · Miss Simpatía</p><h3>${voted ? `Has votado a ${esc(keyName(s, voted))}` : "¿Quién ha sido la compañera más querida?"}</h3><p class="muted">Votan todas, también las eliminadas. Las reinas del juego votan a su manera.</p><div class="hub-grid">${everyone.map((k, i) => `<button class="hub-q ${k === voted ? "ally" : ""}" style="--i:${i}" data-miss="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span>${keyPlayer(s, k) ? `<small>${esc(keyPlayer(s, k))}</small>` : ""}${out.includes(k) ? "<small>eliminada</small>" : ""}</button>`).join("")}</div>`,
   () => document.querySelectorAll<HTMLElement>("[data-miss]").forEach((b) => (b.onclick = () => room.submit({ pick: b.dataset.miss! }))));
 }
+// Final del All Stars por brackets: Supremme cuenta quién vuelve, cómo es la Lalaparuza y, entre rondas, cómo va
+function brFinalistas(s: RoomState) {
+  const F = s.brFin!;
+  const b = s.bracket!;
+  const al = b.alive;
+  const lista = (ks: string[]) => names(s, ks);
+  if (F.ronda === 0) {
+    const n = al.length;
+    return watch(s, "stage", () => [
+      ["host", `Reinas, se acabaron los brackets. Quedáis ${n - (F.back ? 1 : 0)}.`],
+      ...(F.cands.length > 1 ? [["host", "Pero antes de la gran final... ¡que pasen las eliminadas! La mejor de cada bracket se juega volver a la competición en un lip sync."] as [string, string], ["host", `${lista(F.cands)}: ¡que gane la mejor!`] as [string, string]] : []),
+      ...(F.back ? [["host", `Y la que vuelve es... ¡${keyName(s, F.back)}!`] as [string, string], ["judge", "Bienvenida de nuevo. Has luchado por esta segunda oportunidad: aprovéchala."] as [string, string]] : []),
+      ["host", `Ahora sois ${n}. La gran final es la Lalaparuza: eliminatorias de lip sync, una contra una.`],
+      ["host", "La que pierda su lip sync se va a casa. La última que quede en pie... se lleva la corona."],
+      ["calvo", "Aquí ya no valen los puntos ni los votos: solo lo que hagas en el escenario."],
+    ], () => `<p class="eyebrow">👑 Gran final · All Stars por brackets</p>${F.cands.length > 1 ? `<p class="muted">Se jugaron volver: ${esc(lista(F.cands))}</p>` : ""}${F.back ? `<p class="twist-note">🔁 Vuelve <b>${esc(keyName(s, F.back))}</b></p>` : ""}<h3>La Lalaparuza: ${n} reinas</h3><div class="call-faces">${al.map((k) => face(s, k, k === F.back ? "ok" : "")).join("")}</div><p class="muted">Eliminatorias de lip sync, una contra una. La que pierde, a casa. La última en pie, ¡corona!</p>`);
+  }
+  const fin = al.length === 2;
+  return watch(s, "stage", () => [
+    ["host", `${s.note || ""}`],
+    ...((F.gone || []).length ? [["host", `${lista(F.gone!)}: ${F.gone!.length > 1 ? "habéis perdido vuestro lip sync. Os vais" : "has perdido tu lip sync. Te vas"} de la Lalaparuza... y de la temporada.`] as [string, string]] : []),
+    ...(F.bye ? [["host", `${keyName(s, F.bye)} descansó esta ronda: sigue en pie.`] as [string, string]] : []),
+    ["host", fin ? `Y aquí estamos: ${lista(al)}. Un último lip sync... por la corona.` : `Quedáis ${al.length}: ${lista(al)}. ¡Siguiente ronda de la Lalaparuza!`],
+  ], () => `<p class="eyebrow">👑 Lalaparuza · ronda ${F.ronda} terminada</p>${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${(F.gone || []).length ? `<div class="v-row btm"><b>👋 Se van a casa</b><div class="call-faces">${F.gone!.map((k) => face(s, k)).join("")}</div></div>` : ""}<div class="v-row win"><b>${fin ? "👑 La final: lip sync por la corona" : "💃 Siguen en pie"}</b><div class="call-faces">${al.map((k) => face(s, k)).join("")}</div></div>`);
+}
 function finalistas(s: RoomState) {
+  if (s.fmt === "brackets" && s.br?.final && s.brFin) return brFinalistas(s);
   const F = FINALES[(s.finalFmt || "torneo") as FinalFmt];
   const fin = finalists(s);
   const miss = s.miss?.key;

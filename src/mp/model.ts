@@ -189,6 +189,8 @@ export interface RoomState {
   brTop?: string[][];
   /** All Stars por brackets: el punto MVQ de las jugadoras (las que no han hecho lip sync eligen a quién se lo dan) */
   mvqVote?: { ep: number; voters: string[] };
+  /** Final del All Stars por brackets: las que se jugaron volver, la que vuelve y lo que pasó en la última ronda (para contarlo antes de seguir) */
+  brFin?: { cands: string[]; back?: string; ronda: number; gone?: string[]; ganan?: string[]; bye?: string };
   /** All Stars en parejas: las parejas (con su nombre) y la semana en la que no se va nadie. */
   pj?: { pairs: string[][]; names: string[]; libre: number; /** Ya bautizadas por la IA (o con nombre puesto por ellas) */ ai?: boolean; custom?: number[]; /** El primer día cada jugadora elige con quién quiere ir */ picks?: Record<string, string>; chosen?: boolean; at?: number };
   /** Minirreto de la semana: cuál es y, al acabar, la nota de cada una y el orden (la primera, la ganadora). */
@@ -940,7 +942,8 @@ function brFinalStart(s: RoomState, now: number, e: Engine): RoomState {
   const sd = seeds(t);
   const note = `${cands.length > 1 ? `Lip sync de las eliminadas (${cands.map(nm).join(", ")}): vuelve ${nm(back)}. ` : back ? `Vuelve ${nm(back)}. ` : ""}Y ahora, la Lalaparuza: eliminatorias de lip sync. La que pierde, a casa.`;
   t = { ...t, awFinal: { top: sd, bottom: [], tierB: "", tierQ: "" } };
-  return bracketRound({ ...t, bracket: { kind: "corona", seeds: sd, alive: sd, round: 1 } }, now, e, note);
+  // Antes de los lip syncs, Supremme lo cuenta: quién vuelve y cómo es la Lalaparuza
+  return { ...t, bracket: { kind: "corona", seeds: sd, alive: sd, round: 1 }, brFin: { cands, back, ronda: 0 }, pairs: undefined, note, phase: "finalistas", deadline: 0, v: s.v + 1 };
 }
 
 // ------------------------------ Track record ------------------------------
@@ -1237,7 +1240,8 @@ function bracketNext(s: RoomState, now: number, e: Engine): RoomState {
     const lab = alive.length > 2 ? "LOST1" : "LOST2";
     const place = losers.length > 1 ? `${alive.length + 1}º/${alive.length + losers.length}º` : `${alive.length + 1}º`;
     losers.forEach((l) => (t = eliminate(t, l, place, lab)));
-    return bracketRound({ ...t, bracket: { ...b, alive, round: b.round + 1 } }, now, e, duels);
+    // Entre ronda y ronda, Supremme cuenta quién ha ganado, quién se va y quién queda
+    return { ...t, bracket: { ...b, alive, round: b.round + 1 }, brFin: { ...(s.brFin || { cands: [] }), ronda: b.round, gone: losers, ganan: winners, bye: b.bye }, pairs: undefined, note: duels, phase: "finalistas", deadline: 0, v: s.v + 1 };
   }
   if (alive.length > 1) {
     losers.forEach((l) => (t = eliminate(t, l, af.top.length > 3 ? "3º/4º" : "3º", "3ª")));
@@ -1689,6 +1693,8 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
     case "reencuentro":
       return { ...s, miss: missSimpatia(s, e), subs: {}, script: undefined, phase: "finalistas", deadline: 0, v: s.v + 1 };
     case "finalistas":
+      // Final del All Stars por brackets: la siguiente ronda de la Lalaparuza
+      if (s.fmt === "brackets" && s.br?.final && s.bracket && !s.champion) return bracketRound({ ...s, subs: {} }, now, e, "");
       return startFinal({ ...s, subs: {} }, now, e);
     case "votacion":
       return countVotes(s, now, e);
