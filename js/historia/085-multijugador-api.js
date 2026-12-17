@@ -47,9 +47,9 @@
       S.runwayPlan = cats.slice();
       S.ballPlan = [];
       // Tu armario del multijugador se queda de una partida a otra y se paga con lipsticks.
-      // Producción siempre pone lo que cuestan los looks básicos que te faltan para esta sala (aunque tengas lipsticks:
-      // esos son tuyos, para darte caprichos) y, si ya lo tienes todo, un detalle para retoques
-      if (!S.mpGrantDone) { S.mpGrantDone = true; S.mpGrant = Math.max(MP_DETALLE, neededBudget(cats, true)); }
+      // Producción siempre pone el presupuesto de la sala (aunque tengas lipsticks o ropa: lo tuyo es para caprichos)
+      // (lo de siempre: el presupuesto de la sala, lo que costaría vestir todas las pasarelas desde cero)
+      if (!S.mpGrantDone) { S.mpGrantDone = true; S.mpGrant = Math.max(budget || 0, MP_DETALLE, neededBudget(cats, true)); }
       S.prepLooks = S.prepLooks || {};
       setSet("lounge");
       const lines = [
@@ -65,7 +65,7 @@
             <p class="eyebrow">📞 Los Javis · tus pasarelas</p>
             <h3>${cats.length} looks que preparar</h3>
             <div class="sched">${cats.map((c, i) => { const t = themeOf(c); return `<div class="sched-ep" style="--i:${i}"><b>👠 Pasarela</b><span>${esc(c)}</span>${t ? `<small>${esc(t.d)}</small>` : ""}</div>`; }).join("")}</div>
-            <p class="gold">💄 Producción pone <b>${euros(S.mpGrant || 0)}</b> para esta sala${S.mpGrant > MP_DETALLE ? " (lo que cuestan los looks que te faltan)" : " (ya tienes en tu armario casi todo lo que necesitas)"}: se gastan antes que tus lipsticks y no salen de la sala. Tienes <b class="closet-money">${euros(Closet.money)}</b>.</p>
+            <p class="gold">💄 Producción pone <b>${euros(S.mpGrant || 0)}</b> para vestir tus pasarelas en esta sala: se gastan antes que tus lipsticks y no salen de la sala. Tienes <b class="closet-money">${euros(Closet.money)}</b>.</p>
             <p class="muted">👗 Tu armario del multijugador es aparte del de la historia y se guarda para la próxima partida.</p>
             <button class="btn btn-primary" id="mp-maletas-go">👗 Preparar mis looks</button>
           </div>`;
