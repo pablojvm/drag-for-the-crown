@@ -893,15 +893,12 @@ function bracketMvq(s: RoomState, now: number, e: Engine): RoomState {
   });
   const B = { ...B0, mvq: { ...(B0.mvq || {}), [s.ep]: votos } };
   t = { ...t, br: B };
-  const rec: Record<string, number> = {};
-  Object.values(votos).forEach((k) => (rec[k] = (rec[k] || 0) + 1));
   // En la nota de la semana, solo lo del bracket que se ve (los otros compiten fuera de cámara)
   const vis = brVisibles(s);
   const ve = (k: string) => !vis || vis.has(k);
-  const mvqTxt = Object.entries(rec).filter(([k]) => ve(k)).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${nm(k)} (${n})`).join(", ");
   const wonTxt = pairs.filter((p) => p.winner && ve(p.winner)).map((p) => nm(p.winner!)).join(", ");
   const D = DURACION[s.ritmo];
-  if (s.ep < B.start + B.per - 1) return { ...t, note: `Gana el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Nadie se va a casa: se suman los puntos.`, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
+  if (s.ep < B.start + B.per - 1) return { ...t, note: `${wonTxt} gana el lip sync por la victoria y se lleva 1 punto más. Nadie se va a casa: se suman los puntos.`, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
   // El corte: pasa la mitad de cada bracket (las de más puntos); las demás, a casa
   const eps = Array.from({ length: B.per }, (_, i) => B.start + i);
   const alive = new Set(aliveKeys(t));
@@ -918,7 +915,7 @@ function bracketMvq(s: RoomState, now: number, e: Engine): RoomState {
   const A = alive.size - gone.length;
   const place = gone.length > 1 ? `${A + 1}º/${A + gone.length}º` : `${A + 1}º`;
   gone.forEach((k) => (t = eliminate(t, k, place, "ELIM", e)));
-  const note = `Gana el lip sync por la victoria: ${wonTxt}. Votos MVQ: ${mvqTxt || "ninguno"}. Fin de los brackets (pasan las de más puntos): pasan ${adv.map(nm).join(", ")}. Desde ahora, cada una por su cuenta.`;
+  const note = `${wonTxt} gana el lip sync por la victoria. Fin de los brackets (pasan las de más puntos): pasan ${adv.map(nm).join(", ")}. Desde ahora, cada una por su cuenta.`;
   return { ...t, br: { ...B, done: true, pts }, al: undefined, brTop: undefined, note, phase: "track", deadline: limite(now, D.track), v: s.v + 1 };
 }
 /** ¿Toca ya la final del All Stars por brackets? Con siete (o menos) tras los brackets. */

@@ -1,6 +1,6 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
 import { corazonesTxt } from "../core/dinamicas";
-import { puntos } from "../core/alianzas";
+import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
@@ -695,6 +695,8 @@ function render(s0: RoomState) {
   if (s.phase === "sorpresa") return sorpresa(s);
   if (s.phase === "pintalabios") return lipstickReveal(s);
   // Después del lip sync, primero habla Supremme (el fallo) y luego el track record
+  // All Stars por brackets: quién gana el lip sync, los puntos MVQ (quién se los da a quién) y la tabla del bracket
+  if (s.phase === "track" && brPhase(s)) return watch(s, "werkroom", () => (s.note ? [["host", s.note], ["host", "Y ahora, los puntos MVQ: cada una ha dado el suyo a la compañera que ha querido."]] : []), () => brTrackHTML(s));
   if (s.phase === "track") return watch(s, "werkroom", () => s.fallo || (s.note ? [["host", "Reinas, he tomado una decisión."], ["host", s.note]] : []), () => `${s.note ? `<p class="twist-note">${esc(s.note)}</p>` : ""}${heartNote(s)}${heartChoice(s)}<h3>Track record</h3>${track(s)}${s.fmt === "corazon" ? heartsTable(s) : ""}${s.fmt === "winners" && s.ep >= (s.weeks || 0) ? `<p class="twist-note">${LL} Se acabaron las semanas: las 4 con más estrellas van a la gran final.</p>` : ""}`);
   if (s.phase === "corona") {
     savedPut(`${s.code}:${room.me}`, null);
@@ -1350,6 +1352,21 @@ function lipsync(s: RoomState, myKey: string | null) {
 }
 // All Stars por brackets: puntos de cada reina en su bracket hasta esta semana (jurado + MVQ)
 const brPts = (s: RoomState, k: string) => { const B = s.br; if (!B) return 0; const eps = Array.from({ length: Math.max(0, s.ep - B.start + 1) }, (_, i) => B.start + i); return puntos(s.track[k], eps, B.mvq, k); };
+const brFace = (s: RoomState, k: string) => `<span class="${k === pkey(room.me) ? "me" : ""}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i>${esc(k === pkey(room.me) ? "Tú" : keyName(s, k))}${keyPlayer(s, k) && k !== pkey(room.me) ? ` <small>(${esc(keyPlayer(s, k)!)})</small>` : ""}</span>`;
+function brTrackHTML(s: RoomState) {
+  const B = s.br!;
+  const me = pkey(room.me);
+  const vis = brVisibles(s) || new Set<string>();
+  const votos = Object.entries((B.mvq || {})[s.ep] || {}).filter(([de]) => vis.has(de));
+  const mios = votos.filter(([, a]) => a === me).length;
+  const live = B.live && B.live.length ? B.live : [0];
+  const semana = s.ep - B.start + 1;
+  const tablas = live.map((gi) => {
+    const R = B.groups[gi].filter((k) => aliveKeys(s).includes(k)).map((k) => ({ k, p: brPts(s, k) })).sort((a, b) => b.p - a.p);
+    return `<div class="br-box" style="--grp:${BR_COLOR[gi]}"><b>Bracket ${esc(BRACKET_NOMBRES[gi])}</b>${R.map((x) => `<span class="${x.k === me ? "me" : ""}"><i style="background-image:url('${Q(keyQueen(s, x.k)).photo}')"></i>${esc(x.k === me ? "Tú" : keyName(s, x.k))}<em>${x.p} ${x.p === 1 ? "punto" : "puntos"}</em></span>`).join("")}</div>`;
+  }).join("");
+  return `${s.note ? `<p class="twist-note">🏆 ${esc(s.note)}</p>` : ""}<p class="eyebrow">⭐ Votos MVQ</p><h3>${vis.has(me) ? (mios ? `Recibes ${mios} punto${mios > 1 ? "s" : ""} MVQ` : "Esta semana no recibes ningún punto MVQ") : "Los puntos MVQ"}</h3><div class="al-grid">${votos.map(([de, a]) => `<div class="al-pair ${de === me || a === me ? "mine" : ""}">${brFace(s, de)}<span class="mvq-arrow">⭐ →</span>${brFace(s, a)}</div>`).join("")}</div><p class="eyebrow">🏆 Así va tu bracket · semana ${Math.min(semana, B.per)} de ${B.per}</p>${tablas}<p class="muted">Nadie se va a casa. Al acabar la semana ${B.per}, pasan las de más puntos de cada bracket.</p>`;
+}
 function mvqVoto(s: RoomState) {
   const me = pkey(room.me);
   const V = s.mvqVote;
