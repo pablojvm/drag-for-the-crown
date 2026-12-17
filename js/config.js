@@ -397,7 +397,13 @@ const ImgDB = (() => {
       if (db) { const v = await read(k); if (v) Object.assign(cache[k], v); }
       if (old) {
         cache[k] = { ...old, ...cache[k] };
-        if (db) { persist(k); try { localStorage.removeItem(k); } catch (e) {} }
+        // El original solo se borra cuando IndexedDB confirma que lo ha guardado (si falla, se queda donde estaba)
+        if (db) {
+          const ok = await new Promise((res) => {
+            try { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(cache[k], k); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); }
+          });
+          if (ok) try { localStorage.removeItem(k); } catch (e) {}
+        }
       }
     }
   })();

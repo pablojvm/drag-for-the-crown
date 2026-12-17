@@ -309,7 +309,7 @@ const pickWith = <T,>(a: T[], e: Pick<Engine, "rnd">) => a[Math.floor(e.rnd() * 
 /** Jugadoras eliminadas que vuelven a jugar en la Segunda Oportunidrag (en pareja con una en competición). */
 /** Maestra de ceremonias de esta semana (Segunda Oportunidrag): presenta y no compite. */
 export const mcOf = (s: Pick<RoomState, "rp" | "ep">) => (s.rp && s.rp.ep === s.ep ? s.rp.mc : undefined);
-const rpPlayers = (s: RoomState) => (s.rp && s.rp.ep === s.ep ? s.rp.pairs.map((p) => p.o).filter((k): k is string => !!k && isP(k)).map(idOf) : []);
+export const rpPlayers = (s: RoomState) => (s.rp && s.rp.ep === s.ep ? s.rp.pairs.map((p) => p.o).filter((k): k is string => !!k && isP(k)).map(idOf) : []);
 
 export const alivePlayers = (s: RoomState) => s.players.filter((p) => p.alive && p.queen);
 export const aliveKeys = (s: RoomState) => [...alivePlayers(s).map((p) => pkey(p.id)), ...s.npcs.map(nkey)];
@@ -656,7 +656,8 @@ function pairPick(s: RoomState, by: string, pick: string, now: number, auto = fa
 /** Notas, etiquetas y críticas de la semana. */
 export function scoreWeek(s: RoomState, e: Engine): RoomState {
   const tipo = s.reto!.tipo;
-  const lz = s.lala && s.lala.done ? s.lala.score : null;
+  // (solo la semana de la Lalaparuza: si no, un reto posterior, como la final, podría usar sus notas)
+  const lz = s.lala && s.lala.done && s.reto?.tipo === LALA.tipo ? s.lala.score : null;
   const own = (k: string) => (lz && lz[k] != null ? lz[k] : isP(k) ? s.subs[idOf(k)]?.final ?? s.subs[idOf(k)]?.reto ?? NO_PRESENTO : e.rivalScore(idOf(k), tipo));
   // Segunda Oportunidrag: la nota es de la pareja (60 % la que compite, 40 % la eliminada)
   const pairOf = (k: string) => (s.rp && s.rp.ep === s.ep ? s.rp.pairs.find((p) => p.c === k) : undefined);
@@ -726,6 +727,12 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   } else {
     const labels = weekLabels(rows.map((r) => ({ key: r.key, group: groupOf ? groupOf[r.key] : undefined })), { twist, nb, bottom: rows.slice(n - nb).map((r) => r.key), blocked, nGroups: G ? order.length : undefined });
     rows.forEach((r, i) => (r.label = labels[i]));
+    // Por grupos, la primera finalista también se libra del bottom: entra en su lugar la peor de las que no están en él
+    const ri = imm && G ? rows.find((r) => r.key === imm && /^BTM/.test(r.label)) : undefined;
+    if (ri) {
+      const sub = rows.slice().reverse().find((r) => !/^BTM|WIN/.test(r.label) && r.key !== imm);
+      if (sub) [ri.label, sub.label] = [sub.label, ri.label];
+    }
   }
   // Doble victoria: si las dos mejores van casi empatadas, a veces ganan las dos
   if (!G && !isAS(s) && !isAW(s) && n >= 5 && rows[0]?.label === "WIN" && rows[1]?.label === "HIGH" && rows[0].score - rows[1].score <= 1 && e.rnd() < 0.5) rows[1].label = "WIN";
@@ -818,7 +825,8 @@ function eliminate(s: RoomState, key: string, place: string, label = "ELIM", e?:
   // Temporada del corazón: la que se va deja medio corazón a una compañera (se sabrá la semana que viene)
   if (t.fmt === "corazon" && e) {
     const left = aliveKeys(t);
-    if (left.length > 1) t.pendingHearts = [...(t.pendingHearts || []), { from: key, to: pickWith(left, e), ep: s.ep }];
+    // (solo si queda otra semana de competición: con cuatro llega el reencuentro y la final, y nadie lo destaparía)
+    if (left.length > 4) t.pendingHearts = [...(t.pendingHearts || []), { from: key, to: pickWith(left, e), ep: s.ep }];
   }
   return t;
 }
@@ -961,10 +969,12 @@ export function standings(s: RoomState): { key: string; place: string; out: bool
   const last = (k: string) => { const l = lastScored != null ? (s.track[k] || {})[lastScored] : undefined; return l && ORDER[l] !== undefined ? ORDER[l] : 7.5; };
   const count = (k: string, re: RegExp) => labelsOf(s, k).filter((l) => re.test(l)).length;
   const stars = (k: string) => (s.fmt === "winners" ? s.stars?.[k] || 0 : 0);
-  const top = alive.slice().sort((a, b) => (s.champion === b ? 1 : 0) - (s.champion === a ? 1 : 0) || stars(b) - stars(a) || last(a) - last(b) || ppeOf(s, b) - ppeOf(s, a) || count(b, /^WIN/) - count(a, /^WIN/) || count(a, /^BTM/) - count(b, /^BTM/));
+  const crown = (k: string) => (s.champion === k || s.champion2 === k ? 1 : 0);
+  const top = alive.slice().sort((a, b) => crown(b) - crown(a) || stars(b) - stars(a) || last(a) - last(b) || ppeOf(s, b) - ppeOf(s, a) || count(b, /^WIN/) - count(a, /^WIN/) || count(a, /^BTM/) - count(b, /^BTM/));
   const gone = s.out.map((o, i) => ({ ...o, i })).sort((a, b) => b.ep - a.ep || b.i - a.i);
   return [
-    ...top.map((key, i) => ({ key, place: `${i + 1}º`, out: false })),
+    // Doble corona: las dos, primeras
+    ...top.map((key, i) => ({ key, place: s.champion2 && crown(key) ? "1º" : `${i + 1}º`, out: false })),
     ...gone.map((o) => ({ key: o.key, place: o.place, out: true })),
   ];
 }
@@ -994,7 +1004,7 @@ export function saveFromBottom(s: RoomState, key: string): { s: RoomState; enter
   const bottom = s.bottom || [];
   const rows = s.rows || [];
   const alive = new Set(aliveKeys(s));
-  const r = rescueFromBottom({ order: rows.map((x) => x.key), bottom, save: key, protectedKeys: s.protectedKeys, winner: rows[0]?.key, eligible: (k) => alive.has(k) });
+  const r = rescueFromBottom({ order: rows.map((x) => x.key), bottom, save: key, protectedKeys: s.protectedKeys, winner: rows[0]?.key, eligible: (k) => alive.has(k) && !(s.immune && s.immune.ep === s.ep && s.immune.key === k) }); // (la primera finalista no puede entrar al bottom)
   if (!r) return { s };
   const track = { ...s.track, [r.entered]: { ...(s.track[r.entered] || {}), [s.ep]: `BTM${bottom.length}` } };
   return { s: { ...s, bottom: r.bottom, protectedKeys: r.protectedKeys, track }, entered: r.entered };
@@ -1050,7 +1060,7 @@ function continueChain(s: RoomState, from: number, now: number, e: Engine): Room
 const pjRep = (s: RoomState, p: string[]) => p.find(isP) || p.slice().sort((x, y) => ppeOf(s, y) - ppeOf(s, x))[0];
 function toLipsync(s: RoomState, now: number): RoomState {
   const b = s.bottom || [];
-  const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined }]));
+  const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, duel: undefined }]));
   const triple = b.length === 3 && !pjPhase(s) ? b : undefined;
   // All Stars por brackets: un lip sync por la victoria en cada bracket
   const brP: Pair[] | null = brPhase(s) && s.brTop ? s.brTop.map(([a, x]) => ({ a, b: x })) : null;
@@ -1143,7 +1153,7 @@ function lzRound(s: RoomState, now: number): RoomState {
   const L = s.lala!;
   const pairs: Pair[] = lalaPending(L).map((m) => ({ a: m.a!, b: m.b! }));
   const anyP = pairs.some((p) => isP(p.a) || isP(p.b));
-  const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined }]));
+  const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, duel: undefined }]));
   // Antes de cada ronda se ve cómo va (quién está a salvo y quién se enfrenta a quién); luego empiezan los lip syncs
   return { ...s, lala: { ...L, show: true }, subs, pairs, finalStage: 300 + L.round, phase: "lalaparuza", deadline: now + (anyP ? LZ_VER : LZ_VER_NPC), v: s.v + 1 };
 }
@@ -1544,7 +1554,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       }
       if (!isAS(s) && !isAW(s)) {
         // Normal y temporadas con giro: el bottom, los comodines (corazón, suerte, moneda) y el lip sync
-        const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, pick: undefined }]));
+        const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, duel: undefined, pick: undefined }]));
         let t: RoomState = { ...s, subs, bottom: rows.filter((r) => /^BTM/.test(r.label)).map((r) => r.key), protectedKeys: [], stage: undefined, twist: undefined, twistResult: undefined };
         // Segunda Oportunidrag: vuelve la eliminada de la pareja ganadora (o de la mejor pareja que tenga una)
         if (s.rp && s.rp.ep === s.ep) {
@@ -1559,7 +1569,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       // All Stars y All Winners: lip sync del top 2
       const who = rows.filter((r) => /^(TOP2|BTOP)$/.test(r.label)).map((r) => r.key);
       const pairs: Pair[] = who.length === 2 ? [{ a: who[0], b: who[1] }] : [];
-      const next = { ...s, pairs, subs: Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, elim: undefined }])) };
+      const next = { ...s, pairs, subs: Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, duel: undefined, elim: undefined }])) };
       // All Stars: antes del lip sync, cada una del top elige en secreto su pintalabios
       if (isAS(s) && who.length === 2) {
         const options = rows.filter((r) => r.label === "BTM2").map((r) => r.key);
@@ -1581,7 +1591,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       if (s.pjFinal) {
         const pairs: Pair[] = [{ a: picks[0], b: picks[1] }];
         const anyP = pairs.some((p) => isP(p.a) || isP(p.b));
-        const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, pick: undefined }]));
+        const subs = Object.fromEntries(Object.entries(s.subs).map(([k, v]) => [k, { ...v, ls: undefined, duel: undefined, pick: undefined }]));
         return { ...s, subs, quien: { ...q, picks }, pairs, finalStage: PJ_FINAL, phase: "final", deadline: anyP ? limite(now, D.final) : now + 8000, v: s.v + 1 };
       }
       return toLipsync({ ...s, quien: { ...q, picks } }, now);
@@ -1744,7 +1754,8 @@ export function tick(s: RoomState, now: number, e: Engine): RoomState {
   // Duelos entre jugadoras: el reloj de la fase no corta a nadie a mitad; cada paso tiene su propio tope
   const duels = (s.pairs || []).filter((p) => !p.winner && isP(p.a) && isP(p.b) && ["lipsync", "final", "lalaparuza"].includes(s.phase) && !(s.phase === "lalaparuza" && s.lala?.show));
   if (duels.length) {
-    const key = `${s.ep}:${s.phase}:${s.finalStage || 0}`;
+    // (con las parejas: en la final en cadena todos los duelos comparten episodio, fase y etapa)
+    const key = `${s.ep}:${s.phase}:${s.finalStage || 0}:${duels.map((p) => `${p.a}-${p.b}`).join(",")}`;
     if (s.duelKey !== key) return { ...s, duelKey: key, duelAt: now, v: s.v + 1 };
     const t = s.ritmo === "libre" ? s : duelTimeouts(s, now);
     if (t !== s) return t;
@@ -1895,12 +1906,19 @@ export function hostNext(s: RoomState, now: number, e: Engine): RoomState {
 export const voters = (s: RoomState) => s.players.map((p) => p.id);
 export function proposePause(s: RoomState, by: string, now: number): RoomState {
   if (s.phase === "lobby" || s.phase === "corona" || s.pause || s.paused) return s;
-  return { ...s, pause: { by, votes: { [by]: true }, at: now }, v: s.v + 1 };
+  const t: RoomState = { ...s, pause: { by, votes: { [by]: true }, at: now }, v: s.v + 1 };
+  // Si solo hay una jugadora, su voto ya es el de todas
+  return voters(s).length === 1 && voters(s)[0] === by ? votePause(t, by, true, now) : t;
 }
 /** Voto: con un no se cancela; con el sí de todas, la partida queda pausada (cada una la guarda y sale). */
+/** Al volver de una pausa (o de votarla), los relojes de cada turno (duelos, elección de grupos) empiezan de nuevo. */
+function relojesTurno(s: RoomState, now: number): RoomState {
+  const subs = Object.fromEntries(Object.entries(s.subs).map(([id, sub]) => [id, sub.duel?.length ? { ...sub, duel: sub.duel.map((m) => ({ ...m, at: now })) } : sub]));
+  return { ...s, subs, duelAt: s.duelAt ? now : s.duelAt, groups: s.groups ? { ...s.groups, at: now } : s.groups, draft: s.draft ? { ...s.draft, at: now } : s.draft };
+}
 export function votePause(s: RoomState, id: string, yes: boolean, now: number): RoomState {
   if (!s.pause) return s;
-  if (!yes) return { ...s, pause: undefined, deadline: s.deadline ? s.deadline + (now - s.pause.at) : 0, note: s.note, v: s.v + 1 };
+  if (!yes) return relojesTurno({ ...s, pause: undefined, deadline: s.deadline ? s.deadline + (now - s.pause.at) : 0, note: s.note, v: s.v + 1 }, now);
   const votes = { ...s.pause.votes, [id]: true };
   if (voters(s).every((p) => votes[p])) return { ...s, pause: undefined, paused: true, deadline: s.deadline ? s.deadline - s.pause.at : 0, v: s.v + 1 };
   return { ...s, pause: { ...s.pause, votes }, v: s.v + 1 };
@@ -1909,5 +1927,5 @@ export function votePause(s: RoomState, id: string, yes: boolean, now: number): 
 export function resumeRoom(s: RoomState, host: string, now: number): RoomState {
   // Al pausar se guardó lo que le quedaba a la fase (en ms); si no tenía reloj, sigue sin él
   const left = s.deadline > 0 ? Math.max(15000, s.deadline) : 0;
-  return { ...s, host, paused: false, pause: undefined, deadline: left ? now + left : 0, v: s.v + 1 };
+  return relojesTurno({ ...s, host, paused: false, pause: undefined, deadline: left ? now + left : 0, v: s.v + 1 }, now);
 }

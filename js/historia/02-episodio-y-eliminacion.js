@@ -861,6 +861,12 @@
     // All Stars en parejas: al lip sync van las dos peores parejas (las cuatro)
     const pj = pjOn() && !!groupOf && nGroups >= 3;
     if (pj) bottomRows = rows.filter((r) => groupOf.get(r) >= nGroups - 2);
+    // Por grupos, la primera finalista tampoco cae al bottom: entra la peor de las que quedan fuera
+    if (immK && groupOf && !pj) {
+      const ri = bottomRows.findIndex((r) => keyOf(r.q) === immK);
+      const sub = ri >= 0 ? rows.slice().reverse().find((r) => !bottomRows.includes(r) && r !== winner && keyOf(r.q) !== immK) : null;
+      if (sub) bottomRows = bottomRows.map((r, i) => (i === ri ? sub : r));
+    }
     const notes = [];
     if (tw === "brackets" && S.al && S.al.ep === S.ep && (S.al.sep || []).length) notes.push(`👯 ${S.al.sep.map((p) => p.map((k) => `<b>${esc(k === "me" ? "Tú" : brQ(k).name)}</b>`).join(" y ")).join(", ")}: esta semana una ha hundido a la otra, así que el jurado os valora por separado.`);
     // El reto anterior a la Segunda Oportunidrag da inmunidad para esa semana
@@ -874,7 +880,7 @@
     const saveRow = (row, how) => {
       // Regla compartida con el multijugador (src/core/dinamicas.ts)
       const byK = (k) => rows.find((r) => keyOf(r.q) === k);
-      const R = DFTC.rescueFromBottom({ order: rows.map((r) => keyOf(r.q)), bottom: bottomRows.map((r) => keyOf(r.q)), save: keyOf(row.q), protectedKeys: rows.filter((r) => r.protected).map((r) => keyOf(r.q)), winner: keyOf(winner.q) });
+      const R = DFTC.rescueFromBottom({ order: rows.map((r) => keyOf(r.q)), bottom: bottomRows.map((r) => keyOf(r.q)), save: keyOf(row.q), protectedKeys: rows.filter((r) => r.protected).map((r) => keyOf(r.q)), winner: keyOf(winner.q), eligible: (k) => k !== immK });
       const next = R ? byK(R.entered) : null;
       if (!next) return false;
       row.protected = true;
@@ -898,7 +904,7 @@
           if (!r.me) S.form[r.q.id] = clamp(Math.round((S.form[r.q.id] || 0) * 0.8) + (r === winner ? 2 : bottomRows.includes(r) ? -1 : 0) + rnd(-1, 1), -8, 8);
         });
         S.points += myScore * 10 + (won ? 500 : 0);
-        if (won && !asLike(tw)) S.wins++;
+        if (won && !asLike(tw) && tw !== "brackets") S.wins++;
         if (bottom) S.bottoms++;
         S.streak = won ? S.streak + 1 : 0;
         if (S.phase && S.phase.ep === S.ep) S.phase.counted = 1;
@@ -910,9 +916,9 @@
         logEv(`Gana el reto ${won ? S.queen.name : winner.q.name}; en el bottom: ${bottomRows.map((r) => r.q.name).join(" y ")}`);
         if (n === 5 && !asLike(tw) && S.flags.paseEp === S.ep) { S.flags.pase = keyOf(winner.q); logEv(`${winner.me ? S.queen.name : winner.q.name} gana el pase directo a la gran final`); Toast.show("🎟️ Pase directo a la final", winner.me ? "¡Es tuyo!" : `Para ${winner.q.name}`); }
         if (n === 6 && !asLike(tw) && tw !== "brackets" && S.flags.finalistaEp === S.ep) { S.flags.immF = { key: keyOf(winner.q), ep: S.ep + 1 }; Toast.show("👑 Primera finalista", winner.me ? "¡Eres tú! La semana que viene no puedes caer al bottom" : `${winner.q.name} ya está en la final`); }
-        if (won && !asLike(tw)) { growAttr(S.curTipo === "talento" ? talentoDe(S.queen).attrs[0] : ((RETOS[S.curTipo] || {}).attrs || [])[0]); earn(300, "Ganas el reto de la semana"); }
+        if (won && !asLike(tw) && tw !== "brackets") { growAttr(S.curTipo === "talento" ? talentoDe(S.queen).attrs[0] : ((RETOS[S.curTipo] || {}).attrs || [])[0]); earn(300, "Ganas el reto de la semana"); }
         else if (myPos <= 2 && !bottom) earn(80, "Entre las mejores de la semana");
-        if (won && !asLike(tw)) meWonReto();
+        if (won && !asLike(tw) && tw !== "brackets") meWonReto();
         if (bottom) meInBottom();
         if (S.streak >= 3) Achievements.unlock("racha");
         traitPeek.forEach((f) => f());
@@ -1591,7 +1597,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
     if (meBottom) return lipSync(others[0], false);
     const [a, b] = others;
     // Doble sashay: solo si las dos del bottom lo han hecho fatal (nunca en el estreno, como mucho una vez)
-    if (!S.flags.dsashay && S.ep >= 2 && twistOf() !== "repesca" && S.rivals.length >= 7 && bottomRows.every((r) => (r.s ?? 50) <= 35) && Math.random() < 0.5) {
+    if (!S.flags.dsashay && S.ep >= 2 && twistOf() !== "repesca" && S.rivals.length >= 7 && !(seasonInfo().twist === "brackets" && S.rivals.length + 1 - 2 < DFTC.alianzas.BRACKETS_FINAL) && bottomRows.every((r) => (r.s ?? 50) <= 35) && Math.random() < 0.5) {
       S.flags.dsashay = true;
       eliminate(a);
       eliminate(b);
@@ -1838,7 +1844,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
         <p>${esc(by)} decía <b>«${esc(nm(P.go))}»</b>. ${same ? "Las dos habían elegido a la misma reina." : P.go === "me" ? "Si hubiera ganado ella, te habrías ido tú." : `Si ${P.by === "me" ? "hubieras" : "hubiera"} ganado, se habría ido ${esc(nm(P.go))} en lugar de ${esc(nm(P.went))}.`}</p>
         <button class="btn btn-primary" id="story-next">Continuar</button>
       </div>`;
-    save();
+    // (sin guardar: aún no hay punto de control del episodio y al recargar se saltaría; si se recarga, se vuelve a ver esto)
     $("#story-next").addEventListener("click", then);
   }
   function allStarsDecision(winner, bottomRows, preGo) {
@@ -1940,7 +1946,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
       Toast.show(`🍀 ${q.name} tenía la reina de la suerte`, "¡Y se va a casa sin usarla!");
     }
     if (S.groups) S.groups.forEach((g) => (g.members = g.members.filter((id) => id !== q.id)));
-    if (S.track[q.id] && S.track[q.id][S.ep] && S.epNames[S.ep] !== "Final") mark(q, "ELIM");
+    if (S.track[q.id] && S.track[q.id][S.ep] && !/^Final/.test(S.epNames[S.ep] || "")) mark(q, "ELIM");
     S.rivals = S.rivals.filter((r) => r !== q);
     S.out.unshift(q);
     logEv(`${q.name} es eliminada`);
@@ -2111,7 +2117,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
         document.querySelector(".al-pair.mine .pj-name").textContent = v;
         document.querySelector(".story-card h3").textContent = `Sois ${v}: ${pjQ(mate).name} y tú`;
         header();
-        save();
+        // (no se guarda aquí: sin punto de control, al recargar se saltaría el episodio; el nombre se guarda en el siguiente)
         Toast.show("✏️ ¡Nombre cambiado!", `Desde hoy sois ${v}`);
       });
       $("#story-next").addEventListener("click", then);
@@ -2601,7 +2607,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
     });
     // Lalaparuza a 8 por eliminatorias (la mejor contra la peor por PPE)
     function lalaparuza() {
-      save();
+      // (sin guardar aquí: el torneo no se puede retomar a medias y, con la final ya marcada, al recargar se saltaría; si se recarga, se repite la final)
       let pool = [...(S.meOut ? [] : ["me"]), ...S.rivals.map(keyOf)].sort((a, b) => DFTC.ppe(Object.values(S.track[b] || {})) - DFTC.ppe(Object.values(S.track[a] || {})));
       let round = 1;
       const lost = { 1: [], 2: [] };

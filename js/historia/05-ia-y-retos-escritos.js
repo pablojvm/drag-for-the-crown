@@ -395,7 +395,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"lo que dice (máximo 28 palabras
   }
   function freeTalk(q, then, where = "el taller") {
     const hist = [];
-    let turns = 0, busy = false;
+    let turns = 0, busy = false, closed = false;
     const render = (wait) => {
       body().innerHTML = `
         <div class="story-card free-talk">
@@ -410,7 +410,8 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"lo que dice (máximo 28 palabras
       if (inp && !wait) inp.focus({ preventScroll: true });
       const form = body().querySelector(".ft-form");
       if (form) form.addEventListener("submit", (e) => { e.preventDefault(); send(); });
-      $("#ft-end").addEventListener("click", () => (turns || where !== "el taller" ? then() : approach(q, then)));
+      // (al salir, una respuesta que llegue tarde se descarta: no puede volver a pintar la conversación encima de otra pantalla)
+      $("#ft-end").addEventListener("click", () => { closed = true; return turns || where !== "el taller" ? then() : approach(q, then); });
     };
     async function send() {
       const v = ($("#ft-in").value || "").trim();
@@ -425,6 +426,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"lo que dice (máximo 28 palabras
         { json: true, max: 140 },
       );
       busy = false;
+      if (closed) return;
       turns++;
       if (!r || !r.respuesta) {
         hist.push({ me: false, t: pick1(["Ahora no tengo la cabeza para esto.", "Mira, luego hablamos, que tengo que acabar el look.", "Mmm... déjame pensarlo."]) });

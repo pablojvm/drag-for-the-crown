@@ -243,7 +243,7 @@
         const rv = seedsOf(Q.filter((q) => q !== S.queen))[0];
         return finalCard(lsTit, esc(fNames(Q)), "<p>Todas bailáis la misma canción. De este lip sync sale la ganadora.</p>", "💃 ¡A bailar!", () => {
           S.lsBonus = edge;
-          playLS(rv, { eyebrow: lsTit, curtain: Q.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO" }, (won, score) => go(clamp((score || 50) + (won ? 6 : 0), 0, 100)));
+          playLS(rv, { eyebrow: lsTit, curtain: Q.length === 3 ? "LIP SYNC A TRES" : "LIP SYNC A CUATRO" }, (won, score) => go(clamp(Math.round((score ?? 500) / 10) + (won ? 6 : 0), 0, 100))); // (playLS da la nota ×10)
         });
       }
       finalCard(lsTit, esc(fNames(Q)), "<p>Todas bailan la misma canción. De este lip sync sale la ganadora.</p>", "Ver el lip sync", () => go(0));

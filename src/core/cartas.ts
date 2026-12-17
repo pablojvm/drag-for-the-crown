@@ -205,7 +205,9 @@ export function abrirSobre(tipo: Sobre, o: Abrir): { cartas: Carta[]; sinEpica: 
   const cartas: Carta[] = [];
   for (let i = 0; i < def.cartas; i++) {
     // La primera lleva el mínimo del sobre (o la piedad)
-    const min = i === 0 ? (piedad ? "epica" : def.minimo) : undefined;
+    // (la mayor de las dos garantías: la piedad no rebaja un sobre que ya promete legendaria)
+    const minSobre = def.minimo ? ORDEN_RAREZA.indexOf(def.minimo) : -1;
+    const min = i === 0 ? (piedad && ORDEN_RAREZA.indexOf("epica") > minSobre ? "epica" : def.minimo) : undefined;
     const r = conRareza(sacaRareza(o.rnd, min));
     const ops = porRareza(r);
     const e = ops[Math.floor(o.rnd() * ops.length)];

@@ -249,6 +249,8 @@
       if (say) say.addEventListener("click", (e) => { e.stopPropagation(); openSay(k, false); });
       scene.querySelector("#dlg-skip").addEventListener("click", (e) => {
         e.stopPropagation();
+        // Escribiendo una respuesta o esperando a la IA: no se salta (la respuesta llegaría después y repetiría la escena)
+        if (scene.querySelector(".dlg-form, .ia-dots")) return;
         i = lines.length;
         showLine();
       });
@@ -338,6 +340,7 @@
           ).catch(() => null);
           const rep = r && typeof r.respuesta === "string" && r.respuesta.trim() ? IA.clean(r.respuesta) : pick1(["Tomo nota, cariño.", "Bueno, bueno... ya veremos.", "Eso me lo demuestras en el escenario."]);
           const ef = r ? clamp(Math.round(+r.efecto || 0), -1, 1) : 0;
+          ctx.sayTo = null; // a la jueza se le contesta una vez (si no, se podría sumar simpatía sin fin)
           const mem = S.jueces || (S.jueces = J.memNueva());
           if (ef) { J.cambiarSim(mem, k, ef); Toast.show(ef > 0 ? `💗 Le has caído bien a ${q.name.split(" ")[0]}` : `🥶 A ${q.name.split(" ")[0]} no le ha gustado`, "Se acordará en las próximas semanas"); }
           if (typeof logEv === "function") logEv(`${S.queen.name} le dice a ${q.name}: «${v}»`);
@@ -922,7 +925,8 @@
     S.captains = ph.captains ? ph.captains.map(byKey).filter(Boolean) : null;
     header();
     if (ph.stage === "mini") {
-      setReto();
+      // El reto (y su título, que a veces se sortea) ya estaba decidido: no se vuelve a tirar
+      if (!(S.curEpTipo === S.ep && S.curTipo && S.curTitulo)) setReto();
       return Curtain.run(() => afterMini(), `EPISODIO ${S.ep}`);
     }
     if (ph.stage === "runway") {

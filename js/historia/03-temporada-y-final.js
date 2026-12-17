@@ -336,6 +336,20 @@
         <div><p class="ll-title">Legendary Legend Star${starred.length > 1 ? "s" : ""}${S.ep === winnersWeeks() ? " ×3" : ""}</p>
         <div class="call-faces">${starred.map((q) => `<span class="${q === S.queen ? "me" : ""}"><i style="background-image:url('${photo(q)}')"></i>${esc(q === S.queen ? "Tú" : q.name)}</span>`).join("")}</div></div>
       </div>` : "";
+    // La última semana no hay bloqueo: después viene la final, sin estrellas en juego
+    if (S.ep >= winnersWeeks()) {
+      logEv(`Última semana de All Winners: ${decName} gana el lip sync (sin bloqueo: llega la final)`);
+      body().innerHTML = `
+        <div class="story-card">
+          <p class="eyebrow">⭐ All Winners · última semana</p>
+          <h3>${dec.me ? "¡Ganas el lip sync!" : `${esc(decName)} gana el lip sync`}</h3>
+          ${award}
+          <p>Se acabaron las semanas: ya no hay bloqueo. Las 4 con más estrellas se juegan la corona.</p>
+          ${table()}
+          <button class="btn btn-primary" id="story-next">Siguiente episodio</button>
+        </div>`;
+      return endEpisodeBtn();
+    }
     if (dec.me) {
       body().innerHTML = `
         <div class="story-card">
@@ -819,7 +833,7 @@
     const place = forcedPlace || (won ? 1 : forCrown ? 2 : S.rivals.length + 1);
     S.finished = true;
     S.wonAll = won;
-    if (S.epNames[S.ep] === "Final") {
+    if (/^Final/.test(S.epNames[S.ep] || "")) { // («Final» o «Final · Reto»)
       if (won) { mark(S.queen, "WINNER"); if (rival) mark(rival, "RUNNER-UP"); }
       else if (forCrown) { mark(S.queen, "RUNNER-UP"); mark(rival, "WINNER"); }
     } else if (!won && S.track.me && S.track.me[S.ep]) mark(S.queen, "ELIM");

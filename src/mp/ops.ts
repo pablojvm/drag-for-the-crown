@@ -39,6 +39,9 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
   if (HOST_OPS.includes(op.t) && s.host !== from) return s;
   const known = s.players.some((p) => p.id === from);
   if (op.t !== "join" && !known) return s;
+  // Pausada: no se juega (sí se puede entrar, salir y reanudar). Votando la pausa: nadie pasa de pantalla
+  if (s.paused && ["submit", "next", "skip", "script", "replica", "pjnombre", "pjnombres", "juecesia", "repia"].includes(op.t)) return s;
+  if (s.pause && (op.t === "next" || op.t === "skip")) return s;
   switch (op.t) {
     case "join": {
       if (known) return s;

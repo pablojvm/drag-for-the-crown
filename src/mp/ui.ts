@@ -5,7 +5,7 @@ import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core
 import { Room, wakeServer, liveGet } from "./room";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { mcOf, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato } from "./model";
+import { mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -199,7 +199,9 @@ function customSetup(name: string, ritmo: Ritmo, ia: boolean) {
   // De 6 a 14 reinas; el All Stars por brackets, siempre 18 (tres brackets de seis, como en el programa)
   const MAXQ = 14, BRACKETS_Q = 18;
   let chosen = Math.max(6, Math.min(MAXQ, +(W.store?.get("dftc-mp-csize", 10) || 10)));
-  let size = fmt === "brackets" ? BRACKETS_Q : chosen;
+  // All Stars en parejas: siempre un número par (si no, una reina se quedaría sin pareja)
+  const sizeFor = (f: Formato) => (f === "brackets" ? BRACKETS_Q : f === "parejas" ? Math.min(MAXQ, chosen + (chosen % 2)) : chosen);
+  let size = sizeFor(fmt);
   // Unas caras de muestra para el reparto (cambian al abrir la pantalla)
   const muestra = (api().allQueens() as { id: string; season?: string }[]).map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]).slice(0, 18);
   const facesHTML = (nuevas = -1) => Array.from({ length: size }, (_, i) => {
@@ -291,7 +293,7 @@ function customSetup(name: string, ritmo: Ritmo, ia: boolean) {
     ($(".mp-cs-goic") as HTMLElement).textContent = FORMATOS[fmt].icon;
     // El All Stars por brackets se juega con 18 (tres brackets de seis): se propone al elegirlo
     // El All Stars por brackets va siempre con 18; al salir de él, vuelve el número que tenías
-    const n = fmt === "brackets" ? BRACKETS_Q : chosen;
+    const n = sizeFor(fmt);
     if (n !== size) { size = n; ($(".mp-cs-faces") as HTMLElement).innerHTML = facesHTML(); }
     cast();
     const id = ++swap;
@@ -318,7 +320,7 @@ function customSetup(name: string, ritmo: Ritmo, ia: boolean) {
   document.querySelectorAll<HTMLElement>("[data-s]").forEach((b) => (b.onclick = () => {
     if (fmt === "brackets") return;
     const antes = size;
-    size = chosen = Math.max(6, Math.min(MAXQ, size + +b.dataset.s!));
+    size = chosen = Math.max(6, Math.min(MAXQ, size + +b.dataset.s! * (fmt === "parejas" ? 2 : 1)));
     if (size === antes) return;
     W.store?.set("dftc-mp-csize", size);
     const f = $(".mp-cs-faces") as HTMLElement;
@@ -525,6 +527,8 @@ function brView(s: RoomState): RoomState {
   return { ...s, rows: s.rows?.filter((r) => v.has(r.key)), pairs: s.pairs?.filter((p) => v.has(p.a) || v.has(p.b)), mini: s.mini && s.mini.rank ? { ...s.mini, rank: s.mini.rank.filter((k) => v.has(k)) } : s.mini };
 }
 const vivas = (s: RoomState) => { const v = brVisibles(s); return aliveKeys(s).filter((k) => !v || v.has(k)); };
+// La clave con la que se apunta lo que se está jugando (la Lalaparuza va por rondas)
+const playingPhase = (s: RoomState): string => (s.phase === "lalaparuza" ? `lalaparuza${s.lala?.round ?? 0}` : s.phase);
 function render(s0: RoomState) {
   const s = brView(s0);
   repAsk(s);
@@ -533,11 +537,11 @@ function render(s0: RoomState) {
   const mine = s.players.find((p) => p.id === room.me);
   // Pausa: con el sí de todas se guarda y se sale
   if (s.paused && room.resumeOnJoin) { room.resumeOnJoin = false; room.reanudar(); return info(`<p class="eyebrow">▶️ Reanudando</p><h3>Volviendo a la temporada...</h3>`); }
-  if (s.paused) return pausedOut(s);
+  if (s.paused) return pausedOut(s0); // (el estado entero: la vista de los brackets es solo para pantalla)
   room.resumeOnJoin = false;
   if (s.pause) askPause(s);
   // Cambió la fase: si estaba jugando algo de otra fase, se corta
-  if (playing && (playing.ep !== s.ep || playing.phase !== s.phase)) { api().abort(); playing = null; }
+  if (playing && (playing.ep !== s.ep || playing.phase !== playingPhase(s))) { api().abort(); playing = null; }
   if (s.phase !== "lobby" && !begun) {
     const cast = castOfRoom(s);
     const q = mine?.queen || cast[0];
@@ -1098,8 +1102,11 @@ function sorpresa(s: RoomState) {
   const swap = (sv: string, en: string, icon: string) => `<div class="mp-vs">${face(s, sv)}<span>${icon}</span>${face(s, en, "gone")}</div><p><b>${esc(nm(sv))}</b> se salva del lip sync y <b>${esc(nm(en))}</b> entra en su lugar.</p>`;
   if (r.kind === "repesca") {
     const back = r.back;
-    return watch(s, "panel", () => [["host", "Reinas, el jurado ha valorado los monólogos por parejas."], ...(back ? [["host", `La pareja ganadora es la de ${nm((r.pairs || [])[0]?.c || "")} y ${nm(back)}...`], ["host", `${nm(back)}, te has ganado tu SEGUNDA OPORTUNIDRAG. ¡Vuelves a la competición!`]] as [string, string][] : [])],
-      () => `<p class="eyebrow">🔁 Segunda Oportunidrag · ranking por parejas</p>${back ? `<h3>¡${esc(nm(back))} vuelve a la competición!</h3>` : "<h3>Nadie vuelve esta vez</h3>"}<ol class="rp-rank">${(r.pairs || []).map((p, k) => `<li class="${k === 0 ? "win" : ""}" style="--i:${k}"><b class="rp-pos">${k + 1}º</b><span class="rp-q"><i style="background-image:url('${Q(keyQueen(s, p.c)).photo}')"></i><em>${esc(nm(p.c))}</em></span><span class="rp-plus">+</span><span class="rp-q">${p.o ? `<i style="background-image:url('${Q(keyQueen(s, p.o)).photo}')"></i><em>${esc(nm(p.o))}</em>` : `<i class="none"></i><em>sola</em>`}</span><span class="rp-res">${k === 0 && p.o ? "🔁 vuelve" : ""}</span></li>`).join("")}</ol><p class="muted">Las tres peores parejas van al lip sync a tres bandas: se salva una y se van dos.</p>`);
+    // La pareja de la que vuelve (si la mejor hizo el monólogo sola, vuelve la eliminada de la mejor pareja con eliminada)
+    const bp = (r.pairs || []).find((p) => p.o === back);
+    const primera = (r.pairs || [])[0] === bp;
+    return watch(s, "panel", () => [["host", "Reinas, el jurado ha valorado los monólogos por parejas."], ...(back ? [["host", primera ? `La pareja ganadora es la de ${nm(bp?.c || "")} y ${nm(back)}...` : `La mejor pareja con una eliminada es la de ${nm(bp?.c || "")} y ${nm(back)}...`], ["host", `${nm(back)}, te has ganado tu SEGUNDA OPORTUNIDRAG. ¡Vuelves a la competición!`]] as [string, string][] : [])],
+      () => `<p class="eyebrow">🔁 Segunda Oportunidrag · ranking por parejas</p>${back ? `<h3>¡${esc(nm(back))} vuelve a la competición!</h3>` : "<h3>Nadie vuelve esta vez</h3>"}<ol class="rp-rank">${(r.pairs || []).map((p, k) => `<li class="${k === 0 ? "win" : ""}" style="--i:${k}"><b class="rp-pos">${k + 1}º</b><span class="rp-q"><i style="background-image:url('${Q(keyQueen(s, p.c)).photo}')"></i><em>${esc(nm(p.c))}</em></span><span class="rp-plus">+</span><span class="rp-q">${p.o ? `<i style="background-image:url('${Q(keyQueen(s, p.o)).photo}')"></i><em>${esc(nm(p.o))}</em>` : `<i class="none"></i><em>sola</em>`}</span><span class="rp-res">${p.o && p.o === back ? "🔁 vuelve" : ""}</span></li>`).join("")}</ol><p class="muted">Las tres peores parejas van al lip sync a tres bandas: se salva una y se van dos.</p>`);
   }
   if (r.kind === "corazones") {
     // Como en la historia: la grabación de cada eliminada destapa a quién dejó su medio corazón
@@ -1220,7 +1227,9 @@ function info(html: string, after?: () => void, cls = "") {
   after && after();
 }
 function waiting(s: RoomState, phase: "reto" | "pasarela") {
-  const ps = alivePlayers(s);
+  // Las que tienen que entregar: como en allIn (sin la maestra de ceremonias; en el reto, con las eliminadas de la repesca)
+  const rpX = phase === "reto" ? rpPlayers(s) : [];
+  const ps = [...alivePlayers(s).filter((p) => pkey(p.id) !== mcOf(s)), ...s.players.filter((p) => rpX.includes(p.id) && !p.alive)];
   const done = ps.filter((p) => (phase === "reto" ? s.subs[p.id]?.reto != null || s.subs[p.id]?.final != null : s.subs[p.id]?.final != null));
   const mine = s.players.find((p) => p.id === room.me);
   const txt = `<p class="eyebrow">${phase === "reto" ? esc(s.reto!.titulo) : `Pasarela: «${esc(s.reto!.cat?.n)}»`}</p><h3>${mine && mine.alive ? "Entregado. Esperando a las demás..." : "Estás viendo la temporada"}</h3><p>${done.length}/${ps.length} han terminado. ${s.ritmo === "libre" ? "Sin límite de tiempo: se espera a todas." : "Si alguna no llega a tiempo, se sigue sin ella."}</p><div class="call-faces">${ps.map((p) => face(s, pkey(p.id), done.includes(p) ? "ok" : "wait")).join("")}</div>${skipBtn(s)}`;
@@ -1304,7 +1313,7 @@ function lalaparuza(s: RoomState, myKey: string | null) {
   if (mine && myKey && isP(mine.a) && isP(mine.b) && !lsDone(s)) return duel(s, mine, myKey, `🏆 Lalaparuza · ${rn}`);
   if (mine && !lsDone(s)) {
     const rival = mine.a === myKey ? mine.b : mine.a;
-    return play(s, `lalaparuza${L.round}` as any, (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: `🏆 Lalaparuza · ${rn}`, curtain: "LALAPARUZA", note: "La que gane se salva; la que pierda sigue en peligro." }, (won: boolean, score: number) => sendLs(s, won, score)));
+    return play(s, playingPhase(s), (el) => api().lipsyncShow(el, keyQueen(s, rival), { eyebrow: `🏆 Lalaparuza · ${rn}`, curtain: "LALAPARUZA", note: "La que gane se salva; la que pierda sigue en peligro." }, (won: boolean, score: number) => sendLs(s, won, score)));
   }
   info(`<p class="eyebrow">🏆 Lalaparuza</p><h3>${esc(rn)}${pairs.length === 1 ? `: ${esc(keyName(s, pairs[0].a))} vs ${esc(keyName(s, pairs[0].b))}` : ""}</h3>${intro0}${mine ? `<p class="twist-note">¡Hecho! Esperando a que terminen los demás duelos...</p>` : myKey && L.saved[myKey] ? `<p class="twist-note">💺 Estás a salvo en el camerino.</p>` : ""}${lzBracket(s)}`);
 }

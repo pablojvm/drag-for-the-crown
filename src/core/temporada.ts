@@ -517,8 +517,11 @@ export function lipSyncResult(s: Season, win: string, lose: string, rnd: () => n
     const stars = { ...s.stars };
     const last = s.ep >= winnersWeeks(s);
     [win, lose].forEach((k) => { if (k !== s.blocked) stars[k] = (stars[k] || 0) + (last ? 3 : 1); });
-    const labels = { ...w.labels!, [win]: "WIN", [lose]: lose === s.blocked ? "BTOP" : "TOP2" };
+    // (como en el multijugador: si gana la bloqueada, BWIN)
+    const labels = { ...w.labels!, [win]: win === s.blocked ? "BWIN" : "WIN", [lose]: lose === s.blocked ? "BTOP" : "TOP2" };
     const t: Season = { ...s, stars, week: { ...w, labels }, news: [...s.news, `⭐ ${nameOf(s, win)} gana el lip sync${lose === s.blocked ? ` (${nameOf(s, lose)} estaba bloqueada y se queda sin estrella)` : ` y las dos del top suman ${last ? "tres estrellas" : "estrella"}`}.`] };
+    // La última semana no se bloquea: después viene la final, sin estrellas
+    if (last) { const track = { ...t.track }; t.alive.forEach((k) => mark(track, k, t.ep, labels[k])); return { ...t, blocked: null, track, phase: inGame(t) ? "veredicto" : "fuera", week: { ...t.week!, out: null } }; }
     if (win === ME) return { ...t, phase: "bloqueo" };
     // La rival bloquea a la que más estrellas tiene (que no sea ella)
     const target = t.alive.filter((k) => k !== win).sort((a, b) => (stars[b] || 0) - (stars[a] || 0) || rnd() - 0.5)[0];

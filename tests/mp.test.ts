@@ -218,6 +218,14 @@ describe("temporada en directo", () => {
     expect(back.host).toBe("B");
     expect(back.deadline).toBe(100000 + Math.max(15000, dl - 5000));
   });
+  it("con una sola jugadora, pausar no se queda esperando un voto que nadie puede dar", () => {
+    const e = engine(4);
+    let s = advance(advance(fresh(), 0, e), 1000, e);
+    s = { ...s, players: s.players.filter((p) => p.id === "A") };
+    s = proposePause(s, "A", 5000);
+    expect(s.paused).toBe(true);
+    expect(s.pause).toBeUndefined();
+  });
 
   const fmtRoom = (fmt: any, seed: number, n = 10) => {
     const c = Array.from({ length: n }, (_, i) => "q" + (i + 1));
