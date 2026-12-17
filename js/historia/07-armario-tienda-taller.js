@@ -158,7 +158,7 @@
   const allPlannedLooks = () => [...(S.runwayPlan || []), ...(S.ballPlan || [])];
   // Lo mínimo para cubrir cada pasarela (look + peluca + toque final más baratos que encajan)
   // Lo que te falta para cubrir el plan: lo que ya tienes cuenta gratis y una peluca o un toque sirven para varias pasarelas
-  function neededBudget(plan) {
+  function neededBudget(plan, sinDinero = false) {
     // (en el multijugador también se usa para lo que pone producción en la sala)
     let total = 0;
     const usedL = new Set(), haveWA = { peluca: [], zapatos: [], acc: [] };
@@ -171,7 +171,8 @@
         if (c) { haveWA[k].push(c); total += priceOf(c); } else total += PRICE[k][1];
       });
     });
-    return Math.max(0, Math.ceil((total * 1.15) / 50) * 50 - Closet.money);
+    // (sinDinero: lo que cuesta lo que te falta, sin contar el dinero que ya tienes)
+    return Math.max(0, Math.ceil((total * 1.15) / 50) * 50 - (sinDinero ? 0 : Closet.money));
   }
   function basicBudget(plan) {
     // Un look distinto por pasarela (no se pueden repetir) + peluca y toque final
