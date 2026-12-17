@@ -363,6 +363,9 @@
     S.epNames[S.ep] = EP_SHORT[tipo] || "Reto";
     S.curTipo = tipo;
     S.curEpTipo = S.ep;
+    // Los grupos de la semana pasada ya no valen (los de esta se forman después del taller)
+    S.team = null;
+    S.cGroups = null;
     S.curTitulo = RETOS[tipo].titulo();
     return tipo;
   }

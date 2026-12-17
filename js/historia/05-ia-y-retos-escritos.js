@@ -311,7 +311,12 @@ Devuelve JSON {"lineas":[{"k":"r1|r2|me","t":"..."}],"opciones":[{"t":"lo que di
   const aiSeason = () => `Temporada: ${S.season.name}. Episodio ${S.ep}. Quedan ${S.rivals.length + 1} reinas. La protagonista (la jugadora) es ${S.queen.name}. Resultados de ${S.queen.name}: ${Object.values(S.track.me || {}).join(", ") || "aún ninguno"}. ${nemStory()} ${weekNote()} ${ggNote()}${twistOf() === "winners" ? " Es un All Winners: nadie se va y no hay bottom. Las críticas del jurado son siempre positivas y constructivas: nadie es la peor. Las dos del top ganan una estrella y hacen lip sync; la ganadora bloquea a una compañera, que la semana siguiente no puede ganar estrella. Las reinas hablan de estrellas y de bloqueos." : ""}${twistOf() === "allstars" ? " Es un All Stars: la ganadora de cada reto decide a quién de las dos del bottom manda a casa. Puede mirar solo la semana (se va la que peor lo hizo), tener en cuenta la trayectoria de toda la temporada (no castigar a una buena reina por un mal día, que también es justo) o hacer una jugarreta y eliminar a una rival fuerte que lo hizo mejor; las reinas hablan de esto, de quién juega limpio y de quién no." : ""}`;
   function weekNote() {
     if (S.curEpTipo !== S.ep || !S.curTipo || !RETOS[S.curTipo]) return "Todavía no se sabe cuál es el reto de esta semana: no habléis de él como si lo conocierais.";
-    return `Reto de esta semana: «${S.curTitulo}» (${String(RETOS[S.curTipo].desc || "").replace(/<[^>]+>/g, "")}). Si se habla del reto, es este y no otro.`;
+    const R = RETOS[S.curTipo];
+    // Reto por grupos o equipos: mientras no se formen, nadie sabe con quién irá (en el taller aún no hay grupos)
+    const porGrupos = (R.team || (R.groups && S.rivals.length + 1 >= R.groups * 2)) && S.rivals.length >= 3;
+    const sinGrupos = porGrupos && !S.cGroups && !(S.team && S.team.length);
+    const gNote = sinGrupos ? " Los grupos (o equipos) de este reto todavía NO se han formado: nadie sabe con quién le tocará. No habléis de decisiones del grupo, de repartos de papeles dentro del grupo ni de quién va con quién; como mucho, de con quién os gustaría ir." : "";
+    return `Reto de esta semana: «${S.curTitulo}» (${String(R.desc || "").replace(/<[^>]+>/g, "")}). Si se habla del reto, es este y no otro.${gNote}`;
   }
   // Girl Groups: que nadie se invente el nombre del grupo ni de la canción
   function ggNote() {
