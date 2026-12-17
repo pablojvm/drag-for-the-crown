@@ -265,11 +265,20 @@
       } else if (p2 && li > i && O[i] !== "talento") [O[i], O[li]] = [O[li], O[i]];
       ord = O;
     }
+    S.retoHist = S.retoHist || {};
+    // Lo que se planeó al hacer las maletas manda: si no, un Ball (o una pasarela) podía caer en otra semana y faltar un look
+    const plan = (S.schedule || []).find((x) => x.ep === S.ep);
+    if (plan && RETOS[plan.tipo] && !(plan.tipo === "lalaparuza" && (!p2 || seasonInfo().twist === "brackets")) && !(twistOf() === "parejas" && PJ_SIN.includes(plan.tipo))) {
+      S.retoHist[S.ep] = plan.tipo;
+      S.retoEp = { ep: S.ep, tipo: plan.tipo };
+      return plan.tipo;
+    }
     let tipo = tipoDeEp(ord, S.ep);
     // Ningún maxirreto se repite en la temporada mientras quede alguno sin hacer
-    S.retoHist = S.retoHist || {};
     const hechos = new Set(Object.entries(S.retoHist).filter(([e]) => +e !== S.ep).map(([, t]) => t));
     Object.entries(S.epNames || {}).forEach(([e, nm]) => { if (+e !== S.ep) { const t = Object.keys(EP_SHORT).find((k) => EP_SHORT[k] === nm); if (t) hechos.add(t); } });
+    // (y una semana sin plan, como las de los otros brackets, no se queda un reto que está planeado para más adelante)
+    (S.schedule || []).forEach((x) => { if (typeof x.ep === "number" && x.ep > S.ep) hechos.add(x.tipo); });
     if (hechos.has(tipo)) {
       const alt = ord.find((t) => !hechos.has(t) && t !== "talento" && (t !== "lalaparuza" || p2 || twistOf() === "winners"));
       if (alt) tipo = alt;

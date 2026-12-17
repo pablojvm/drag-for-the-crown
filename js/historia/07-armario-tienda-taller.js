@@ -111,7 +111,12 @@
     };
     const sched = [];
     for (const ep of playedEps()) {
-      const tipo = tipoDeEp(ord, ep);
+      let tipo = tipoDeEp(ord, ep);
+      // All Stars por brackets: la Lalaparuza es la final; esa semana, otro reto que no se haya planeado aún (como en pickReto)
+      if (tipo === "lalaparuza" && seasonInfo().twist === "brackets") {
+        const base = playedEps().map((x) => tipoDeEp(ord, x));
+        tipo = ord.find((t) => t !== "talento" && t !== "lalaparuza" && !base.includes(t) && !sched.some((x) => x.tipo === t)) || "snatch";
+      }
       const looks = [];
       if (tipo === "ball") {
         const used = sched.filter((x) => x.ball).map((x) => x.ball);
