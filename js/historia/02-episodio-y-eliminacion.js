@@ -372,7 +372,8 @@
     const n = S.rivals.length + 1;
     const tw = twistOf();
     const out = [];
-    if (!asLike(tw) && tw !== "parejas" && !S.meOut) {
+    // (en los brackets tampoco: ahí quedan seis en tu bracket, pero la temporada acaba de empezar)
+    if (!asLike(tw) && tw !== "parejas" && tw !== "brackets" && !S.meOut) {
       if (n === 6 && S.flags.finalistaEp == null && Math.random() < 0.4) S.flags.finalistaEp = S.ep;
       if (n === 5 && S.flags.paseEp == null && Math.random() < 0.4) S.flags.paseEp = S.ep;
     }
@@ -896,7 +897,7 @@
         if (S.phase && S.phase.ep === S.ep) { S.phase.paid = 1; }
         logEv(`Gana el reto ${won ? S.queen.name : winner.q.name}; en el bottom: ${bottomRows.map((r) => r.q.name).join(" y ")}`);
         if (n === 5 && !asLike(tw) && S.flags.paseEp === S.ep) { S.flags.pase = keyOf(winner.q); logEv(`${winner.me ? S.queen.name : winner.q.name} gana el pase directo a la gran final`); Toast.show("🎟️ Pase directo a la final", winner.me ? "¡Es tuyo!" : `Para ${winner.q.name}`); }
-        if (n === 6 && !asLike(tw) && S.flags.finalistaEp === S.ep) { S.flags.immF = { key: keyOf(winner.q), ep: S.ep + 1 }; Toast.show("👑 Primera finalista", winner.me ? "¡Eres tú! La semana que viene no puedes caer al bottom" : `${winner.q.name} ya está en la final`); }
+        if (n === 6 && !asLike(tw) && tw !== "brackets" && S.flags.finalistaEp === S.ep) { S.flags.immF = { key: keyOf(winner.q), ep: S.ep + 1 }; Toast.show("👑 Primera finalista", winner.me ? "¡Eres tú! La semana que viene no puedes caer al bottom" : `${winner.q.name} ya está en la final`); }
         if (won && !asLike(tw)) { growAttr(S.curTipo === "talento" ? talentoDe(S.queen).attrs[0] : ((RETOS[S.curTipo] || {}).attrs || [])[0]); earn(300, "Ganas el reto de la semana"); }
         else if (myPos <= 2 && !bottom) earn(80, "Entre las mejores de la semana");
         if (won && !asLike(tw)) meWonReto();
@@ -1077,7 +1078,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
             <h3>${myLab === "TOP2" || myLab === "BTOP" ? "¡Estás en el top 2! 💄" : myLab === "WIN" ? (pj ? "¡Tu pareja gana el reto! 👑" : "¡Has ganado el reto! 👑") : /^BTM/.test(myLab) ? (tw === "winners" ? "Semana floja... pero sigues" : "Vas al lip sync...") : myLab === "SAFE" ? "Estabas a salvo" : "Te salvas esta semana"}</h3>
             <div class="verdict">
               ${blocks ? `<div class="v-row win" style="--i:0"><b>🏆 ${blocks[0].name ? `Gana ${/^«/.test(blocks[0].name) ? "" : /^Pareja/.test(blocks[0].name) ? "la " : "el "}${esc(blocks[0].name)}` : "Grupo ganador"}</b>${faces(blocks[0].rows)}</div>` : teamLine}
-              ${pj ? "" : `<div class="v-row win" style="--i:0"><b>${tw === "winners" ? `<img class="ll-ic" src="./images/legendary-star-sm.png?v=2" alt=""> Top 2: os jugáis la Legendary Legend Star` : tw === "allstars" ? "💄 Top 2: os jugáis el poder" : tw === "brackets" ? "🏆 Top 2: os jugáis la victoria y un punto extra" : n === 5 && S.flags.paseEp === S.ep ? "👑 Ganadora del reto y 🎟️ pase directo a la gran final" : n === 6 && S.flags.finalistaEp === S.ep ? "👑 Ganadora del reto y primera finalista" : "👑 Felicidrages, ganadora del reto"}</b>${tw === "winners" ? `<div class="call-faces">${wins.map((r, k) => `<span class="${r.me ? "me" : ""} ${labOf.get(r) === "TOP2" ? "ll-won" : ""}" style="--i:${k}"><i style="background-image:url('${photo(r.q)}')"></i>${nm(r)}${labOf.get(r) === "TOP2" ? `<img class="ll-badge" src="./images/legendary-star-sm.png?v=2" alt="Legendary Legend Star">` : ""}</span>`).join("")}</div>` : faces(wins)}</div>`}
+              ${pj ? "" : `<div class="v-row win" style="--i:0"><b>${tw === "winners" ? `<img class="ll-ic" src="./images/legendary-star-sm.png?v=2" alt=""> Top 2: os jugáis la Legendary Legend Star` : tw === "allstars" ? "💄 Top 2: os jugáis el poder" : tw === "brackets" ? "🏆 Top 2: os jugáis la victoria y un punto extra" : n === 5 && S.flags.paseEp === S.ep ? "👑 Ganadora del reto y 🎟️ pase directo a la gran final" : n === 6 && tw !== "brackets" && S.flags.finalistaEp === S.ep ? "👑 Ganadora del reto y primera finalista" : "👑 Felicidrages, ganadora del reto"}</b>${tw === "winners" ? `<div class="call-faces">${wins.map((r, k) => `<span class="${r.me ? "me" : ""} ${labOf.get(r) === "TOP2" ? "ll-won" : ""}" style="--i:${k}"><i style="background-image:url('${photo(r.q)}')"></i>${nm(r)}${labOf.get(r) === "TOP2" ? `<img class="ll-badge" src="./images/legendary-star-sm.png?v=2" alt="Legendary Legend Star">` : ""}</span>`).join("")}</div>` : faces(wins)}</div>`}
               ${highs.length ? `<div class="v-row high" style="--i:1"><b>✨ Buen trabajo, estáis a salvo</b>${faces(highs)}</div>` : ""}
               ${safesC.length ? `<div class="v-row high" style="--i:1"><b>🙂 Estáis a salvo</b>${faces(safesC)}</div>` : ""}
               ${lows.length ? `<div class="v-row low" style="--i:2"><b>😬 A salvo... por los pelos</b>${faces(lows)}</div>` : ""}
