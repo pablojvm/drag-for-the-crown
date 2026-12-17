@@ -57,7 +57,7 @@ export const historiaOn = () => get().screen === "historia" || !!get().hist.scen
 interface Msg {
   snap?: TrackSnap; note?: string; label?: string; title?: string; catDesc?: string; catTag?: string;
   ev?: string; name?: string; queen?: string; season?: string; on?: boolean;
-  rival?: string; strength?: number; attrs?: LsAttrs; cat?: string; tag?: string; pieces?: string[]; concept?: boolean;
+  rival?: string; extras?: string[]; strength?: number; attrs?: LsAttrs; cat?: string; tag?: string; pieces?: string[]; concept?: boolean;
 }
 /** Lo que cuenta el modo historia desde el marco. */
 export function onHistoria(d: Msg) {
@@ -74,7 +74,7 @@ export function onHistoria(d: Msg) {
   if (d.queen && d.queen !== get().queenId && (d.ev === "lipsync" || d.ev === "runway")) set({ queenId: d.queen });
   if (d.ev === "lipsync" && d.rival) {
     set({ hist: { ...get().hist, scene: "lipsync" } });
-    startLipSync(get().queenId, Math.random, { rivalId: d.rival, attrs: d.attrs, strength: d.strength });
+    startLipSync(get().queenId, Math.random, { rivalId: d.rival, attrs: d.attrs, strength: d.strength, extras: d.extras });
     set({ back: "Volver a la historia" });
     send({ type: "scene", key: "LipSync" });
   }

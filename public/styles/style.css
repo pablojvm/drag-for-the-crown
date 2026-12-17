@@ -3593,6 +3593,12 @@ body.portrait .roscon { transform: scale(.9); }
 .ap-ficha dd { margin: 2px 0 0; }
 .ap-ficha dd em, .ap-ficha dd .role-chip { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; font-style: normal; font-weight: 700; font-size: 14px; color: #3a1048; white-space: nowrap; }
 @media (max-width: 640px) { .ap-ficha { grid-template-columns: 1fr 1fr; width: 100%; } }
+/* Lip sync a tres o a cuatro: todas las reinas caben en el escenario */
+.ls-stage.ls-multi { gap: 8px; }
+.ls-stage.ls-multi .ls-q img { height: 190px; max-width: 22vw; object-fit: contain; }
+.ls-stage.ls-multi .ls-q b { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-stage.ls-multi .ls-vs { font-size: 26px; }
+@media (max-width: 600px) { .ls-stage.ls-multi { gap: 2px; } .ls-stage.ls-multi .ls-q { min-width: 0; flex: 1 1 0; } .ls-stage.ls-multi .ls-q img { height: 150px; max-width: 100%; } .ls-stage.ls-multi .ls-q b { font-size: 10px; padding: 2px 6px; } .ls-stage.ls-multi .ls-vs { font-size: 16px; } }
 /* Rasgos conocidos: en lista, a la derecha del recuadro (no debajo) */
 .ap-head { align-items: center; justify-content: flex-start; gap: 14px; }
 .ap-head > div:first-child { flex: 1 1 100%; }

@@ -418,14 +418,14 @@
   // Las reglas del lip sync (trucos, energía, repetir, fuerza de la rival) viven en src/core/lipsync.ts
   const EMOTES = DFTC.EMOTES;
   const REPITE = DFTC.REPITE;
-  function runLipsync(el, rival, done, songPick, bonus = 0) {
+  function runLipsync(el, rival, done, songPick, bonus = 0, extras = []) {
     // Dentro de la versión nueva: el lip sync se baila en su escena (Phaser), con tus atributos y la misma rival
     if (window.__dftcAwait) {
       const a = attrsOf(S.queen);
       const strength = DFTC.rivalStrength(attrsOf(rival), { form: S.form[rival.id] || 0, boost: seasonBoost(), noise: rnd(-12, 12) });
       el.innerHTML = `<div class="story-card"><p class="eyebrow">💋 Lip sync</p><h3>${esc(S.queen.name)} vs ${esc(rival.name)}</h3><p class="muted">En el escenario...</p></div>`;
       Music.stop();
-      return window.__dftcAwait("lipsync", { rival: rival.id, queen: S.queen.id, strength, attrs: DFTC.stageAttrs(a) }, (r) => {
+      return window.__dftcAwait("lipsync", { rival: rival.id, queen: S.queen.id, strength, attrs: DFTC.stageAttrs(a), extras: extras.map((x) => x.id) }, (r) => {
         const mine = (r.mine || 0) + bonus;
         done(mine >= strength, Math.round(Math.min(100, (mine / Math.max(1, strength)) * 60)), mine / Math.max(1, strength));
       });
@@ -472,10 +472,11 @@
       top: (cfgTop = (st) => {
         const mx = Math.max(rival_, st.mine, 120);
         const rv = rival_ * (st.step / 6);
-        return `<div class="ls-stage">
+        return `<div class="ls-stage${extras.length ? " ls-multi" : ""}">
           <div class="ls-q me ${st.anim || ""}"><img src="${sprite(S.queen)}" alt=""><b>Tú</b></div>
           <div class="ls-vs">VS</div>
           <div class="ls-q rival ${st.ranim || ""}"><img src="${sprite(rival)}" alt=""><b>${esc(rival.name)}</b></div>
+          ${extras.map((x) => `<div class="ls-q rival extra ${st.ranim || ""}"><img src="${sprite(x)}" alt=""><b>${esc(x.name)}</b></div>`).join("")}
         </div>
         <div class="ls-crowd"><span>👏 Público</span><div class="ls-bar"><i class="me" style="width:${(st.mine / mx) * 100}%"></i></div><div class="ls-bar"><i class="rv" style="width:${(rv / mx) * 100}%"></i></div></div>`;
       }),
