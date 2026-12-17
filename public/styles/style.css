@@ -3599,3 +3599,8 @@ body.portrait .roscon { transform: scale(.9); }
 .ls-stage.ls-multi .ls-q b { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-stage.ls-multi .ls-vs { font-size: 26px; }
 @media (max-width: 600px) { .ls-stage.ls-multi { gap: 2px; } .ls-stage.ls-multi .ls-q { min-width: 0; flex: 1 1 0; } .ls-stage.ls-multi .ls-q img { height: 150px; max-width: 100%; } .ls-stage.ls-multi .ls-q b { font-size: 10px; padding: 2px 6px; } .ls-stage.ls-multi .ls-vs { font-size: 16px; } }
+/* Rasgos conocidos: en lista, a la derecha del recuadro (no debajo) */
+.ap-head { align-items: center; justify-content: flex-start; gap: 14px; }
+.ap-head > div:first-child { flex: 1 1 100%; }
+.ap-trs { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; }
+.ap-trs:empty { display: none; }

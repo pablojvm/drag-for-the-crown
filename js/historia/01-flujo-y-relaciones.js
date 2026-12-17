@@ -296,16 +296,22 @@
       showLine();
     }
     // Responder con tus propias palabras (la reina contesta en directo)
+    const isJuez = (k) => !!(DFTC.jueces && DFTC.jueces.FICHAS[k]);
     function canSay(k) {
-      return typeof IA !== "undefined" && IA.ready() && S && !S.meOut && /^r\d$/.test(k) && ctx.q && ctx.q[k] && ctx.q[k] !== S.queen && S.rivals.includes(ctx.q[k]);
+      if (typeof IA === "undefined" || !IA.ready() || !S || S.meOut) return false;
+      if (isJuez(k)) return ctx.sayTo === k; // a las juezas solo cuando te preguntan ellas (críticas)
+      return /^r\d$/.test(k) && ctx.q && ctx.q[k] && ctx.q[k] !== S.queen && S.rivals.includes(ctx.q[k]);
     }
+    // A quién le hablas con «Decir otra cosa»: a quien te ha preguntado (ctx.sayTo), si no a una compañera de la escena
     function sayTarget() {
+      if (ctx.sayTo && canSay(ctx.sayTo)) return ctx.sayTo;
       const ks = [...new Set(lines.map((l) => l[0]))].filter(canSay);
-      return ks[0] || (canSay("r1") ? "r1" : null);
+      return ks.find(isJuez) || ks[0] || (canSay("r1") ? "r1" : null);
     }
     function openSay(k, fromChoices) {
       if (!k) return;
-      const q = ctx.q[k];
+      const juez = isJuez(k);
+      const q = juez ? { name: who(k, ctx).name } : ctx.q[k];
       clearInterval(typing);
       typing = null;
       const box = scene.querySelector(".dlg-box");
@@ -323,6 +329,23 @@
         if (!v) return;
         box.innerHTML = `<p class="dlg-name">${esc(q.name)}</p><div class="ia-dots"><i></i><i></i><i></i></div>`;
         const before = lines.slice(0, Math.min(i + 1, lines.length)).map(([kk, tt]) => `${who(kk, ctx).name}: ${fill(tt, ctx)}`).join("\n");
+        if (juez) {
+          const J = DFTC.jueces;
+          const r = await IA.chat(
+            `Eres ${J.fichaTxt(k)} ${J.LIMITES} Estás en Drag Race España. ${aiSeason()}`,
+            `Escena hasta ahora:\n${before}\n${S.queen.name} te dice: «${v}»\nResponde como ${q.name}, en personaje y coherente con la escena (máximo 30 palabras, sin dar notas, posiciones ni resultados). En "efecto" pon 1 si te ha sentado bien, -1 si te ha sentado mal, 0 si te da igual. Devuelve JSON {"respuesta":"...","efecto":-1|0|1}`,
+            { json: true, max: 200, temp: 0.85 },
+          ).catch(() => null);
+          const rep = r && typeof r.respuesta === "string" && r.respuesta.trim() ? IA.clean(r.respuesta) : pick1(["Tomo nota, cariño.", "Bueno, bueno... ya veremos.", "Eso me lo demuestras en el escenario."]);
+          const ef = r ? clamp(Math.round(+r.efecto || 0), -1, 1) : 0;
+          const mem = S.jueces || (S.jueces = J.memNueva());
+          if (ef) { J.cambiarSim(mem, k, ef); Toast.show(ef > 0 ? `💗 Le has caído bien a ${q.name.split(" ")[0]}` : `🥶 A ${q.name.split(" ")[0]} no le ha gustado`, "Se acordará en las próximas semanas"); }
+          if (typeof logEv === "function") logEv(`${S.queen.name} le dice a ${q.name}: «${v}»`);
+          const add = [["me", v], [k, rep]];
+          if (fromChoices) { choices = null; lines = add; i = 0; }
+          else lines = [...lines.slice(0, i + 1), ...add, ...lines.slice(i + 1)], i++;
+          return showLine();
+        }
         const r = await IA.chat(
           `Hablas SOLO como ${q.name}. ${aiProfile(q)} ${aiSeason()}`,
           `Escena hasta ahora:\n${before}\n${S.queen.name} le dice a ${q.name}: «${v}»\nResponde como ${q.name}, en personaje, coherente con la escena y con lo que ha dicho (máximo 35 palabras). En "jugadora" clasifica lo que ha dicho ${S.queen.name} teniendo en cuenta quién empezó: "amable", "neutral", "defiende" (contesta a una provocación) o "provoca" (ataca sin que la hayan provocado). Devuelve JSON {"respuesta":"...","tono":"amable|neutral|borde|coqueto|amenaza","relacion":-2..2,"jugadora":"amable|neutral|defiende|provoca"}`,
