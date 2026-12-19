@@ -23,6 +23,8 @@ const secretOf = (id: string) => {
   try { v = localStorage.getItem(k) || ""; if (!v) { v = rid() + rid(); localStorage.setItem(k, v); } } catch { v = v || rid() + rid(); }
   return v;
 };
+/** Tiempo máximo esperando respuesta de una sala sin servidor antes de darla por inexistente. */
+export const JOIN_WAIT_MS = 8000;
 const newCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
 
 /** Servidores de salas posibles: ?mpserver=... (pruebas), VITE_MP_URL o los de siempre (Render y Fly.io). Vacío = sin servidor. */
@@ -271,7 +273,13 @@ export class Room {
       const hello = () => { this.bus?.send("op", { t: "join", name: p.name, joined: p.joined }); this.bus?.send("hello", {}); };
       hello();
       // Hasta recibir la sala, se insiste (en Supabase el canal tarda un momento en abrir)
-      const t = window.setInterval(() => (this.state || !this.bus ? clearInterval(t) : hello()), 1500);
+      // Si nadie responde con la sala en un rato, no existe: se avisa en vez de quedarse esperando
+      const t0 = Date.now();
+      const t = window.setInterval(() => {
+        if (this.state || !this.bus) return clearInterval(t);
+        if (Date.now() - t0 > JOIN_WAIT_MS) { clearInterval(t); this.fail(new Error("not found")); return; }
+        hello();
+      }, 1500);
     });
   }
   /** Reabre una partida guardada con su código; quien la abre lleva la sala. */
