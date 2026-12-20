@@ -184,7 +184,12 @@
           </div>
         </div>
       </div>`;
-    $("#story-continue").addEventListener("click", resume);
+    // Una sola pulsación: mientras baja el telón la pantalla sigue ahí y un segundo clic lanzaría dos veces el episodio
+    $("#story-continue").addEventListener("click", (e) => {
+      if (e.currentTarget.disabled) return;
+      e.currentTarget.disabled = true;
+      resume();
+    });
     // Con una temporada a medias, antes de empezar otra se avisa de que se pierde el progreso
     $("#story-new").addEventListener("click", () => {
       const msg = `Tienes una temporada en curso${d.ep ? ` (episodio ${d.ep})` : ""}. Si empiezas una nueva, perderás todo su progreso.`;
