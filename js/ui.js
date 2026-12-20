@@ -303,7 +303,9 @@ const UI = (() => {
           ${cover ? "" : `<span class="faces">${s.cast.slice(0, 7).map((id) => `<i style="background-image:${portraitBg(queenById2(id), s.id)}"></i>`).join("")}${s.cast.length > 7 ? `<b>+${s.cast.length - 7}</b>` : ""}</span>`}
           <span class="s-cast">${s.special === "custom" ? (s.cast.length ? `${s.cast.length} reinas elegidas por ti` : "Elige hasta 14 reinas de cualquier temporada") : s.special === "winners" ? `${s.cast.length} reinas con las que has ganado` : s.special === "brackets" || s.special === "parejas" ? (s.cast.length ? `Juegas con ${esc(queenById2(s.cast[0]).name)} · ${s.cast.length} reinas` : "Elige tu reina de cualquier temporada") : `${s.cast.length} reinas · ${s.enEmision ? "📺 En emisión" : won ? `Ganadora: ${esc(queenById2(s.winner).name)}` : "¿Quién se llevará la corona?"}`}</span>
           <span class="s-state">${won ? "👑 Ganada" : unlocked ? (s.special ? (s.special === "custom" ? "✨ Monta tu reparto" : s.special === "brackets" ? "🏆 Por brackets" : s.special === "parejas" ? "👯 En parejas" : "🏆 Solo ganadoras") : `Dificultad ${"★".repeat(Math.min(5, s.index + 1))}`) : `🔒 ${esc(lock.why)}`}</span>`;
-        card.addEventListener("click", () => {
+        card.addEventListener("click", (ev) => {
+          // El segundo clic de un doble clic en la franquicia cae aquí, en la tarjeta que sale en el mismo sitio: se ignora
+          if (ev.detail > 1) return;
           if (!unlocked) {
             Sound.countdown(false);
             Toast.show("🔒 Bloqueada", lock.why);
