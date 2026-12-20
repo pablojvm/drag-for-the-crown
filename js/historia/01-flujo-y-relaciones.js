@@ -184,7 +184,8 @@
           </div>
         </div>
       </div>`;
-    $("#story-continue").addEventListener("click", resume);
+    // Una sola vez: el botón sigue en pantalla durante la cortinilla, y un segundo clic reanudaba el episodio dos veces
+    $("#story-continue").addEventListener("click", resume, { once: true });
     // Con una temporada a medias, antes de empezar otra se avisa de que se pierde el progreso
     $("#story-new").addEventListener("click", () => {
       const msg = `Tienes una temporada en curso${d.ep ? ` (episodio ${d.ep})` : ""}. Si empiezas una nueva, perderás todo su progreso.`;
