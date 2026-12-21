@@ -30,6 +30,12 @@ for (let i = 0; i < 200; i++) {
 await page.evaluate(() => {
   const d = JSON.parse(localStorage.getItem("dftc-story-save"));
   d.order = ["equipos", ...d.order.filter((t) => t !== "equipos")];
+  // El reto de cada semana sale del plan de las maletas: se cambia también ahí (el del episodio 1 por el de equipos)
+  if (d.schedule) {
+    const e1 = d.schedule.find((x) => x.ep === 1), eq = d.schedule.find((x) => x.tipo === "equipos");
+    if (e1 && eq && e1 !== eq) eq.tipo = e1.tipo;
+    if (e1) e1.tipo = "equipos";
+  }
   localStorage.setItem("dftc-story-save", JSON.stringify(d));
 });
 await page.reload();
