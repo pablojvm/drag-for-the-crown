@@ -216,7 +216,10 @@ export interface RoomState {
   /** Gran final: la forma que ha tocado, Miss Simpatía (del reencuentro) y lo de cada forma. */
   finalFmt?: FinalFmt;
   reunionDone?: boolean;
-  miss?: { key: string; votes: Record<string, number> };
+  miss?: { key: string; keys?: string[]; votes: Record<string, number>; nota?: string };
+  /** Miss Simpatía: empatadas que se vuelven a votar (y los votos de la primera vuelta) */
+  missRevote?: string[];
+  missPrev?: Record<string, number>;
   /** Reto final en marcha (el episodio de la final con reto y pasarela). */
   finalRun?: boolean;
   /** Lip sync a cuatro (o a tres): las que bailan a la vez. */
@@ -240,7 +243,7 @@ export interface RoomState {
   /** La reina de la pista: las que esperan su turno (en orden). */
   chain?: string[];
   /** Votan las eliminadas: las dos de la final y, al acabar, los votos. */
-  vote?: { a: string; b: string; tally?: Record<string, number>; tie?: boolean };
+  vote?: { a: string; b: string; tally?: Record<string, number>; tie?: boolean; /** Hubo empate y se volvió a votar */ revote?: boolean; /** Empate: la corona se comparte */ shared?: boolean; prev?: Record<string, number> };
   /** All Winners: eliminatoria de lip syncs (primero la QoSDADHH y luego la corona). */
   bracket?: { kind: "qosd" | "corona"; seeds: string[]; alive: string[]; round: number; bye?: string };
   awFinal?: { top: string[]; bottom: string[]; tierB: string; tierQ?: string; qosd?: string };
@@ -1294,17 +1297,30 @@ function reunion(s: RoomState, e: Engine): RoomState {
   return { ...s, reunionDone: true, finalFmt, subs: {}, note: undefined, script: undefined, phase: "reencuentro", deadline: 0, v: s.v + 1 };
 }
 /** Miss Simpatía: votan todas (las jugadoras eligen; las reinas del juego, al azar). Nadie se vota a sí misma. */
-function missSimpatia(s: RoomState, e: Engine): { key: string; votes: Record<string, number> } {
+function missSimpatia(s: RoomState, e: Engine, cands?: string[]): { key: string; keys?: string[]; votes: Record<string, number>; nota?: string } {
   const all = [...aliveKeys(s), ...s.out.map((o) => o.key)];
+  const pool = cands || all;
   const votes: Record<string, number> = {};
   all.forEach((v) => {
     const own = isP(v) ? s.subs[idOf(v)]?.pick : undefined;
-    const others = all.filter((k) => k !== v);
+    const others = pool.filter((k) => k !== v);
     const pick = own && others.includes(own) ? own : others[Math.floor(e.rnd() * others.length)];
     if (pick) votes[pick] = (votes[pick] || 0) + 1;
   });
-  const key = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || e.rnd() - 0.5)[0] || all[0];
-  return { key, votes };
+  const ranked = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || e.rnd() - 0.5);
+  const tied = ranked.filter((k) => votes[k] === votes[ranked[0]]);
+  if (tied.length > 1) return { key: tied[0], keys: tied, votes, nota: cands ? "Se ha vuelto a votar... y otra vez empate: el título se comparte." : `Empate a ${votes[tied[0]]} votos... y Supremme decide que el título se comparte.` };
+  return { key: ranked[0] || all[0], votes, nota: cands ? "Hubo empate: en la segunda votación, solo entre las empatadas, ya hay ganadora." : undefined };
+}
+/** Miss Simpatía: si hay empate, al azar se comparte o se vuelve a votar (una vez, solo entre las empatadas). */
+function missStep(s: RoomState, now: number, e: Engine): RoomState {
+  const again = s.missRevote;
+  const m = missSimpatia(s, e, again);
+  if (!again && m.keys && e.rnd() < 0.5) {
+    const anyP = s.players.some((p) => p.queen);
+    return { ...s, missRevote: m.keys, missPrev: m.votes, subs: {}, script: undefined, note: `Empate en Miss Simpatía entre ${m.keys.map((k) => nameOfKey(s, k, e)).join(" y ")}. ¡Se vuelve a votar, solo entre ellas!`, phase: "reencuentro", deadline: anyP ? limite(now, DURACION[s.ritmo].votacion) : now + 8000, v: s.v + 1 };
+  }
+  return { ...s, miss: m, missRevote: undefined, note: undefined, subs: {}, script: undefined, phase: "finalistas", deadline: 0, v: s.v + 1 };
 }
 /** Empieza la gran final con la forma que ha tocado. */
 function startFinal(s0: RoomState, now: number, e: Engine): RoomState {
@@ -1447,11 +1463,14 @@ function countVotes(s: RoomState, now: number, e: Engine): RoomState {
     const pa = Math.max(0.2, Math.min(0.8, 0.5 + (ppeOf(s, v.a) - ppeOf(s, v.b)) * 0.15));
     tally[e.rnd() < pa ? v.a : v.b]++;
   });
-  // Empate: nadie decide por su cuenta, la corona se la juegan en un lip sync
+  // Empate: el juego decide al azar si se vuelve a votar (una vez) o si la corona se comparte
   if (tally[v.a] === tally[v.b]) {
-    const pair: Pair = { a: v.a, b: v.b };
-    const anyP = isP(v.a) || isP(v.b);
-    return { ...s, vote: { ...v, tally, tie: true }, pairs: [pair], finalStage: 2, subs: {}, note: `Empate a ${tally[v.a]} ${tally[v.a] === 1 ? "voto" : "votos"}: la corona se decide en un lip sync entre ${nameOfKey(s, v.a, e)} y ${nameOfKey(s, v.b, e)}.`, phase: "final", deadline: anyP ? limite(now, DURACION[s.ritmo].final) : now + 8000, v: s.v + 1 };
+    if (!v.revote && e.rnd() < 0.5) {
+      const anyP = finalVoters(s).some(isP);
+      return { ...s, vote: { a: v.a, b: v.b, revote: true, prev: tally }, subs: {}, note: `Empate a ${tally[v.a]} ${tally[v.a] === 1 ? "voto" : "votos"} entre ${nameOfKey(s, v.a, e)} y ${nameOfKey(s, v.b, e)}. ¡Se vuelve a votar!`, phase: "votacion", deadline: anyP ? limite(now, DURACION[s.ritmo].votacion) : now + 8000, v: s.v + 1 };
+    }
+    const track = { ...s.track, [v.a]: { ...(s.track[v.a] || {}), [s.ep]: "WINNER" }, [v.b]: { ...(s.track[v.b] || {}), [s.ep]: "WINNER" } };
+    return { ...s, vote: { ...v, tally, tie: true, shared: true }, track, champion: v.a, champion2: v.b, phase: "corona", deadline: 0, v: s.v + 1 };
   }
   const champ = tally[v.a] > tally[v.b] ? v.a : v.b;
   const loser = champ === v.a ? v.b : v.a;
@@ -1701,7 +1720,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       return startFinal(s, now, e);
     }
     case "reencuentro":
-      return { ...s, miss: missSimpatia(s, e), subs: {}, script: undefined, phase: "finalistas", deadline: 0, v: s.v + 1 };
+      return missStep(s, now, e);
     case "finalistas":
       // Final del All Stars por brackets: la siguiente ronda de la Lalaparuza
       if (s.fmt === "brackets" && s.br?.final && s.bracket && !s.champion) return bracketRound({ ...s, subs: {} }, now, e, "");
@@ -1857,7 +1876,7 @@ export function applySubmit(s: RoomState, pid: string, ep: number, phase: Phase,
   // Votos del reencuentro (Miss Simpatía) y de la final: votan todas, también las eliminadas
   if (p && (phase === "reencuentro" || phase === "votacion")) {
     const pick = String(data.pick || "");
-    const ok = phase === "reencuentro" ? pick !== pkey(pid) && [...aliveKeys(s), ...s.out.map((o) => o.key)].includes(pick) : !!s.vote && finalVoters(s).includes(pkey(pid)) && (pick === s.vote.a || pick === s.vote.b);
+    const ok = phase === "reencuentro" ? pick !== pkey(pid) && (s.missRevote || [...aliveKeys(s), ...s.out.map((o) => o.key)]).includes(pick) : !!s.vote && finalVoters(s).includes(pkey(pid)) && (pick === s.vote.a || pick === s.vote.b);
     return ok ? { ...s, subs: { ...s.subs, [pid]: { ...(s.subs[pid] || {}), pick } }, v: s.v + 1 } : s;
   }
   // Las eliminadas solo juegan su monólogo de la Segunda Oportunidrag

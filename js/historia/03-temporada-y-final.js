@@ -186,34 +186,69 @@
       bindTrack();
       body().querySelectorAll("[data-id]").forEach((b) => b.addEventListener("click", () => tally(qById(b.dataset.id))));
     });
-    function tally(myVote) {
-      const votes = new Map(everyone.map((q) => [q, []]));
+    // Cada una vota a una de las candidatas (no a sí misma); la tuya es la que has elegido
+    function votar(myVote, cands) {
+      const votes = new Map(cands.map((q) => [q, []]));
       everyone.forEach((v) => {
-        let c = myVote;
+        let c = v === S.queen ? myVote : null;
         if (v !== S.queen) {
           const val = (q) => (q === S.queen ? relOf(v) * 1.2 + 0.3 : 0) + appeal.get(q) + groupAff(v, q) * 0.4 + rnd(-1.4, 1.4);
-          c = everyone.filter((q) => q !== v).sort((a, b) => val(b) - val(a))[0];
+          c = cands.filter((q) => q !== v).sort((a, b) => val(b) - val(a))[0];
         }
-        votes.get(c).push(v);
+        if (c && votes.has(c)) votes.get(c).push(v);
       });
+      const ranked = cands.slice().sort((a, b) => votes.get(b).length - votes.get(a).length || appeal.get(b) - appeal.get(a));
+      const max = votes.get(ranked[0]).length;
+      return { votes, ranked, tied: ranked.filter((q) => votes.get(q).length === max) };
+    }
+    function tally(myVote) {
       changeRel(myVote, 1);
-      const ranked = everyone.slice().sort((a, b) => votes.get(b).length - votes.get(a).length || appeal.get(b) - appeal.get(a));
-      const win = ranked[0];
+      const r = votar(myVote, everyone);
+      if (r.tied.length < 2) return show(r, myVote, [r.ranked[0]], "");
+      // Empate: el juego decide si el título se comparte o se vuelve a votar, solo entre las empatadas
+      if (Math.random() < 0.5) return show(r, myVote, r.tied, `⚖️ Empate a ${r.votes.get(r.tied[0]).length} votos... y Supremme decide que el título se comparte.`);
+      const nm = (q) => (q === S.queen ? "tú" : q.name);
+      const ops = r.tied.filter((q) => q !== S.queen);
+      body().innerHTML = `
+        <div class="story-card">
+          <p class="eyebrow">💐 Miss Simpatía · ¡empate!</p>
+          <h3>Empate a ${r.votes.get(r.tied[0]).length} votos</h3>
+          <p>Entre ${esc(r.tied.map(nm).join(", ").replace(/, ([^,]*)$/, " y $1"))}. Supremme lo tiene claro: <b>se vuelve a votar, solo entre ellas</b>.</p>
+          <p class="muted">${r.tied.includes(S.queen) ? "No puedes votarte a ti misma." : "Elige otra vez."}</p>
+          <div class="hub-grid">${ops.map((q, k) => `<button class="hub-q" style="--i:${k}" data-id2="${q.id}"><i style="background-image:url('${photo(q)}')"></i><span>${esc(q.name)}</span></button>`).join("")}</div>
+        </div>`;
+      body().querySelectorAll("[data-id2]").forEach((b) => b.addEventListener("click", () => {
+        const pick = qById(b.dataset.id2);
+        const r2 = votar(pick, r.tied);
+        // Si vuelven a empatar, se comparte
+        if (r2.tied.length > 1) return show(r2, pick, r2.tied, "⚖️ Se ha vuelto a votar... y otra vez empate: el título se comparte.");
+        show(r2, pick, [r2.ranked[0]], `⚖️ Hubo empate en la primera votación: en la segunda, solo entre las empatadas, ${r2.ranked[0] === S.queen ? "ganas tú" : `gana ${r2.ranked[0].name}`}.`);
+      }));
+    }
+    function show(r, myVote, wins, nota) {
+      const { votes, ranked } = r;
+      const win = wins[0];
+      const meWin = wins.includes(S.queen);
       S.missC = keyOf(win);
-      if (win === S.queen) earn(400, "Premio Miss Simpatía");
-      mark(win, (S.track[keyOf(win)] || {})[S.ep] === "FINAL" ? "FINAL-MISSC" : "MISSC");
-      if (win === S.queen) {
+      S.missCs = wins.map(keyOf);
+      wins.forEach((w) => mark(w, (S.track[keyOf(w)] || {})[S.ep] === "FINAL" ? "FINAL-MISSC" : "MISSC"));
+      if (meWin) {
+        earn(400, "Premio Miss Simpatía");
         S.points += 1500;
         Achievements.unlock("miss-simpatia");
         Confetti.burst(3000);
       }
+      const titulo = wins.length > 1
+        ? `${esc(wins.map((q) => (q === S.queen ? "Tú" : q.name)).join(", ").replace(/, ([^,]*)$/, " y $1"))}: ¡Miss Simpatía compartida! 💐`
+        : meWin ? "¡Eres Miss Simpatía! 💐" : `${esc(win.name)} es Miss Simpatía`;
       header();
       body().innerHTML = `
         <div class="story-card">
           <p class="eyebrow">💐 Miss Simpatía de ${esc(S.season.name)}</p>
-          <h3>${win === S.queen ? "¡Eres Miss Simpatía! 💐" : `${esc(win.name)} es Miss Simpatía`}</h3>
+          <h3>${titulo}</h3>
+          ${nota ? `<p class="twist-note">${esc(nota)}</p>` : ""}
           <div class="votes">${ranked.slice(0, 4)
-            .map((q) => `<div class="vote-col ${q === win ? "top" : ""}"><i style="background-image:url('${photo(q)}')"></i><b>${esc(q === S.queen ? "Tú" : q.name)}</b><span>${votes.get(q).length} voto${votes.get(q).length === 1 ? "" : "s"}</span><div class="voters">${votes.get(q).map((v) => `<img src="${photo(v)}" title="${esc(v === S.queen ? "Tú" : v.name)}">`).join("")}</div></div>`)
+            .map((q) => `<div class="vote-col ${wins.includes(q) ? "top" : ""}"><i style="background-image:url('${photo(q)}')"></i><b>${esc(q === S.queen ? "Tú" : q.name)}</b><span>${votes.get(q).length} voto${votes.get(q).length === 1 ? "" : "s"}</span><div class="voters">${votes.get(q).map((v) => `<img src="${photo(v)}" title="${esc(v === S.queen ? "Tú" : v.name)}">`).join("")}</div></div>`)
             .join("")}</div>
           <p>Tu voto fue para <b>${esc(myVote.name)}</b>.</p>
           <p>👑 Las finalistas de ${esc(S.season.name)}: <b>${esc([...(S.meOut ? [] : [S.queen]), ...S.rivals].map((q) => (q === S.queen ? "tú" : q.name)).join(", ").replace(/, ([^,]*)$/, " y $1"))}</b>.</p>

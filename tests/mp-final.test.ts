@@ -80,23 +80,36 @@ describe("gran final del multijugador", () => {
       expect(applySubmit(s, voter.id, s.ep, "votacion", { pick: "zz" }).subs[voter.id]).toBeUndefined();
     }
   });
-  it("votan las eliminadas: si hay empate, nadie elige a dedo y la corona va a un lip sync", () => {
-    const { s: r, e } = toReunion(5, "votan");
-    let s = r, g = 0;
-    while (s.phase !== "votacion" && g++ < 500) s = advance(s, g * 1000, e);
-    expect(s.phase).toBe("votacion");
-    // Votan solo dos reinas del juego, una a cada finalista
-    const npcOut = s.out.filter((o) => !s.players.some((p) => !p.alive && o.key.includes(p.id))).slice(0, 2);
-    let flip = 0;
-    const e2: Engine = { ...e, rnd: () => (flip++ % 2 ? 0.95 : 0.05) };
-    s = { ...s, out: npcOut, subs: {} };
-    const t = advance(s, 1e9, e2);
-    expect(t.vote?.tie).toBe(true);
-    expect(t.phase).toBe("final");
-    expect(t.pairs?.[0]).toMatchObject({ a: s.vote!.a, b: s.vote!.b });
-    let u = t; g = 0;
-    while (u.phase !== "corona" && g++ < 50) u = advance(u, 1e9 + g * 1e6, e);
-    expect([s.vote!.a, s.vote!.b]).toContain(u.champion);
+  it("votan las eliminadas: si hay empate, al azar se vuelve a votar (una vez) o la corona se comparte", () => {
+    for (const r0 of [0.1, 0.9]) {
+      const { s: r, e } = toReunion(5, "votan");
+      let s = r, g = 0;
+      while (s.phase !== "votacion" && g++ < 500) s = advance(s, g * 1000, e);
+      expect(s.phase).toBe("votacion");
+      // Votan solo dos reinas del juego, una a cada finalista
+      const npcOut = s.out.filter((o) => !s.players.some((p) => !p.alive && o.key.includes(p.id))).slice(0, 2);
+      let flip = 0;
+      const seq = (): number => (flip++ % 2 ? 0.95 : 0.05);
+      // Primero, las dos votan (0,05 y 0,95: empate); luego la decisión del empate (r0)
+      const vals: number[] = [];
+      const e2: Engine = { ...e, rnd: () => (vals.length < 2 ? (vals.push(1), seq()) : vals.length === 2 ? (vals.push(1), r0) : seq()) };
+      s = { ...s, out: npcOut, subs: {} };
+      const t = advance(s, 1e9, e2);
+      if (r0 < 0.5) {
+        expect(t.phase).toBe("votacion");
+        expect(t.vote?.revote).toBe(true);
+        // Si vuelve a empatar, se comparte
+        flip = 0;
+        const u = advance(t, 2e9, { ...e, rnd: seq });
+        expect(u.phase).toBe("corona");
+        expect(u.vote?.shared).toBe(true);
+        expect([u.champion, u.champion2].sort()).toEqual([s.vote!.a, s.vote!.b].sort());
+      } else {
+        expect(t.phase).toBe("corona");
+        expect(t.vote?.shared).toBe(true);
+        expect(t.champion2).toBeTruthy();
+      }
+    }
   });
   for (const fmt of (Object.keys(FINALES) as FinalFmt[]).filter((f) => f !== "parejas")) {
     it(`con pase directo, la final «${FINALES[fmt].n}» llega a la corona y la del pase llega al último duelo`, () => {

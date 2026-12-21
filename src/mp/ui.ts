@@ -739,7 +739,11 @@ function reencuentro(s: RoomState) {
   const pickOut = (i: number) => out[(s.ep * 7 + i * 3) % Math.max(1, out.length)];
   const mine = pkey(room.me);
   const voted = (s.subs[room.me] || {}).pick;
-  const everyone = [...aliveKeys(s), ...out].filter((k) => k !== mine);
+  const everyone = (s.missRevote || [...aliveKeys(s), ...out]).filter((k) => k !== mine);
+  // Empate en Miss Simpatía: se vuelve a votar, solo entre las empatadas
+  if (s.missRevote) return watch(s, "stage", () => [["host", `¡Empate en Miss Simpatía! ${names(s, s.missRevote!)}, estáis igualadas.`], ["host", "Así que se vuelve a votar... pero solo entre ellas. Votad todas otra vez."]],
+    () => `<p class="eyebrow">💋 Miss Simpatía · ¡empate!</p><h3>${voted ? `Has votado a ${esc(keyName(s, voted))}` : "Se vuelve a votar"}</h3><p class="muted">Solo entre las empatadas. Nadie se vota a sí misma.</p><div class="hub-grid">${everyone.map((k, i) => `<button class="hub-q ${voted === k ? "on" : ""}" style="--i:${i}" data-miss="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span></button>`).join("")}</div>`,
+    () => document.querySelectorAll<HTMLElement>("[data-miss]").forEach((b) => (b.onclick = () => room.submit({ pick: b.dataset.miss! }))));
   return watch(s, "stage", () => {
     const L: [string, string][] = [["host", "¡Reinas, bienvenidas al reencuentro! Esta noche vuelven todas las de la temporada."], ["judge", "Ha habido de todo: risas, lágrimas, alguna peluca por los aires..."]];
     if (out.length) L.push(["host", `${keyName(s, pickOut(0))}, ¿qué te llevas de esta temporada?`], ["ambrossi", "Yo me quedo con los Untucked. Ahí es donde de verdad se os conoce."]);
@@ -781,7 +785,8 @@ function finalistas(s: RoomState) {
   const miss = s.miss?.key;
   const se = (W.seasonById?.(s.season) || {}).name || "esta temporada";
   return watch(s, "stage", () => [
-    ...(miss ? [["host", `La Miss Simpatía de esta temporada es... ¡${keyName(s, miss)}!`] as [string, string], ["judge", `${s.miss!.votes[miss]} ${s.miss!.votes[miss] === 1 ? "voto" : "votos"}. Os queréis mucho, aunque a veces no lo pareciera.`] as [string, string]] : []),
+    ...(s.miss?.nota ? [["host", s.miss.nota] as [string, string]] : []),
+    ...(miss ? [["host", s.miss!.keys ? `Las Miss Simpatía de esta temporada son... ¡${names(s, s.miss!.keys)}!` : `La Miss Simpatía de esta temporada es... ¡${keyName(s, miss)}!`] as [string, string], ["judge", `${s.miss!.votes[miss]} ${s.miss!.votes[miss] === 1 ? "voto" : "votos"}${s.miss!.keys ? " cada una" : ""}. Os queréis mucho, aunque a veces no lo pareciera.`] as [string, string]] : []),
     ["host", `Y ahora, lo que estabais esperando. ${names(s, fin)}... ¡sois las finalistas de ${se}!`],
     ["judge", "Habéis llegado hasta aquí semana a semana. Ahora solo queda una cosa: la corona."],
     ["host", `¿Y cómo será esta final? Este año es... ${F.icon} ¡${F.n}!`],
@@ -818,7 +823,8 @@ function coronaLines(s: RoomState): [string, string][] {
   if (s.vote?.tally) {
     const t = s.vote.tally;
     L.push(["host", `Las eliminadas han votado. ${keyName(s, s.vote.a)}: ${t[s.vote.a]} ${t[s.vote.a] === 1 ? "voto" : "votos"}. ${keyName(s, s.vote.b)}: ${t[s.vote.b]} ${t[s.vote.b] === 1 ? "voto" : "votos"}.`]);
-    if (s.vote.tie) L.push(["host", "Empate. Y como aquí nadie elige a dedo, la corona se ha decidido en el escenario, con un lip sync."]);
+    if (s.vote.revote && s.vote.prev) L.splice(L.length - 1, 0, ["host", `En la primera votación hubo empate, así que se volvió a votar.`]);
+    if (s.vote.shared) L.push(["host", "¡Empate! Y esta vez, Supremme lo tiene claro: la corona se comparte."]);
   }
   const qr = s.quadResult;
   if (qr) {
@@ -833,8 +839,9 @@ function coronaLines(s: RoomState): [string, string][] {
       L.push(["host", `${nm(o[o.length - 1])}, lo siento, esta noche te quedas fuera.`], ["host", o.length > 3 ? `${names(s, o.slice(1, -1))}: sois las subcampeonas de esta temporada.` : `${nm(o[1])}, eres la subcampeona de esta temporada.`]);
     } else L.push(["host", "Esta noche no hay puestos: solo hay una corona."]);
   } else if (runnerK) L.push(["host", `${keyName(s, runnerK)}, has hecho una temporada increíble y deberías estar muy orgullosa.`]);
-  L.push(["host", `Pero la ganadora de esta temporada... la nueva reina de Drag Race España es... ¡${champ}!`], ["ambrossi", "¡Que le pongan la corona y el cetro!"], ["judge", "Larga vida a la reina."]);
-  if (s.miss) L.push(["calvo", `Y no nos olvidamos de nuestra Miss Simpatía, ${keyName(s, s.miss.key)}. ¡Un aplauso!`]);
+  if (s.champion2) L.push(["host", `Las nuevas reinas de Drag Race España son... ¡${keyName(s, s.champion!)} y ${keyName(s, s.champion2)}!`], ["ambrossi", "¡Que traigan dos coronas y dos cetros!"], ["judge", "Larga vida a las reinas."]);
+  else L.push(["host", `Pero la ganadora de esta temporada... la nueva reina de Drag Race España es... ¡${champ}!`], ["ambrossi", "¡Que le pongan la corona y el cetro!"], ["judge", "Larga vida a la reina."]);
+  if (s.miss) L.push(["calvo", s.miss.keys ? `Y no nos olvidamos de nuestras Miss Simpatía, ${names(s, s.miss.keys)}. ¡Un aplauso!` : `Y no nos olvidamos de nuestra Miss Simpatía, ${keyName(s, s.miss.key)}. ¡Un aplauso!`]);
   return L;
 }
 let crownShown = false;
