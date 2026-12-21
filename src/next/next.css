@@ -518,6 +518,7 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
   .nx-mode .ms-kicker { font-size: 11px; letter-spacing: 2px; }
   .nx-mode .ms-copy { width: 76%; height: 100%; box-sizing: border-box; padding: 26px 0 20px 24px; gap: 6px; }
   .nx-mode .ms-name { font-size: clamp(26px, 4.6vh, 38px); }
+  .nx-mode.s-mp .ms-name { font-size: min(clamp(26px, 4.6vh, 38px), 6.8vw); }
   .nx-mode .ms-desc { font-size: 14px; max-width: 82%; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .nx-mode .ms-ctas { margin-top: auto; }
   .nx-mode .ms-cta.alt { background: rgba(59, 13, 79, .72); }
