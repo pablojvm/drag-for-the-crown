@@ -126,6 +126,8 @@ export interface RoomState {
   v: number;
   code: string;
   host: string;
+  /** Jugadoras con la conexión cortada (las pone el servidor; se les guarda el sitio un rato). */
+  away?: string[];
   season: string;
   ritmo: Ritmo;
   fmt?: Formato;

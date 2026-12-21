@@ -35,6 +35,8 @@ export class Sala extends Room {
   who = new Map<string, string>();
   secrets = new Map<string, string>();
   hostGone = 0;
+  /** Jugadoras con la conexión cortada (se les guarda el sitio, pero no cuentan como presentes). */
+  dropped = new Set<string>();
   /** Escala de tiempos (solo pruebas: MP_FAST=4 divide todos los relojes entre 4). */
   fast = Number(process.env.MP_FAST || 1);
 
@@ -79,21 +81,33 @@ export class Sala extends Room {
         if (custom) this.s = { ...this.s, custom };
       }
     } else this.set(applyOp(this.s, o.id, { t: "join", name: o.name, joined: o.joined }, now, this.engine));
+    this.setAway(o.id, false);
     this.sendState(c);
   }
 
   async onDrop(c: Client) {
     // Se ha cortado sin querer: se le guarda el sitio un rato
-    try { await this.allowReconnection(c, 60); } catch { this.gone(c); }
+    const id = this.who.get(c.sessionId);
+    if (id) this.setAway(id, true);
+    try { await this.allowReconnection(c, 60); if (id) this.setAway(id, false); } catch { this.gone(c); }
+  }
+  /** Marca (o desmarca) a una jugadora como desconectada para que todas lo vean enseguida. */
+  private setAway(id: string, away: boolean) {
+    if (away) this.dropped.add(id); else this.dropped.delete(id);
+    if (!this.s) return;
+    const cur = this.s.away || [];
+    if (cur.includes(id) === away) return;
+    this.set({ ...this.s, away: away ? [...cur, id] : cur.filter((x) => x !== id), v: this.s.v + 1 });
   }
   onLeave(c: Client) { this.gone(c); }
   private gone(c: Client) {
     const id = this.who.get(c.sessionId);
     this.who.delete(c.sessionId);
+    if (id && ![...this.who.values()].includes(id)) this.setAway(id, false);
     if (id && this.s && this.s.phase === "lobby" && ![...this.who.values()].includes(id)) this.set(applyOp(this.s, id, { t: "leave" }, Date.now(), this.engine));
   }
 
-  private present() { return new Set(this.who.values()); }
+  private present() { return new Set([...this.who.values()].filter((id) => !this.dropped.has(id))); }
   private apply(c: Client, op: Op) {
     const from = this.who.get(c.sessionId);
     if (!from || !this.s) return;

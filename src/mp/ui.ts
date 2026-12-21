@@ -452,7 +452,7 @@ function watch(s: RoomState, set: string, build: () => [string, string][], card:
   const { lines, i } = s.script;
   const ctl = room.isHost
     ? `<button class="btn btn-primary mp-next" id="mp-next">${i < lines.length ? "Seguir ▸" : "Continuar ▸"}</button>`
-    : `<p class="mp-follow">👑 ${esc(hostName(s))} lleva el ritmo</p>`;
+    : `<p class="mp-follow">${s.away?.includes(s.host) ? `📡 ${esc(hostName(s))} se ha desconectado` : `👑 ${esc(hostName(s))} lleva el ritmo`}</p>`;
   if (i < lines.length) {
     const [who, txt] = lines[i];
     if (who.startsWith("@")) {
