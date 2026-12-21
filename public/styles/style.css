@@ -3604,3 +3604,14 @@ body.portrait .roscon { transform: scale(.9); }
 .ap-head > div:first-child { flex: 1 1 100%; }
 .ap-trs { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; }
 .ap-trs:empty { display: none; }
+
+/* Aviso único (préstamo de producción): una sola tarjeta, con el texto entero y en una esquina libre
+   (abajo a la izquierda; en vertical, abajo y centrada) para no tapar sonido, cabecera ni «Siguiente pasarela» */
+#toasts:has(.toast-solo) { top: auto !important; bottom: 8px !important; left: 10px !important; right: auto !important; transform: none !important; align-items: flex-start !important; width: auto; max-width: min(440px, 60vw); }
+#toasts .toast-solo { max-width: 100% !important; padding: 8px 14px !important; border-radius: 14px !important; white-space: normal !important; flex-direction: column !important; align-items: flex-start !important; overflow: visible; }
+#toasts .toast-solo b { font-size: 13px !important; white-space: normal; overflow: visible; text-overflow: clip; }
+#toasts .toast-solo span { font-size: 12px !important; white-space: normal; overflow: visible; text-overflow: clip; }
+body.portrait #toasts:has(.toast-solo) { top: auto !important; bottom: 8px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; align-items: center !important; max-width: 94vw; width: max-content; }
+body.portrait #toasts .toast-solo:nth-last-child(n+2) { display: none; }
+body.portrait #toasts .toast.toast-solo { max-width: 94vw !important; flex-direction: column !important; align-items: flex-start !important; white-space: normal !important; border-radius: 14px !important; padding: 8px 14px !important; }
+body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { flex: 0 0 auto; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; }

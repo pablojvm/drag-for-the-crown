@@ -457,7 +457,7 @@
       const pool = rvT ? ARMARIO.look.filter((x) => x.rv && !Closet.has(x.id) && !tk.has(x.id)) : ARMARIO[tab].filter((x) => !isHecho(x) && !Closet.has(x.id) && !tk.has(x.id) && statOf(x)[0] <= 2 && (tab !== "look" || !x.rv));
       const it = pick1(pool.length ? pool : ARMARIO[tab].filter((x) => !isHecho(x) && !Closet.has(x.id) && !tk.has(x.id) && (!rvT || x.rv)));
       if (!it) return;
-      Toast.show("🔁 Préstamo de producción", `${it.n}: básico y sin gastar, pero puntúa poco`);
+      Toast.show("🔁 Préstamo de producción", `${it.n}: básico y sin gastar, pero puntúa poco`, { solo: true });
       pick(tab, it, true);
     });
     // El taller crea looks nuevos: al volver se rehacen las rejillas
