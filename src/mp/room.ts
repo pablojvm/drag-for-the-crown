@@ -149,7 +149,7 @@ export class Room {
   private fail(e: unknown) {
     const m = String((e as Error)?.message || e || "");
     if (/not found|no rooms|not exist/i.test(m)) liveSet(null);
-    this.onFail(/ya está/.test(m) ? "Esa jugadora ya está en la sala." : /not found|no rooms|locked|full/i.test(m) ? "No existe esa sala o está llena." : `No se ha podido conectar con la sala.${m ? ` (${m.slice(0, 80)})` : ""}`);
+    this.onFail(/ya está/.test(m) ? "Esa jugadora ya está en la sala." : /not found|no rooms|locked|full/i.test(m) ? "No existe esa sala o está llena." : /failed to fetch|network|load failed/i.test(m) ? "No se ha podido conectar con el servidor de salas (puede estar arrancando o actualizándose). Espera un minuto y vuelve a intentarlo." : `No se ha podido conectar con la sala.${m ? ` (${m.slice(0, 80)})` : ""}`);
   }
 
   // ------------------------------ Sin servidor ------------------------------
@@ -305,8 +305,12 @@ export class Room {
     return serverUp(this.onWait).then(async (up) => {
       if (up) {
         try { await this.serverJoin({ name }, code); return; } catch (e) {
-          if (!/not found|no rooms|not exist|locked/i.test(String((e as Error)?.message))) return this.fail(e);
+          // Si la sala no está (o el servidor donde estaba no responde: «Failed to fetch»), se reabre la guardada
+          if (!/not found|no rooms|not exist|locked|fetch|network|load failed|timeout|ECONN/i.test(String((e as Error)?.message))) return this.fail(e);
         }
+        // (si el fallo fue de red, puede que el servidor se esté reiniciando: se vuelve a comprobar antes de reabrir)
+        alive = null;
+        if (!(await serverUp(this.onWait))) return this.fail(new Error("El servidor de salas no responde: espera un minuto y vuelve a pulsar «Continuar»."));
         return this.resume(saved, myOldId, sig);
       }
       // Sin servidor: se escucha el canal un momento; si nadie responde con la sala, se reabre aquí
