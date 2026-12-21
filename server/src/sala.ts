@@ -30,7 +30,8 @@ export class Sala extends Room {
   maxClients = 16;
   s: RoomState | null = null;
   content: Content = {};
-  engine = coreEngine(() => this.content);
+  // Las drags de los perfiles vienen del estado de la sala (las trae cada jugadora en el lobby)
+  engine = coreEngine(() => ({ ...this.content, drags: this.s?.drags }));
   /** sessionId de Colyseus → id de jugadora. */
   who = new Map<string, string>();
   secrets = new Map<string, string>();

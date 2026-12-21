@@ -3,9 +3,10 @@ import { corazonesTxt } from "../core/dinamicas";
 import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
+import { attrsDeTipo } from "./engine-core";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato } from "./model";
+import { mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -28,6 +29,58 @@ const engine = (): Engine => ({
   minis: () => api().minis(),
   miniScore: (q, id) => api().miniScore(q, id),
 });
+// ------------------------------ Drags de los perfiles ------------------------------
+// Tu drag (la de tu perfil) y las de tus amigas que ya tiene cargadas el juego
+const myDragId = (): string => { const p = W.DFTC_PERFIL?.local?.(); return p ? `perfil-${p.username}` : ""; };
+const isDrag = (id: string) => /^perfil-/.test(id);
+const dragInfo = (id: string): DragInfo | null => {
+  const q = ((W.Perfil?.drags?.() || []) as any[]).find((x) => x.id === id);
+  if (!q || !q.habilidades) return null;
+  return { name: q.name, h: q.habilidades, color: q.drag?.color || "#e0458f", modelo: q.drag?.modelo || 0, frase: q.quote || "", estilo: q.drag?.estilo || "", ciudad: q.drag?.ciudad || "", uid: q.drag?.uid || "" };
+};
+const dragsSeen = new Map<string, string>();
+// Las drags que hay en la sala se cargan en el juego (para verlas y, si lleva la sala un navegador, para jugarlas)
+function syncDrags(s: RoomState) {
+  if (!W.Perfil || !s.drags) return;
+  Object.entries(s.drags).forEach(([id, d]) => {
+    const k = JSON.stringify(d);
+    if (dragsSeen.get(id) === k) return;
+    dragsSeen.set(id, k);
+    if (id === myDragId()) return; // la tuya ya está (con tus datos)
+    W.Perfil.registrarDrag({ user_id: d.uid || "", username: id.slice(7), drag_name: d.name, frase: d.frase, estilo: d.estilo, ciudad: d.ciudad, color: d.color, modelo: d.modelo, habilidades: d.h }, false);
+  });
+}
+// Lo que se ha jugado cada semana (para que tu drag suba lo que ha trabajado)
+function apuntaReto(s: RoomState) {
+  if (!s.reto || !s.ep || s.phase === "lobby") return;
+  const k = `dftc-mp-tipos:${s.code}`;
+  const m = W.store?.get(k, {}) || {};
+  if (m[s.ep] !== s.reto.tipo) { m[s.ep] = s.reto.tipo; W.store?.set(k, m); }
+}
+// Al acabar: tu drag sube (como en el modo historia) y, si llevas la sala, las drags de amigas que hacían de rival reciben su aviso
+function perfilFin(s: RoomState) {
+  if (!W.Perfil || s.season !== CUSTOM) return;
+  const mine = pkey(room.me);
+  const me = s.players.find((p) => p.id === room.me);
+  if (me?.queen && me.queen === myDragId()) {
+    const tipos = W.store?.get(`dftc-mp-tipos:${s.code}`, {}) || {};
+    const subidas: string[] = [];
+    const tr = (s.track[mine] || {}) as Record<string, string>;
+    const pasos = Object.entries(tr).map(([ep, lab]) => W.Perfil.crecerDrag({ etiqueta: lab, attrsReto: tipos[ep] ? attrsDeTipo(tipos[ep]) : [] }));
+    Object.values(tr).filter((l) => l === "BTM2" || l === "BTM3").forEach(() => pasos.push(W.Perfil.crecerDrag({ lipsyncGanado: true })));
+    Promise.all(pasos).then((r) => { r.forEach((x: string[]) => subidas.push(...x)); if (subidas.length) W.Toast?.show(`💪 ${Q(me.queen!).name} ha mejorado`, [...new Set(subidas)].map((k) => W.DFTC?.ATTR_NAMES?.[k] || k).join(", ")); });
+  }
+  if (room.isHost && s.drags) {
+    const st = standings(s);
+    const out = Object.keys(s.drags).filter((id) => !s.players.some((p) => p.queen === id)).map((id) => {
+      const labels = Object.values(s.track[pkey(id)] || s.track[id] || {}) as string[];
+      const row = st.find((x) => x.key === id || idOf(x.key) === id);
+      return { id, puesto: row?.place || "", wins: labels.filter((l) => l === "WIN" || l === "BWIN").length, corona: s.champion === id || s.champion2 === id || labels.includes("WINNER"), labels };
+    });
+    if (out.length) W.Perfil.avisarRivales("Partida personalizada del multijugador", out);
+  }
+}
+
 // Reparto de la sala: el de la temporada o, en la personalizada, las jugadoras + las rivales elegidas (o al azar al empezar)
 const CUSTOM = "custom";
 const castOfRoom = (s: RoomState): string[] => {
@@ -530,6 +583,8 @@ const vivas = (s: RoomState) => { const v = brVisibles(s); return aliveKeys(s).f
 // La clave con la que se apunta lo que se está jugando (la Lalaparuza va por rondas)
 const playingPhase = (s: RoomState): string => (s.phase === "lalaparuza" ? `lalaparuza${s.lala?.round ?? 0}` : s.phase);
 function render(s0: RoomState) {
+  syncDrags(s0);
+  apuntaReto(s0);
   const s = brView(s0);
   repAsk(s);
   header(s);
@@ -1458,7 +1513,7 @@ function queenDetails(s: RoomState, id: string) {
       <span class="details-portrait" style="background-image:url('${q.photo}')"></span>
       <div class="details-main">
         <h3>${esc(q.name)}</h3>
-        <p class="det-place">${taken ? `🎮 La juega <b>${esc(taken.name)}</b>${taken.id === room.me ? " (tú)" : ""}` : "🤖 Si nadie la coge, la juega el juego"}</p>
+        <p class="det-place">${taken ? `🎮 La juega <b>${esc(taken.name)}</b>${taken.id === room.me ? " (tú)" : ""}` : isDrag(id) && id !== myDragId() ? "💄 La drag de una amiga: va de rival" : "🤖 Si nadie la coge, la juega el juego"}</p>
         ${q.quote ? `<p class="det-quote">“${esc(q.quote)}”</p>` : ""}
         <div class="mp-stats">${stats}${P && P.fort ? `<p class="wallet-line">${P.fort.icon} Fortaleza: <b>${esc(P.fort.n)}</b> · ${esc(P.fort.d)}</p>` : ""}</div>
       </div>
@@ -1472,7 +1527,9 @@ function lobby(s: RoomState) {
   const myWinIds = new Set<string>(s.fmt === "winners" ? (api().myWinners() as { id: string }[]).map((x) => x.id) : []);
   // All Winners: como en el modo normal, solo salen ganadoras: las tuyas (para elegir), las de siempre y las que ya han cogido
   const canonAW = s.fmt === "winners" ? (api().canonWinnersOf() as { id: string; season: string }[]) : [];
-  const allQ = custom ? (api().allQueens() as { id: string; season: string }[]) : castOf(s.season).map((id) => ({ id, season: s.season }));
+  // Personalizada: primero las drags (la tuya, las de tus amigas y las que han traído a la sala)
+  const dragsQ = custom && s.fmt !== "winners" ? [...new Set([myDragId(), ...((W.Perfil?.drags?.() || []) as any[]).map((q) => q.id), ...Object.keys(s.drags || {})])].filter((id) => id && (s.drags?.[id] || dragInfo(id))).map((id) => ({ id, season: "perfiles" })) : [];
+  const allQ = custom ? [...dragsQ, ...(api().allQueens() as { id: string; season: string }[])] : castOf(s.season).map((id) => ({ id, season: s.season }));
   const all = s.fmt === "winners"
     ? [...new Map([...(api().myWinners() as { id: string }[]).map((x) => x.id), ...canonAW.map((x) => x.id), ...s.players.map((p) => p.queen).filter(Boolean) as string[], ...(s.custom?.rivals || [])].map((id) => [id, allQ.find((q) => q.id === id) || { id, season: "" }])).values()]
     : allQ;
@@ -1494,8 +1551,9 @@ function lobby(s: RoomState) {
   const AWr = s.fmt === "winners";
   const myW = new Map<string, string>(AWr ? (api().myWinners() as { id: string; season: string }[]).map((x) => [x.id, x.season]) : []);
   // Cartas: solo puedes presentarte con reinas de las que tienes carta (las rivales salen igual)
-  const sinCarta = (id: string) => !!W.Cartas && !W.Cartas.tiene(id);
-  const canPick = (id: string) => (!AWr || myW.has(id)) && !sinCarta(id);
+  const sinCarta = (id: string) => !isDrag(id) && !!W.Cartas && !W.Cartas.tiene(id);
+  // Drags: solo te presentas con la tuya (las de tus amigas, de rivales)
+  const canPick = (id: string) => (isDrag(id) ? id === myDragId() : (!AWr || myW.has(id)) && !sinCarta(id));
   const card = (id: string, mode: "pick" | "rival") => {
     const t = taken.get(id);
     const other = t && t.id !== room.me;
@@ -1513,7 +1571,7 @@ function lobby(s: RoomState) {
     <h4>${mine?.queen ? "Tu reina: " + esc(Q(mine.queen).name) : "Elige tu reina"}</h4>
     ${!mine?.queen && W.Cartas ? `<p class="muted">🃏 Puedes presentarte con las reinas de las que tienes carta (con sus mejoras). Las demás las juega el juego.${W.Cartas.pendientes() ? ` <button class="btn btn-primary small-btn" id="mp-sobres">🎁 Abrir mis sobres (${W.Cartas.pendientes()})</button>` : ""}</p>` : ""}
     ${AWr ? `<p class="${myW.size ? "gold" : "twist-note"}">${myW.size ? `👑 All Winners: solo puedes presentarte con una de tus ganadoras (${esc([...myW.keys()].map((id) => Q(id).name).join(", "))}).` : "👑 All Winners: aún no has ganado ninguna temporada. Gana una en el modo historia para presentarte con tu ganadora."}</p>` : ""}
-    ${custom && !AWr ? `<div class="mp-filter" role="tablist">${["all", ...seasonsIn].map((k) => `<button type="button" class="chip ${k === lobbyFilter ? "on" : ""}" data-fil="${k}">${k === "all" ? "Todas" : esc(W.seasonById(k)?.name || k)}</button>`).join("")}</div>` : ""}
+    ${custom && !AWr ? `<div class="mp-filter" role="tablist">${["all", ...seasonsIn].map((k) => `<button type="button" class="chip ${k === lobbyFilter ? "on" : ""}" data-fil="${k}">${k === "all" ? "Todas" : k === "perfiles" ? "💄 Drags" : esc(W.seasonById(k)?.name || k)}</button>`).join("")}</div>` : ""}
     <div class="mp-select">
       <div class="mp-qgrid ${compact ? "compact" : ""}">${shown.map((x) => card(x.id, "pick")).join("")}</div>
       <div class="mp-qdet" aria-live="polite">${queenDetails(s, lobbyFocus)}</div>
@@ -1528,12 +1586,14 @@ function lobby(s: RoomState) {
     // Sin cartas todavía: los sobres se abren aquí mismo y se vuelve a la sala
     const sb = $("#mp-sobres");
     if (sb) sb.onclick = () => W.Cartas.abrirSobres(() => { const st = room.state; if (st) lobby(st); });
+    // Una drag de rival: su ficha va con ella a la sala
+    const traeDrag = (id: string) => { if (!isDrag(id)) return; const d = dragInfo(id) || s.drags?.[id]; if (d) room.drag(id, d, id === myDragId()); };
     // Clic: ver su ficha y, si está libre, elegirla (como en el modo normal)
     document.querySelectorAll<HTMLButtonElement>(".mp-qgrid .queen-card[data-q]").forEach((b) => (b.onclick = () => {
       const id = b.dataset.q!;
       lobbyFocus = id;
       const t = taken.get(id);
-      if ((!t || t.id === room.me) && !rivals.includes(id) && canPick(id)) room.pick(id);
+      if ((!t || t.id === room.me) && !rivals.includes(id) && canPick(id)) { traeDrag(id); room.pick(id); }
       const st = room.state;
       if (st) lobby(st);
     }));
@@ -1545,10 +1605,10 @@ function lobby(s: RoomState) {
     }));
     document.querySelectorAll<HTMLButtonElement>("[data-fil]").forEach((b) => (b.onclick = () => { lobbyFilter = b.dataset.fil!; const st = room.state; if (st) lobby(st); }));
     const add = $("#mp-addrival");
-    if (add && cfg) add.onclick = () => room.setCustom({ ...cfg, rivals: [...rivals, lobbyFocus] });
+    if (add && cfg) add.onclick = () => { traeDrag(lobbyFocus); room.setCustom({ ...cfg, rivals: [...rivals, lobbyFocus] }); };
     const fill = $("#mp-fillrival");
     if (fill && cfg) fill.onclick = () => {
-      const pool = cast.filter((q) => !taken.has(q) && !rivals.includes(q)).sort(() => Math.random() - 0.5);
+      const pool = cast.filter((q) => !isDrag(q) && !taken.has(q) && !rivals.includes(q)).sort(() => Math.random() - 0.5);
       room.setCustom({ ...cfg, rivals: [...rivals, ...pool.slice(0, need - rivals.length)] });
     };
     $("#mp-exit")!.onclick = exit;
@@ -1560,7 +1620,7 @@ function lobby(s: RoomState) {
       // All Winners: las rivales, ganadoras de verdad (y si no llegan, el resto)
       const ganadoras = new Set<string>(s.fmt === "winners" ? api().canonWinners() : []);
       const base = s.fmt === "winners" ? [...new Set([...cast, ...allQ.map((q) => q.id)])] : cast;
-      const pool = base.filter((q) => !mineQ.includes(q) && !rivals.includes(q)).sort(() => Math.random() - 0.5).sort((a, b) => (ganadoras.has(b) ? 1 : 0) - (ganadoras.has(a) ? 1 : 0));
+      const pool = base.filter((q) => !isDrag(q) && !mineQ.includes(q) && !rivals.includes(q)).sort(() => Math.random() - 0.5).sort((a, b) => (ganadoras.has(b) ? 1 : 0) - (ganadoras.has(a) ? 1 : 0));
       const rv = cfg?.pick === "elegidas" ? rivals : [...rivals, ...pool].slice(0, need);
       room.start([...mineQ, ...rv]);
     };
@@ -1587,6 +1647,7 @@ function payout(s: RoomState | null) {
   const labs = Object.values(s.track[mine] || {}) as string[];
   const n = 60 + labs.reduce((a, l) => a + (PAY[l] || 0), 0);
   W.store?.set(key, n);
+  try { perfilFin(s); } catch (e) { console.warn("perfil", e); }
   const won = s.champion === mine || s.champion2 === mine;
   // Tu historial en el multijugador (se guarda de una partida a otra)
   const r = mpRecord();
@@ -1669,3 +1730,18 @@ document.addEventListener("click", (e) => {
 });
 // Desde el motor nuevo se llega con ?mp: se abre directamente la sala
 if (new URLSearchParams(location.search).has("mp")) window.addEventListener("load", () => setTimeout(() => openMultiplayer(), 600));
+// Perfiles: invitar a una amiga a tu sala (el código de la sala abierta) y entrar en la sala a la que te invitan
+W.DFTC_MP = {
+  code: () => (room.state && room.state.phase === "lobby" ? room.state.code : null),
+  join: (code: string) => {
+    // Como al pulsar «Multijugador» en el menú (el primer clic centra la tarjeta del carrusel, el segundo entra)
+    const mp = $("#btn-mp");
+    mp?.click();
+    setTimeout(() => { if (!$("#mp-code")) mp?.click(); }, 400);
+    const go = (n: number) => setTimeout(() => {
+      const inp = $("#mp-code") as HTMLInputElement | null, btn = $("#mp-join");
+      if (inp && btn) { inp.value = String(code || "").toUpperCase(); btn.click(); } else if (n < 10) go(n + 1);
+    }, 300);
+    go(0);
+  },
+};

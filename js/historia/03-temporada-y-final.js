@@ -864,6 +864,34 @@
     $("#story-scores").addEventListener("click", () => { UI.scoresTab("story"); UI.show("scores"); });
     $("#story-track").addEventListener("click", () => showTrack(() => { body().innerHTML = S.endHTML; theEndRebind(q, s); }, "Volver"));
   }
+  // Perfiles: tu drag sube lo que ha trabajado y las drags de tus amigas reciben su aviso (y su premio)
+  function perfilFin(place) {
+    if (typeof Perfil === "undefined" || S.perfilHecho) return;
+    S.perfilHecho = true;
+    try {
+      const subidas = [];
+      if (S.queen.drag && S.queen.drag.mia) {
+        Object.entries(S.track.me || {}).forEach(([ep, lab]) => {
+          const R = RETOS[(S.epTipos || {})[ep]];
+          Perfil.crecerDrag({ etiqueta: lab, attrsReto: (R && R.attrs) || [] }).then((x) => subidas.push(...x));
+        });
+        for (let i = 0; i < (S.lipsyncs || 0); i++) Perfil.crecerDrag({ lipsyncGanado: true }).then((x) => subidas.push(...x));
+        setTimeout(() => {
+          if (subidas.length) Toast.show(`💪 ${S.queen.name} ha mejorado`, [...new Set(subidas)].map((k) => DFTC.ATTR_NAMES[k] || k).join(", "));
+        }, 400);
+      }
+      const N = S.season.cast.length;
+      const out = [...S.rivals, ...S.out].filter((q, i, a) => q.drag && !q.drag.mia && a.indexOf(q) === i).map((q) => {
+        const labels = Object.values(S.track[q.id] || {});
+        const i = S.out.indexOf(q);
+        const corona = labels.includes("WINNER");
+        const puesto = corona ? "1ª" : labels.includes("RUNNER-UP") ? "2ª" : i >= 0 ? `${N - (S.out.length - 1 - i)}ª` : place === 1 ? "2ª" : "sin eliminar";
+        return { id: q.id, puesto, wins: labels.filter((l) => l === "WIN" || l === "BWIN").length, corona, labels };
+      });
+      if (out.length) Perfil.avisarRivales(S.season.name, out);
+      setTimeout(() => Perfil.refrescarPublico(), 800);
+    } catch (e) { console.warn("perfil", e); }
+  }
   function theEnd(won, rival, forCrown, reason, forcedPlace) {
     const place = forcedPlace || (won ? 1 : forCrown ? 2 : S.rivals.length + 1);
     S.finished = true;
@@ -889,6 +917,7 @@
       ppe: myPPE(),
       winsT: Object.values(S.track.me || {}).filter((l) => l === "WIN").length,
     };
+    perfilFin(place);
     // La reina que reina ahora en esta temporada: la ganadora de tu última partida
     {
       const fe2 = Object.keys(S.epNames).map(Number).sort((a, b) => b - a)[0];

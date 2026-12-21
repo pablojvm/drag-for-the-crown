@@ -370,6 +370,7 @@
   function setReto() {
     const tipo = pickReto();
     S.epNames[S.ep] = EP_SHORT[tipo] || "Reto";
+    (S.epTipos = S.epTipos || {})[S.ep] = tipo; // para que tu drag suba lo que ha trabajado
     S.curTipo = tipo;
     S.curEpTipo = S.ep;
     // Los grupos de la semana pasada ya no valen (los de esta se forman después del taller)

@@ -955,7 +955,8 @@
   // ===========================================================================
   // Habilidades (2-10): salen de las estadísticas de la reina, con su toque propio (src/core/reinas.ts)
   const ATTR_NAMES = DFTC.ATTR_NAMES;
-  const baseAttrs = (q, st) => DFTC.baseAttrs(q.id, st);
+  // Las drags de los perfiles traen sus habilidades (las repartió su dueña y suben jugando)
+  const baseAttrs = (q, st) => (q.habilidades ? DFTC.perfil.atributosJuego(q.habilidades) : DFTC.baseAttrs(q.id, st));
   const hashN = (str, k) => {
     let h = 7;
     for (const c of str + k) h = (h * 31 + c.charCodeAt(0)) >>> 0;

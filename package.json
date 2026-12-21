@@ -18,6 +18,7 @@
     "e2e:moneda": "SEASON=5 node tools/e2e-historia.mjs http://localhost:4173/",
     "e2e:next": "node tools/e2e-next.mjs http://localhost:4173/",
     "e2e:mp-sala-inexistente": "node tools/e2e-mp-sala-inexistente.mjs http://localhost:4173/ ws://localhost:2599",
+    "e2e:mp-perfiles": "node tools/e2e-mp-perfiles.mjs http://localhost:4173/ ws://localhost:2599",
     "e2e:mp-nueva": "node tools/e2e-mp-nueva.mjs http://localhost:4173/",
     "e2e:grupos": "node tools/e2e-grupos.mjs http://localhost:4173/",
     "e2e:historia-nueva": "node tools/e2e-historia-nueva.mjs http://localhost:4173/",

@@ -199,6 +199,8 @@ function allWinnersCast() {
   return Object.values(o).some((x) => x.how === "win") ? Object.keys(o) : [];
 }
 const ALL_QUEEN_IDS = () => [...new Set(TEMPORADAS_ES.flatMap((t) => t.cast || []))];
+// «All Stars a tu gusto»: también tu drag y las de tus amigas (nunca en las temporadas reales)
+const CUSTOM_IDS = () => [...ALL_QUEEN_IDS(), ...QUEENS.filter((q) => q.drag).map((q) => q.id)];
 // All Stars por brackets: tu reina (de cualquier temporada) y 17 rivales al azar, primero las que no tienen corona
 function bracketsCastFor(mine) {
   const corona = new Set(TEMPORADAS_ES.filter((t) => !t.enEmision && t.cast.length > 1).map((t) => t.cast[t.cast.length - 1]));
@@ -216,7 +218,7 @@ function bracketsCastSaved() {
   return c.length === 18 ? c : [];
 }
 function specialSeasons() {
-  const custom = (store.get("dftc-custom-cast", []) || []).filter((id) => ALL_QUEEN_IDS().includes(id)).slice(0, 14);
+  const custom = (store.get("dftc-custom-cast", []) || []).filter((id) => CUSTOM_IDS().includes(id)).slice(0, 14);
   return [
     { franchise: "esas", id: "escustom", name: "All Stars a tu gusto", year: "Tú eliges", cast: custom, special: "custom", index: 2 },
     { franchise: "esas", id: "esbr", name: "All Stars por brackets", year: "Tres grupos", cast: bracketsCastSaved(), special: "brackets", index: 4 },

@@ -2,11 +2,14 @@
 // y el servidor (Colyseus): así las reglas viven en un solo sitio (model.ts) y el servidor no se fía de nadie.
 import { efectoReplica, reaccionDe, cambiarSim, recordar, REPLICAS, FICHAS, type Replica, type JuezId } from "../core/jueces";
 import { NOMBRE_JURADO } from "../core/criticas";
-import { startSeason, applySubmit, setScript, hostNext, proposePause, votePause, advance, resumeRoom, type RoomState, type Engine, type Phase, type Sub, type Player } from "./model";
+import { startSeason, applySubmit, setScript, hostNext, proposePause, votePause, advance, resumeRoom, type RoomState, type Engine, type Phase, type Sub, type Player, type DragInfo } from "./model";
+import { QATTRS } from "../core/reinas";
 
 export type Op =
   | { t: "join"; name: string; joined?: number }
   | { t: "pick"; queen: string }
+  // Personalizada: alguien trae una drag de su perfil (la suya o la de una amiga, para rival)
+  | { t: "drag"; id: string; info: DragInfo; mia?: boolean }
   | { t: "leave" }
   | { t: "submit"; ep: number; phase: Phase; data: Sub }
   | { t: "pausa" }
@@ -52,7 +55,18 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
     case "pick": {
       const q = str(op.queen, 40);
       if (s.phase !== "lobby" || !q || s.players.some((x) => x.queen === q)) return s;
+      if (/^perfil-/.test(q) && (s.season !== "custom" || s.drags?.[q]?.owner !== from)) return s;
       return { ...s, players: s.players.map((x) => (x.id === from ? { ...x, queen: q } : x)), v: s.v + 1 };
+    }
+    case "drag": {
+      const id = str(op.id, 30), info = cleanDrag(op.info);
+      if (s.phase !== "lobby" || s.season !== "custom" || !/^perfil-[a-z0-9_.]{3,20}$/.test(id) || !info) return s;
+      const prev = s.drags?.[id];
+      if (!prev && Object.keys(s.drags || {}).length >= 16) return s;
+      // La de otra jugadora no se pisa; la tuya es tuya (solo tú te presentas con ella)
+      if (prev?.owner && prev.owner !== from) return s;
+      const owner = op.mia ? from : prev?.owner;
+      return { ...s, drags: { ...(s.drags || {}), [id]: { ...info, ...(owner ? { owner } : {}) } }, v: s.v + 1 };
     }
     case "leave":
       return s.phase === "lobby" ? { ...s, players: s.players.filter((x) => x.id !== from), v: s.v + 1 } : s;
@@ -135,6 +149,19 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
 }
 
 /** Partida personalizada: cómo se eligen las rivales, cuántas y cuáles (limpio, por si llega cualquier cosa). */
+/** Lo que trae una drag de perfil, limpio (nombre, habilidades 1-10, color, modelo y poco más). */
+export function cleanDrag(d: unknown): DragInfo | null {
+  if (!d || typeof d !== "object") return null;
+  const o = d as Record<string, any>;
+  const name = str(o.name, 28).replace(/[<>"«»]/g, "").trim();
+  if (name.length < 2 || !o.h || typeof o.h !== "object") return null;
+  const h = Object.fromEntries(QATTRS.map((k) => [k, Math.max(1, Math.min(10, Math.round(Number(o.h[k]) || 1)))]));
+  const color = /^#[0-9a-f]{6}$/i.test(String(o.color)) ? String(o.color) : "#e0458f";
+  const modelo = Math.max(0, Math.min(31, Math.round(Number(o.modelo)) || 0));
+  const opt = (k: string, n: number) => (o[k] ? { [k]: str(o[k], n).replace(/[<>]/g, "") } : {});
+  return { name, h, color, modelo, ...opt("frase", 90), ...opt("estilo", 20), ...opt("ciudad", 30), ...opt("uid", 40) };
+}
+
 export function cleanCustom(c: unknown): RoomState["custom"] | undefined {
   if (!c || typeof c !== "object") return undefined;
   const o = c as Record<string, unknown>;

@@ -2,7 +2,7 @@
 //  · Servidor (Colyseus en Fly.io): el servidor lleva el reloj y aplica las reglas; nadie puede hacer trampas.
 //  · Sin servidor (Supabase Realtime o pestañas del mismo navegador): la anfitriona lleva el reloj y reparte el estado.
 //    Si la anfitriona se cae, la siguiente que entró toma el relevo con el último estado.
-import { newRoom, tick, resumeRoom, type RoomState, type Engine, type Ritmo, type Formato, type Sub, type Player } from "./model";
+import { newRoom, tick, resumeRoom, type RoomState, type Engine, type Ritmo, type Formato, type Sub, type Player, type DragInfo } from "./model";
 import { applyOp, handOver, type Op } from "./ops";
 import { LocalBus, OnlineBus, type Bus } from "./bus";
 
@@ -224,6 +224,8 @@ export class Room {
   repIA(key: string, text: string) { this.do({ t: "repia", key, text }); }
   pjNombres(names: string[]) { this.do({ t: "pjnombres", names }); }
   pick(queen: string) { this.do({ t: "pick", queen }); }
+  /** Personalizada: trae una drag de perfil a la sala (la tuya para jugar o la de una amiga de rival). */
+  drag(id: string, info: DragInfo, mia = false) { this.do({ t: "drag", id, info, mia }); }
   /** Partida personalizada: la anfitriona cambia cómo se eligen las rivales o cuáles. */
   setCustom(c: NonNullable<RoomState["custom"]>) { this.do({ t: "custom", c }); }
   submit(data: Sub) { if (this.state) this.do({ t: "submit", ep: this.state.ep, phase: this.state.phase, data }); }

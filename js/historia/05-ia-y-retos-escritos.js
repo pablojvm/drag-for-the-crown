@@ -209,6 +209,8 @@ Devuelve JSON {"reinas":[{"id":"...","voz":"registro (tranquila, irónica, seca,
     return idsBusy;
   }
   const idTxt = (q) => {
+    // Drag de una amiga de la jugadora: su estilo y su frase mandan
+    if (q.drag && !q.drag.mia) return `${q.name} es una drag creada por una jugadora: estilo ${q.drag.estilo || "propio"}${q.drag.ciudad ? `, de ${q.drag.ciudad}` : ""}${q.quote ? `; su frase de entrada es «${q.quote}»` : ""}. Habla y actúa según ese estilo.`;
     const i = idOf(q);
     return i ? `Identidad de ${q.name}: habla ${i.voz}; drag: ${i.drag}; pasado: ${i.pasado}; quiere ${i.ambicion}; teme ${i.miedo}; con las demás: ${i.trato}.` : "";
   };

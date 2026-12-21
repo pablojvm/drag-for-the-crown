@@ -1,6 +1,7 @@
 // Motor de la sala hecho solo con el núcleo (sin navegador): lo usa el servidor de Colyseus.
 // Los textos de los retos los puede traer quien crea la sala (los mismos que ve en su juego); si no, salen del núcleo.
-import type { Engine, Reto, MiniDef } from "./model";
+import type { Engine, Reto, MiniDef, DragInfo } from "./model";
+import { atributosJuego } from "../core/perfil";
 import { MINIS, miniRival } from "../core/taller";
 import { MAXI, talentoDe } from "../core/maxi";
 import { criticaJurado, NOMBRE_JURADO } from "../core/criticas";
@@ -9,7 +10,7 @@ import { REINAS_ES, queenStats, baseAttrs, pasarelaAttr, QATTRS, type QAttr } fr
 import { tirarDado, notaDe, clamp } from "../core/dado";
 import { BALANCE } from "../core/balance";
 
-export interface Content { retos?: (Reto & { attrs?: QAttr[] })[]; categorias?: { n: string; d: string }[]; repesca?: Reto; names?: Record<string, string>; minis?: MiniDef[] }
+export interface Content { retos?: (Reto & { attrs?: QAttr[] })[]; categorias?: { n: string; d: string }[]; repesca?: Reto; names?: Record<string, string>; minis?: MiniDef[]; /** Las de la sala (las pone el servidor desde el estado, no quien crea la sala) */ drags?: Record<string, DragInfo> }
 
 const MP_RETOS = ["talento", "snatch", "roast", "rusical", "actuacion", "diseno", "makeover", "impro", "talkshow", "branding"];
 const TITULOS: Record<string, string> = { diseno: "Reto de diseño", talkshow: "Talk show: tu propio programa", branding: "Branding: lanza tu propia marca" };
@@ -34,18 +35,23 @@ export function cleanContent(c: unknown): Content {
 const defaultRetos = (): Reto[] =>
   MP_RETOS.map((k) => ({ tipo: k, titulo: MAXI[k]?.titulo || TITULOS[k] || k, desc: "", noRunway: !!MAXI[k]?.noRunway, ...(GRUPOS[k] ? { groups: GRUPOS[k] } : {}) }));
 
+/** Las habilidades que cuenta cada reto (sin los textos propios de una sala). */
+export const attrsDeTipo = (tipo: string): QAttr[] => MAXI[tipo]?.attrs || ATTRS[tipo] || ["carisma"];
+
 export function coreEngine(content: () => Content, rnd: () => number = Math.random): Engine {
   const attrsOfTipo = (tipo: string): QAttr[] => {
     const own = (content().retos?.find((r) => r.tipo === tipo)?.attrs || []).filter((k) => QA.includes(k));
     return own.length ? own : MAXI[tipo]?.attrs || ATTRS[tipo] || ["carisma"];
   };
-  const name = (id: string) => content().names?.[id] || REINAS_ES[id]?.name || id;
-  const power = (id: string) => { const st = queenStats(id); return 40 + (st.speed + st.rate + st.power + st.lives) * 2; };
+  const name = (id: string) => content().names?.[id] || content().drags?.[id]?.name || REINAS_ES[id]?.name || id;
+  // Las drags de los perfiles juegan con sus habilidades (pasadas a la escala de las reinas)
+  const attrsOf = (id: string) => { const d = content().drags?.[id]; return d ? atributosJuego(d.h) : baseAttrs(id, queenStats(id)); };
+  const power = (id: string) => { const d = content().drags?.[id]; if (d) return 40 + atributosJuego(d.h).lipsync * 3; const st = queenStats(id); return 40 + (st.speed + st.rate + st.power + st.lives) * 2; };
   return {
     retos: () => content().retos || defaultRetos(),
     categorias: () => content().categorias || TEMAS_PASARELA.filter((t) => !t.rv).map((t) => ({ n: t.n, d: t.d })),
     rivalScore: (q, tipo) => {
-      const a = baseAttrs(q, queenStats(q));
+      const a = attrsOf(q);
       // En el talent show cada una enseña lo que mejor se le da
       const keys = tipo === "talento" ? talentoDe(a).attrs : attrsOfTipo(tipo);
       const v = keys.reduce((t, k) => t + a[k], 0) / keys.length;
@@ -63,7 +69,7 @@ export function coreEngine(content: () => Content, rnd: () => number = Math.rand
     queenName: name,
     minis: () => content().minis || MINIS.map((m) => ({ id: m.id, titulo: m.titulo, desc: m.desc })),
     miniScore: (q, id) => {
-      const a = baseAttrs(q, queenStats(q));
+      const a = attrsOf(q);
       const m = MINIS.find((x) => x.id === id);
       return miniRival(m ? a[m.attr] : (a.carisma + a.baile + a.moda) / 3, rnd);
     },

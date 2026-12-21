@@ -122,6 +122,9 @@ export interface LzMatch { a: string | null; b: string | null; w?: string; slot?
 export const LALA: Reto = { tipo: "lalaparuza", titulo: "Lalaparuza: el torneo de lip syncs", desc: "Sin taller: duelos de lip sync con todo el reparto. La que gana su duelo se salva y se va al camerino; las que pierden siguen luchando entre ellas. Las dos que pierdan todos sus duelos van al lip sync de eliminación.", noRunway: true };
 export interface Reto { tipo: string; titulo: string; desc: string; noRunway: boolean; cat?: { n: string; d: string }; /** Reto por grupos: de cuántas (2 = parejas). */ groups?: number }
 export interface MiniDef { id: string; titulo: string; desc: string }
+/** Drag de un perfil en la partida personalizada (la de una jugadora o la de una amiga de rival). */
+export interface DragInfo { name: string; h: Record<string, number>; color: string; modelo: number; frase?: string; estilo?: string; ciudad?: string; uid?: string; /** La jugadora de la sala que la ha traído para jugar con ella (las de rival no tienen) */ owner?: string }
+
 export interface RoomState {
   v: number;
   code: string;
@@ -153,6 +156,8 @@ export interface RoomState {
   plan?: PlanEp[];
   /** Reinas de la partida (partida personalizada) y cómo se eligen las rivales. */
   cast?: string[];
+  /** Personalizada: las drags de los perfiles que hay en la sala (por id drag-usuario) */
+  drags?: Record<string, DragInfo>;
   custom?: { pick: "elegidas" | "azar"; size: number; rivals: string[] };
   /** En peligro esta semana (los comodines pueden cambiarlo). */
   bottom?: string[];

@@ -27,12 +27,30 @@ for (const seed of SEEDS) {
   });
   await page.reload();
   await page.waitForTimeout(600);
+  // DRAG=1: «All Stars a tu gusto» con tu drag de perfil y la de una amiga (sin nube: avisos y guardado falsos)
+  if (process.env.DRAG) await page.evaluate(() => {
+    const H = (v) => Object.fromEntries(DFTC.QATTRS.map((k) => [k, v]));
+    const yo = { user_id: "u-me", username: "pablojvm", drag_name: "Paca Garla", frase: "Alguien ha pedido una travesti a domicilio", estilo: "Rara", ciudad: "Granada", color: "#7b3fc4", modelo: 2, habilidades: H(2), ropa: {} };
+    localStorage.setItem("dftc-perfil", JSON.stringify(yo));
+    const N = window.DFTC_PERFIL;
+    Object.defineProperty(N, "disponible", { get: () => true, configurable: true });
+    N.avisar = async (...a) => { (window.__avisos = window.__avisos || []).push(a); return true; };
+    N.actualizar = async (c) => { (window.__act = window.__act || []).push(c); return c; };
+    Perfil.registrarDrag(yo, true);
+    Perfil.registrarDrag({ user_id: "u-bea", username: "bea", drag_name: "Bea Tricia", frase: "Vengo a por todas", estilo: "Glamour", ciudad: "Sevilla", modelo: 1, color: "#1fa3a8", habilidades: H(5) }, false);
+    localStorage.setItem("dftc-custom-cast", JSON.stringify(["perfil-pablojvm", "perfil-bea", ...Object.keys(DFTC.REINAS_ES).slice(0, 6)]));
+  });
   await page.click("#btn-story");
   await page.locator(".franchise-card").nth(FR).click();
-  if (/^\d+$/.test(SE)) await page.locator(".season-card").nth(Number(SE)).click(); else await page.locator(".season-card", { hasText: SE }).click();
+  if (/^\d+$/.test(SE)) await page.locator(".season-card").nth(Number(SE)).click(); else await page.locator(".season-card", { hasText: SE }).first().click();
   // DUO=1/0 antes de empezar: la final (y si la corona es doble) se decide al empezar la temporada
   await page.evaluate((duo) => { if (duo) window.__pjDuo = duo === "1"; }, process.env.DUO || "");
-  if (await page.locator(".cc-q").first().isVisible().catch(() => false)) {
+  if (process.env.DRAG && (await page.locator("#cc-ok").isVisible().catch(() => false))) {
+    await page.locator("#cc-ok").click();
+    await page.waitForTimeout(300);
+    await page.locator("#queen-grid > *", { hasText: "Paca Garla" }).first().click();
+  }
+  else if (await page.locator(".cc-q").first().isVisible().catch(() => false)) {
     await page.locator(".cc-q").first().click();
     if (await page.locator("#cc-me").isVisible().catch(() => false)) await page.locator("#cc-me").click();
     await page.locator("#cc-rnd").click();
@@ -102,6 +120,7 @@ for (const seed of SEEDS) {
   } else {
     // TABLA=1: enseña cómo queda la clasificación final (puesto, reina y última casilla)
     if (process.env.TABLA) console.log(await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("dftc-story-board") || "[]")[0]; const c = JSON.parse(localStorage.getItem("dftc-story-crowns") || "{}"); return (b && b.trackData ? b.trackData.rows.slice(0, 5).map((r) => `  ${r.place} ${r.name} · ${(r.cells[r.cells.length - 1] || {}).t || "-"}`).join("\n") : "  sin tabla") + "\n  coronas: " + JSON.stringify(c[b && b.season] || null) + " · All Winners: " + allSeasons().find((x) => x.id === "esaw").cast.length + " reinas"; }));
+    if (process.env.DRAG) console.log("  drag:", await page.evaluate(() => JSON.stringify({ hab: JSON.parse(localStorage.getItem("dftc-perfil")).habilidades, avisos: (window.__avisos || []).map((a) => [a[1], a[2], a[3]]), act: (window.__act || []).length, b: ((e) => ({ q: e.queen, ls: e.lipsyncs, w: e.winsT, place: e.place, row: ((e.trackData || {}).rows || []).filter((r) => /Paca/.test(r.name)).map((r) => r.cells.map((c) => c.t).join(",")) }))(JSON.parse(localStorage.getItem("dftc-story-board") || "[{}]")[0] || {}) })));
     console.log(`✔ semilla ${seed}${lentos ? ` (${lentos} pantallas lentas: más de 45 s sin cambiar)` : ""}`);
   }
   await ctx.close();

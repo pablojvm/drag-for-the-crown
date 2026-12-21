@@ -18,6 +18,7 @@ const UI = (() => {
     end: $("#screen-end"),
     story: $("#screen-story"),
     cartas: $("#screen-cartas"),
+    perfil: $("#screen-perfil"),
   };
   let mode = "arcade"; // "arcade" | "story"
   const pauseOverlay = $("#overlay-pause");
@@ -245,7 +246,8 @@ const UI = (() => {
     step1();
   }
   function customCastPicker() {
-    const ids = ALL_QUEEN_IDS();
+    // Primero tu drag y las de tus amigas, luego las reinas de verdad
+    const ids = [...CUSTOM_IDS().filter((id) => queenById2(id)?.drag), ...ALL_QUEEN_IDS()];
     let sel = (store.get("dftc-custom-cast", []) || []).filter((id) => ids.includes(id));
     const m = document.createElement("div");
     m.className = "cc-modal";
@@ -254,7 +256,7 @@ const UI = (() => {
       m.innerHTML = `<div class="cc-box">
         <h3>✨ All Stars a tu gusto</h3>
         <p class="muted">Elige entre 5 y 14 reinas. Luego eliges con cuál juegas tú.</p>
-        <div class="cc-grid">${ids.map((id) => { const q = queenById2(id); if (!q) return ""; const on = sel.includes(id); return `<button class="cc-q ${on ? "on" : ""}" data-id="${id}"><i style="background-image:${portraitBg(q)}"></i><span>${esc(q.name)}</span>${on ? `<b>${sel.indexOf(id) + 1}</b>` : ""}</button>`; }).join("")}</div>
+        <div class="cc-grid">${ids.map((id) => { const q = queenById2(id); if (!q) return ""; const on = sel.includes(id); return `<button class="cc-q ${on ? "on" : ""}" data-id="${id}"><i style="background-image:${portraitBg(q)}"></i><span>${esc(q.name)}</span>${q.drag ? `<em class="cc-drag">${q.drag.mia ? "Tu drag" : "Amiga"}</em>` : ""}${on ? `<b>${sel.indexOf(id) + 1}</b>` : ""}</button>`; }).join("")}</div>
         <div class="cc-bar"><span>${sel.length}/14 reinas</span><button class="btn btn-ghost" id="cc-x">Cancelar</button><button class="btn btn-primary" id="cc-ok" ${sel.length >= 5 ? "" : "disabled"}>Formar el reparto</button></div>
       </div>`;
       m.querySelectorAll(".cc-q").forEach((b) => b.addEventListener("click", () => {
@@ -351,7 +353,8 @@ const UI = (() => {
   const lockedAW = (q) => mode === "story" && !!currentSeason && currentSeason.special === "winners" && typeof allWinnersOrigin === "function" && (allWinnersOrigin()[q.id] || {}).how !== "win";
   // Modo historia: juegas con las reinas de las que tienes carta (las rivales salen igual)
   const lockedCard = (q) => mode === "story" && !!currentSeason && currentSeason.special !== "winners" && typeof Cartas !== "undefined" && !Cartas.tiene(q.id);
-  const lockedQueen = (q) => lockedArcade(q) || lockedAW(q) || lockedCard(q);
+  // Drags de perfil: la tuya la juegas tú; las de tus amigas solo van de rivales
+  const lockedQueen = (q) => (q.drag ? !q.drag.mia : lockedArcade(q) || lockedAW(q) || lockedCard(q));
   function unlockNextQueen(season, queenId) {
     const all = store.get("dftc-arcade-queens", {});
     const have = all[season.id] || 1;
@@ -847,6 +850,7 @@ const UI = (() => {
       // Hall of Fame de la versión clásica, desde la portada de la nueva (al volver, se cierra el marco)
       else if (EMBED_MODE === "fama") { scoresTab = "story"; show("scores"); }
       else if (EMBED_MODE === "cartas") Cartas.open();
+      else if (EMBED_MODE === "perfil") Perfil.open();
       else {
         Story.menu(() => show("franchise"));
         const c = $("#story-continue");

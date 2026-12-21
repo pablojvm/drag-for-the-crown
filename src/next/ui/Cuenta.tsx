@@ -42,6 +42,7 @@ export function MenuBar() {
             <span className="nx-tb-t" aria-hidden="true"><b>Cartas</b><small>{falta ? `🎁 ${reloj(falta)}` : "🎁 ¡Sobre listo!"}</small></span>
             {sobres > 0 && <span className="nx-badge" aria-hidden="true">{sobres}</span>}
           </button>
+          <button className="nx-tb nx-wide-only" onClick={() => openHistoria("perfil")}><span className="nx-tb-i" aria-hidden="true">💄</span><span className="nx-tb-t"><b>Perfil</b><small>Tu drag y amigas</small></span></button>
           <button className="nx-tb nx-wide-only" onClick={() => openHistoria("fama")}><span className="nx-tb-i" aria-hidden="true">🏆</span><span className="nx-tb-t"><b>Hall of Fame</b><small>Logros y récords</small></span></button>
           <button className="nx-tb icon nx-wide-only" aria-label="Ajustes" title="Ajustes" onClick={() => toggle("ajustes")}><span className="nx-tb-i" aria-hidden="true">⚙️</span></button>
           <button className="nx-tb icon nx-menu-btn" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "✕" : "☰"}</button>
@@ -49,6 +50,7 @@ export function MenuBar() {
         {menu && (
           <div className="nx-dropdown" role="menu">
             <button role="menuitem" onClick={() => { setMenu(false); setPanel("cuenta"); }}>👤 Tu cuenta</button>
+            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("perfil"); }}>💄 Perfil: tu drag y amigas</button>
             <button role="menuitem" onClick={() => { setMenu(false); openHistoria("cartas"); }}>🃏 Centro de mejoras</button>
             <button role="menuitem" onClick={() => { setMenu(false); openHistoria("fama"); }}>🏆 Hall of Fame y logros</button>
             <button role="menuitem" onClick={() => { setMenu(false); setPanel("ajustes"); }}>⚙️ Ajustes</button>
