@@ -13,3 +13,6 @@ dftc-src.tgz
 vite.config.ts.timestamp-*
 
 .agentes-tmp/
+
+# Auditoría con GPT (paquetes e informes)
+auditoria/
