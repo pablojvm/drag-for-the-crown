@@ -119,7 +119,8 @@ const Achievements = {
 const Toast = {
   /** Lo último que se ha avisado (en el móvil solo se ve un aviso a la vez y se pierden). */
   log: [],
-  show(title, sub = "") {
+  /** `solo`: aviso único (sustituye al que hubiera) y colocado en una esquina libre, sin cortar el texto. */
+  show(title, sub = "", opts = {}) {
     const last = this.log[this.log.length - 1];
     if (!last || last.title !== title || last.sub !== sub) this.log = [...this.log, { title, sub, at: Date.now() }].slice(-30);
     const nb = document.querySelector("#story-news");
@@ -133,12 +134,13 @@ const Toast = {
       document.body.append(box);
     }
     const t = document.createElement("div");
-    t.className = "toast";
+    t.className = opts.solo ? "toast toast-solo" : "toast";
     t.innerHTML = `<b></b><span></span>`;
     t.querySelector("b").textContent = title;
     t.querySelector("span").textContent = sub;
     // Si se repite el mismo aviso, se renueva en vez de apilarse; nunca más de 3 a la vez
     [...box.children].filter((x) => x.querySelector("b").textContent === title && x.querySelector("span").textContent === sub).forEach((x) => x.remove());
+    if (opts.solo) [...box.children].forEach((x) => x.remove());
     box.append(t);
     // En el móvil y la tableta en vertical, como mucho dos (y abajo, para no tapar la pantalla)
     const max = document.body.classList.contains("portrait") ? 2 : 3;
