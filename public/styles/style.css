@@ -3509,15 +3509,15 @@ body.portrait #screen-cartas { padding-top: 96px; }
 .sched-ep > span { color: var(--ink) !important; }
 .dlg-choices .btn-ghost { height: auto !important; overflow: visible !important; line-height: 1.25; }
 /* Centro de mejoras: «Volver» arriba a la izquierda como en las demás pantallas (y se queda a la vista al bajar) */
-#btn-cartas-back {
+#btn-cartas-back, #btn-perfil-back {
   position: sticky !important; top: 0; align-self: flex-start; z-index: 6; margin: 0 0 -52px 40px !important; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px 0 16px !important;
   border: 0 !important; border-radius: 999px !important; background: rgba(255,255,255,.92) !important; color: var(--ink) !important;
   font: 800 17px "Poppins", sans-serif !important; letter-spacing: 0 !important; text-transform: none !important;
   box-shadow: 0 10px 30px -14px rgba(160,30,110,.45), inset 0 0 0 1.5px rgba(255,61,154,.18) !important;
 }
-#btn-cartas-back::before { content: "‹"; font: 400 30px/1 "Poppins", sans-serif; margin-top: -4px; color: var(--pink-ink); }
-body.portrait #btn-cartas-back { margin-left: 24px !important; }
+#btn-cartas-back::before, #btn-perfil-back::before { content: "‹"; font: 400 30px/1 "Poppins", sans-serif; margin-top: -4px; color: var(--pink-ink); }
+body.portrait #btn-cartas-back, body.portrait #btn-perfil-back { margin-left: 24px !important; }
 #screen-cartas { padding-top: 28px; }
 body.portrait #screen-cartas { padding-top: 30px; }
 body.portrait #screen-cartas > .title { margin-top: 70px; }
@@ -3618,8 +3618,11 @@ body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { fl
 .br-box span em { white-space: nowrap; }
 
 /* ======================== PERFIL: tu drag y tus amigas ======================== */
-#screen-perfil { overflow-y: auto; padding-bottom: 40px; }
-#btn-perfil-back { position: sticky; top: 8px; align-self: flex-start; z-index: 5; }
+/* Arriba del todo y sin encoger: si la ficha es más alta que la pantalla, no aplasta el botón ni esconde el título */
+#screen-perfil { justify-content: flex-start; overflow-y: auto; padding-top: 28px; padding-bottom: 40px; }
+#screen-perfil > * { flex-shrink: 0; }
+body.portrait #screen-perfil { padding-top: 30px; }
+body.portrait #screen-perfil > .title { margin-top: 70px; }
 #perfil-body { width: min(920px, 94vw); margin: 0 auto; }
 .pf-tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0 12px; }
 .pf-tab { border: 0; border-radius: 999px; padding: 8px 14px; font: 800 14px var(--font, inherit); background: rgba(255,255,255,.85); color: #3a1048; cursor: pointer; }
@@ -3706,6 +3709,5 @@ body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { fl
 .pf-perfil .pf-actions .btn, .pf-aviso .btn { font-size: 13px; padding: 8px 14px; min-height: 0; }
 .pf-top .eyebrow { margin-bottom: 4px; }
 .pf-top h3 { margin-top: 0; }
-#btn-perfil-back { background: #fff; }
 .pf-card .eyebrow { margin-bottom: 6px; line-height: 1.3; }
 .pf-card .eyebrow + h3 { margin-top: 0; }
