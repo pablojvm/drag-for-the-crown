@@ -961,6 +961,7 @@
       const crowns = store.get("dftc-story-wins", []);
       if (FRANCHISES.find((f) => f.id === "es").seasons.filter((x) => !x.enEmision).every((x) => crowns.includes(x.id))) Achievements.unlock("espana");
     } else Music.stop();
+    if (!S.mp) Achievements.revisa(entry);
     const earned = Math.max(0, Math.round(S.points / 40));
     const pNum = parseInt(place, 10) || 99;
     const prize = won ? 2500 : pNum === 2 ? 1000 : pNum <= 4 ? 500 : 150;

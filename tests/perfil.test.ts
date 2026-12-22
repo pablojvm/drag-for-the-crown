@@ -45,6 +45,13 @@ describe("perfiles: tu drag", () => {
     ARMARIO.look.forEach((x) => expect(D.look[x.id], x.id).toBeTruthy());
     ARMARIO.peluca.forEach((x) => expect(D.pelo[x.id], x.id).toBeTruthy());
   });
+  it("el track record resumido conserva resultados y colores", () => {
+    const c = (t: string, k: string) => ({ t, c: k });
+    const m = PF.resumeTrack({ epNames: ["Talento", "Snatch", "Ball"], rows: [{ key: "me", name: "Paca", place: "1º", ppe: "4.50", cells: [c("WIN", "t-win"), c("WIN", "t-win t-blocked"), c("GANADORA", "t-win")] }, { key: "inti", name: "Inti", place: "8º", ppe: "0.00", out: true, cells: [c("", "t-none"), c("ELIM", "t-elim"), c("", "t-gone")] }] });
+    expect(m.r[0].t).toBe("WIN|WIN*|GANADORA");
+    expect(PF.celdasTrack(m.r[0]).map((x) => x.c)).toEqual(["t-win", "t-win t-blocked", "t-win"]);
+    expect(PF.celdasTrack(m.r[1]).map((x) => x.c)).toEqual(["t-none", "t-elim", "t-gone"]);
+  });
   it("premio de rival: por retos ganados y corona, con tope", () => {
     expect(PF.premioRival(["SAFE", "WIN"])).toBe(PF.PREMIO_WIN);
     expect(PF.premioRival(["WIN", "WINNER"])).toBe(PF.PREMIO_WIN + PF.PREMIO_CORONA);

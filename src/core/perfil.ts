@@ -126,12 +126,31 @@ ${nombre ? `<text x="200" y="465" text-anchor="middle" font-family="Arial, sans-
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
+/** Track record de una partida, resumido para que quepa en el perfil: cada fila, sus resultados separados por «|». */
+export interface TrackMini { e: string[]; r: { k: string; n: string; p: string; v: string; o?: 1; g?: string; t: string }[] }
+interface CeldaSnap { t: string; c: string }
+interface Snap { epNames?: string[]; rows: { key: string; name: string; place: string; ppe: string; out?: boolean; grp?: string; cells: CeldaSnap[] }[] }
+const CLASE: Record<string, string> = {
+  WIN: "t-win", GANADORA: "t-win", TOP2: "t-top2", HIGH: "t-high", SAFE: "t-safe", LOW: "t-low", BTM2: "t-btm", BTM3: "t-btm", ELIM: "t-elim", ELIMINADA: "t-elim", "RUNNER-UP": "t-runner", RUN: "t-final",
+  "MISS CONGENIALITY": "t-miss", "3ª/4ª": "t-third", "3ª": "t-third", "4ª": "t-third", FINALISTA: "t-third", RTRN: "t-rtrn", MC: "t-mc", QoSDADHH: "t-qosd", "PIERDE 1ª RONDA": "t-lost", "PIERDE 2ª RONDA": "t-lost",
+};
+/** Una partida guardada (sus filas) en su versión corta. Un «*» detrás es un resultado bloqueado (All Winners). */
+export const resumeTrack = (s: Snap): TrackMini => ({
+  e: (s.epNames || []).map((x) => String(x).slice(0, 24)),
+  r: s.rows.slice(0, 20).map((x) => ({ k: x.key, n: x.name, p: x.place, v: String(x.ppe), ...(x.out ? { o: 1 as const } : {}), ...(x.grp ? { g: x.grp } : {}), t: x.cells.map((c) => c.t + (/t-blocked/.test(c.c) ? "*" : "")).join("|") })),
+});
+/** Las celdas de una fila con su color, como en el track record de siempre. */
+export function celdasTrack(r: TrackMini["r"][number]): CeldaSnap[] {
+  const t = String(r.t || "").split("|").slice(0, 30), ult = t.reduce((a, x, i) => (x ? i : a), -1);
+  return t.map((x, i) => { const l = x.replace(/\*$/, ""); return { t: l, c: l ? `${CLASE[l] || "t-none"}${x !== l ? " t-blocked" : ""}` : r.o && i > ult ? "t-gone" : "t-none" }; });
+}
 /** Lo que enseña tu perfil a las demás: coronas, ganadoras, mejores track records y progreso. */
 export interface Publico {
   coronas: number;
   temporadas: number;
-  ganadoras: { temporada: string; reina: string }[];
-  mejores: { temporada: string; reina: string; ppe: number; track: string[] }[];
+  /** s: temporada · q: reina · d: la otra ganadora (corona doble) · f: fecha */
+  ganadoras: { s: string; q: string; d?: string; f?: string }[];
+  mejores: { s: string; q: string; ppe: number; w: number; won: boolean; p: string; f?: string; t?: TrackMini }[];
   victorias: number;
   dragTemporadas?: number;
 }

@@ -125,6 +125,16 @@ const Achievements = {
     Music.sfx("achievement");
     DFTC.nivel.ganar(store, DFTC.nivel.XP_LOGRO);
   },
+  /** Los que se consiguen juntando cosas (coronas, prendas, cartas, amigas...): se miran en lo guardado. */
+  revisa(partida) {
+    try {
+      const ls = DFTC.revisaLogros(store, partida);
+      if (!ls.length) return;
+      DFTC.avisosLogros(ls).forEach(([t, s]) => Toast.show(t, s));
+      Rudollars.refresh();
+      Music.sfx("achievement");
+    } catch (e) { console.warn("logros", e); }
+  },
 };
 
 // -------------------------------- Avisos -----------------------------------

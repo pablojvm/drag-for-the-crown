@@ -6,7 +6,7 @@ import { useGame, setMuted } from "../store";
 import { signIn, signOut, refreshAcct, localBoard, worldTop, playerName, setPlayerName, storyWins, type TopRow } from "../game/cuenta";
 import type { TrackSnap } from "../game/track";
 import { TrackTabla } from "./Track";
-import { logrosDone, sequins, rudollars, nivelInfo, recogerNivel } from "../game/logros";
+import { logrosDone, sequins, rudollars, nivelInfo, recogerNivel, revisaMenu } from "../game/logros";
 import { isMusicOn, setMusic } from "../game/music";
 import { premioNivel, sobreTxt } from "../../core/nivel";
 import { SOBRES } from "../../core/cartas";
@@ -26,6 +26,11 @@ export function MenuBar() {
   const { pendientes: sobres, falta } = sobresInfo();
   const reloj = (ms: number) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
   useEffect(() => { refreshAcct(); }, []);
+  useEffect(() => {
+    let vivo = true;
+    void import("../../net/cloud").then(({ cloud }) => cloud.readyPromise).catch(() => {}).then(() => { if (vivo) revisaMenu(); });
+    return () => { vivo = false; };
+  }, []);
   // Avisos y mensajes de tus amigas (los perfiles llegan en su propio archivo, sin retrasar la portada)
   const [avisos, setAvisos] = useState(0);
   useEffect(() => {

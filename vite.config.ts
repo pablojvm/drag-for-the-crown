@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 const LEGACY = ["reinas", "config", "audio", "extras", "effects", "entities", "game", "ui", "cartas", "dialogos", "doll", "atelier3d", "werkroom-iso", "ia", "perfil"];
 const HISTORIA_DIR = "js/historia";
 // Lo que se deja en window para la consola y las pruebas automáticas
-const EXPOSE = ["Story", "UI", "IA", "Game", "store", "Closet", "Toast", "allSeasons", "seasonById", "FRANCHISES", "TEMPORADAS_ES", "PORTADAS", "Cartas", "WerkIso", "Perfil", "Nivel"];
+const EXPOSE = ["Story", "UI", "IA", "Game", "store", "Closet", "Toast", "allSeasons", "seasonById", "FRANCHISES", "TEMPORADAS_ES", "PORTADAS", "Cartas", "WerkIso", "Perfil", "Nivel", "Achievements"];
 
 function legacy(): Plugin {
   const ID = "virtual:legacy";

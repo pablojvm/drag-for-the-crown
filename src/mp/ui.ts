@@ -1659,6 +1659,7 @@ function payout(s: RoomState | null) {
   W.store?.set("dftc-mp-record", { partidas: r.partidas + 1, coronas: r.coronas + (won ? 1 : 0), victorias: r.victorias + labs.filter((l) => l === "WIN" || l === "BWIN").length });
   // Cartas: un sobre por cada reto ganado y uno de temporada si te coronas
   if (W.Cartas) { labs.filter((l) => l === "WIN" || l === "BWIN").forEach(() => W.Cartas.dar("reto")); if (won) W.Cartas.dar("temporada"); }
+  W.Achievements?.revisa();
   api().reward(n, won ? "¡Corona en directo!" : "Por tu temporada en directo");
 }
 function exit() {

@@ -568,10 +568,19 @@ const UI = (() => {
     return s ? `<small class="muted">${esc(s.franchise.tag)} ${esc(s.name.replace("Temporada ", "T").replace("All Stars ", ""))}</small> ` : "";
   };
   function renderAchievements() {
+    Achievements.revisa();
+    const P = DFTC.progresoLogros(store);
     const done = Achievements.done;
     $("#ach-grid").innerHTML =
       `<p class="ach-sum">${Object.keys(done).length}/${LOGROS.length} logros · <b class="rudollars">${Rudollars.balance.toLocaleString("es-ES")}</b> rudollars 💵 · <b class="sequins">${Wallet.balance}</b> lipsticks 💄</p>` +
-      LOGROS.map((l) => `<div class="ach ${done[l.id] ? "done" : ""}"><i>${done[l.id] ? l.icon : "🔒"}</i><div><strong>${esc(l.name)}</strong><small>${esc(l.desc)}</small></div><em>+${l.reward} ✨</em></div>`).join("");
+      Object.entries(DFTC.CATS_LOGRO).map(([c, t]) => {
+        // Por temas; los conseguidos primero y, en los que se van juntando, cuánto llevas
+        const L = LOGROS.filter((l) => l.cat === c).sort((a, b) => !!done[b.id] - !!done[a.id]);
+        return `<h4 class="ach-h">${t} <small>${L.filter((l) => done[l.id]).length}/${L.length}</small></h4>` + L.map((l) => {
+          const p = !done[l.id] && P[l.id] && P[l.id][1] > 1 ? P[l.id] : null;
+          return `<div class="ach ${done[l.id] ? "done" : ""}"><i>${done[l.id] ? l.icon : "🔒"}</i><div><strong>${esc(l.name)}</strong><small>${esc(l.desc)}</small>${p ? `<span class="ach-p"><u style="width:${(p[0] / p[1]) * 100}%"></u></span><small class="ach-n">${p[0].toLocaleString("es-ES")} de ${p[1].toLocaleString("es-ES")}</small>` : ""}</div><em>💵 ${l.reward.toLocaleString("es-ES")}</em></div>`;
+        }).join("");
+      }).join("");
   }
   // Reinas reinantes: la ganadora original de cada temporada, o la que ganó tu última partida
   function renderReigns() {

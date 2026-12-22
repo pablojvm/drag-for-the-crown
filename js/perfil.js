@@ -11,29 +11,50 @@ const Perfil = (() => {
   let chatTimer = 0;
   const bodyP = () => $p("#perfil-body");
   // Retrato: primero el dibujo y, en cuanto está montada con las fotos, su muñeca (hidrata() cambia la imagen)
-  const fotoDe = (p) => `src="${PF.retratoModelo(p.modelo || 0, p.color || "#e0458f")}" data-muneca="${escP(JSON.stringify({ modelo: p.modelo || 0, ropa: p.ropa || {}, color: p.color }))}"`;
+  const fotoDe = (p, cuerpo) => `src="${PF.retratoModelo(p.modelo || 0, p.color || "#e0458f")}" data-muneca="${escP(JSON.stringify({ modelo: p.modelo || 0, ropa: p.ropa || {}, color: p.color }))}"${cuerpo ? " data-cuerpo" : ""}`;
   function hidrata(el) {
     const m = window.DFTC_MUNECA;
-    if (m) el.querySelectorAll("img[data-muneca]").forEach((im) => { const x = JSON.parse(im.dataset.muneca); im.removeAttribute("data-muneca"); m.imagen(x).then((u) => (im.src = u)).catch(() => {}); });
+    if (m) el.querySelectorAll("img[data-muneca]").forEach((im) => { const x = JSON.parse(im.dataset.muneca); im.removeAttribute("data-muneca"); m.imagen(x, im.hasAttribute("data-cuerpo")).then((u) => (im.src = u)).catch(() => {}); });
   }
   const SLOTS = ["look", "peluca", "zapatos", "acc"];
   const SLOT_N = { look: "Look", peluca: "Peluca", zapatos: "Tacones", acc: "Toque final" };
   const prenda = (id) => { for (const k of SLOTS) { const x = (DFTC.ARMARIO[k] || []).find((i) => i.id === id); if (x) return x; } return null; };
   const temporadaN = (id) => { try { return (seasonById(id) || {}).name || id; } catch (e) { return id; } };
+  const reinaDe = (id) => QUEENS.find((x) => x.id === id) || null;
+  const lookDe = (id, sid) => { const q = reinaDe(id); return q ? lookOf(q, sid) : null; };
+  const codigoT = (sid) => { const m = /^es(as)?(\d+)$/.exec(sid); return m ? `${m[1] ? "AS" : "T"}${m[2]}` : { esaw: "AW", escustom: "AS+", esbr: "ASB", espj: "ASP" }[sid] || "AS"; };
   const reinaN = (id) => { if (PF.esDrag(id)) return "su drag"; const q = typeof QUEENS !== "undefined" && QUEENS.find((x) => x.id === id); return q ? q.name : id; };
   const fecha = (s) => { try { return new Date(s).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
 
   // ------------------------------ Lo que enseña tu perfil ------------------------------
+  /** La tabla de una partida guardada, resumida (las antiguas solo tenían la tabla ya pintada: se lee de ahí). */
+  function trackDe(e) {
+    try {
+      if (e.trackData && e.trackData.rows) return PF.resumeTrack(e.trackData);
+      if (!e.track) return null;
+      const T = document.createElement("template");
+      T.innerHTML = e.track;
+      const txt = (x) => (x ? x.textContent.trim() : ""), n = T.content.querySelectorAll("thead th small").length;
+      const rows = [...T.content.querySelectorAll("tbody tr")].map((tr) => {
+        const td = [...tr.children], me = tr.classList.contains("me"), sp = td[1].querySelector("span"), name = txt(sp && sp.firstChild);
+        return { key: me ? "me" : (QUEENS.find((q) => q.name === name) || {}).id || "", name, place: txt(td[0]), ppe: txt(tr.querySelector(".ppe")), out: tr.classList.contains("out"), cells: td.slice(2, 2 + n).map((c) => ({ t: txt(c), c: c.className })) };
+      });
+      return rows.length ? PF.resumeTrack({ epNames: [...T.content.querySelectorAll("thead th small")].map(txt), rows }) : null;
+    } catch (x) { return null; }
+  }
   function publico() {
     const stats = store.get("dftc-story-stats", { games: 0, crowns: 0, challengeWins: 0 }) || {};
     const crowns = store.get("dftc-story-crowns", {}) || {};
-    const board = (store.get("dftc-story-board", []) || []).slice().sort((a, b) => (b.ppe || 0) - (a.ppe || 0)).slice(0, 3);
+    const board = StoryBoard.board.slice(0, 5);
+    const mejores = board.map((e) => { const m = DFTC.storyMetrics(e), t = trackDe(e); return { s: e.season, q: e.queen, ppe: Math.round(m.ppe * 100) / 100, w: m.wins, won: !!e.won, p: /^\d+$/.test(String(e.place)) ? `${e.place}º` : String(e.place || ""), f: e.date, ...(t ? { t } : {}) }; });
+    // El perfil tiene un tamaño máximo en la nube: si no cabe, menos partidas con su tabla
+    while (JSON.stringify(mejores).length > 13000 && mejores.length > 1) mejores.pop();
     return {
       coronas: Object.keys(crowns).length || stats.crowns || 0,
       temporadas: stats.games || 0,
       victorias: stats.challengeWins || 0,
-      ganadoras: Object.entries(crowns).slice(0, 20).map(([sid, c]) => ({ temporada: temporadaN(sid), reina: reinaN(c.queen) })),
-      mejores: board.map((e) => ({ temporada: temporadaN(e.season), reina: reinaN(e.queen), ppe: Math.round((e.ppe || 0) * 100) / 100, puesto: e.won ? "👑 Ganadora" : e.place || "" })),
+      ganadoras: Object.entries(crowns).slice(0, 20).map(([sid, c]) => ({ s: sid, q: c.queen, ...(c.duo ? { d: c.duo } : {}), ...(c.date ? { f: c.date } : {}) })),
+      mejores,
       dragTemporadas: store.get("dftc-drag-temporadas", 0) || 0,
     };
   }
@@ -183,7 +204,7 @@ const Perfil = (() => {
       const suelo = nueva ? {} : base.habilidades;
       const reparte = nueva || ATTRS.reduce((t, k) => t + base.habilidades[k], 0) < PF.PUNTOS_INICIO;
       const minDe = (k) => Math.max(PF.MIN_INICIO, suelo[k] || 0);
-      const pub = (p && p.publico) || {};
+      const pub = nueva ? {} : publico(); // lo de ahora mismo, no lo último que se subió
       const habs = () => {
         const q = quedan();
         $p("#pf-habs").innerHTML = `<p class="pf-label">Habilidades ${reparte ? `<small>· de ${PF.MIN_INICIO} a ${PF.MAX_INICIO} cada una. Luego suben jugando.</small> <b class="pf-quedan ${q ? "" : "cero"}" role="status">${q ? `Te ${q === 1 ? "queda 1 punto" : `quedan ${q} puntos`}` : "✓ Todo repartido"}</b>` : `<small>· suben jugando: +1 en las del reto si ganas o quedas arriba, +1 en lipsync por cada lip sync ganado (tope ${PF.TOPE})</small>`}</p>
@@ -207,10 +228,10 @@ const Perfil = (() => {
           <label>Estilo<select id="pf-estilo">${PF.ESTILOS.map((e) => `<option ${d.estilo === e ? "selected" : ""}>${escP(e)}</option>`).join("")}</select></label>
           <label>Ciudad<input id="pf-ciudad" maxlength="40" value="${escP(d.ciudad)}" placeholder="Granada"></label>
         </div>
-        ${listasDe(pub)}
+        ${listasDe(pub, p || d)}
         <p class="muted pf-nota">Juega con ella en «All Stars a tu gusto» y en las salas personalizadas del multijugador. Tus amigas pueden meterla de rival en sus temporadas.</p>
       </div>`;
-      habs(); hidrata(v);
+      habs(); hidrata(v); enlazaTracks(v, pub, p || d);
       [["#pf-frase", "frase"], ["#pf-estilo", "estilo"], ["#pf-ciudad", "ciudad"]].forEach(([s, k]) => $p(s).addEventListener("input", (e) => { d[k] = e.target.value; botones(); }));
     }
 
@@ -233,6 +254,7 @@ const Perfil = (() => {
       borrador = null;
       registrarDrag(res.perfil, true);
       Toast.show(nueva ? `✨ ¡Bienvenida, ${res.perfil.drag_name}!` : "💾 Guardado", nueva ? "Ya puedes jugar con ella en las temporadas personalizadas" : "Tu perfil está al día");
+      Achievements.revisa();
       if (nueva) { if (typeof Confetti !== "undefined") Confetti.burst(1800); pagina = "muneca"; }
       tab = "drag";
       render();
@@ -249,10 +271,53 @@ const Perfil = (() => {
     const i = QUEENS.findIndex((q) => q.id === PF.idDrag(antes));
     if (i >= 0) QUEENS.splice(i, 1);
   }
-  const listasDe = (pub) => `${(pub.ganadoras || []).length ? `<p class="pf-label">👑 Sus ganadoras</p><div class="pf-list">${pub.ganadoras.map((g) => `<span>👑 ${escP(g.reina)} <small>${escP(g.temporada)}</small></span>`).join("")}</div>` : ""}
-      ${(pub.mejores || []).length ? `<p class="pf-label">📈 Mejores track records</p><div class="pf-list">${pub.mejores.map((g) => `<span>${escP(g.reina)} · PPE <b>${(g.ppe || 0).toFixed(2)}</b> <small>${escP(g.temporada)}${g.puesto ? ` · ${escP(g.puesto)}` : ""}</small></span>`).join("")}</div>` : ""}`;
-
-  // ------------------------------ Ver un perfil (el tuyo o el de otra) ------------------------------
+  /** Sus ganadoras (como en Reinas reinantes, en pequeño) y sus mejores partidas (como en el Hall of Fame; se abren). */
+  function listasDe(pub, p) {
+    // Los perfiles guardados antes traían solo los nombres
+    const ORD = allSeasons().map((x) => x.id), peso = (g) => (g.s === "esaw" ? -200 : /^es(as|br|pj|custom)/.test(g.s) ? -100 : 0) + ORD.indexOf(g.s);
+    const G = (pub.ganadoras || []).filter((g) => g && g.s && g.q).sort((a, b) => peso(a) - peso(b));
+    const M = (pub.mejores || []).filter((g) => g && g.s && g.q);
+    const nombre = (id) => (PF.esDrag(id) ? (reinaDe(id) || {}).name || p.drag_name : reinaN(id));
+    const pic = (id, sid, duo) => {
+      if (PF.esDrag(id)) return `<img class="reign-full ${duo}" ${fotoDe(p, true)} alt="">`;
+      const l = lookDe(id, sid);
+      return l && l.sprite ? `<img class="reign-full ${duo}" src="${escP(l.sprite)}" alt="" loading="lazy">` : `<span class="reign-empty" aria-hidden="true">👑</span>`;
+    };
+    const cara = (id, sid) => (PF.esDrag(id) ? `<img class="pf-mini" ${fotoDe(p)} alt="">` : `<img class="pf-mini" src="${escP((lookDe(id, sid) || {}).portrait || "")}" alt="" loading="lazy">`);
+    return `${G.length ? `<p class="pf-label">👑 Sus ganadoras</p><div class="pf-reinas">${G.map((g) => { const T = seasonById(g.s); return `<div class="reign mine ${g.s === "esaw" ? "aw" : ""} ${g.d ? "duo" : ""}">
+          <span class="tag-mini reign-code" style="background:${escP((T && T.franchise && T.franchise.color) || "#d10a6e")}">${escP(codigoT(g.s))}</span>
+          <div class="reign-stage">${pic(g.q, g.s, g.d ? "duo" : "")}${g.d ? pic(g.d, g.s, "duo") : ""}</div>
+          <strong>${escP(nombre(g.q))}${g.d ? ` &amp; ${escP(nombre(g.d))}` : ""}</strong><small class="reign-season">${escP(temporadaN(g.s))}</small></div>`; }).join("")}</div>` : ""}
+      ${M.length ? `<p class="pf-label">📈 Mejores track records <small>· pulsa una para ver la partida</small></p><div class="pf-tr">${M.map((g, i) => `<button class="pf-tr-f" data-tr="${i}" ${g.t ? "" : "disabled"}>
+          <span class="pf-tr-n">${["🥇", "🥈", "🥉"][i] || i + 1}</span>${cara(g.q, g.s)}<span class="pf-tr-q"><b>${escP(nombre(g.q))}</b><small>${escP(temporadaN(g.s))} · ${g.won ? "👑 Ganadora" : g.p ? `Puesto ${escP(g.p)}` : ""}</small></span>
+          <span class="pf-tr-p"><b>${(+g.ppe || 0).toFixed(2)}</b> PPE<small>${+g.w || 0} ${+g.w === 1 ? "win" : "wins"}${g.f ? ` · ${escP(fecha(g.f))}` : ""}</small></span><span class="pf-tr-i" aria-hidden="true">${g.t ? "📊" : ""}</span></button>`).join("")}</div>` : ""}`;
+  }
+  function enlazaTracks(el, pub, p) {
+    const M = (pub.mejores || []).filter((g) => g && g.s && g.q);
+    el.querySelectorAll("[data-tr]").forEach((b) => (b.onclick = () => abreTrack(M[+b.dataset.tr], p, b)));
+  }
+  /** El track record completo de una partida, con la tabla de siempre. (Puede venir de otra jugadora: todo va escapado.) */
+  function abreTrack(g, p, vuelve) {
+    const t = g.t, n = Math.max(t.e.length, ...t.r.map((r) => PF.celdasTrack(r).length)), mia = reinaN(g.q);
+    const m = document.createElement("div");
+    m.className = "track-modal";
+    m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Track record");
+    m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${escP(temporadaN(g.s))} · ${escP(p.drag_name)}${PF.esDrag(g.q) ? "" : ` con ${escP(mia)}`}</p><h3>Track record</h3>
+      <div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${Array.from({ length: n }, (_, i) => `<th>Ep. ${i + 1}<small>${escP(t.e[i] || "")}</small></th>`).join("")}<th>PPE</th></tr></thead>
+      <tbody>${t.r.map((r, i) => {
+        const me = r.k === "me", id = me ? g.q : r.k, l = PF.esDrag(id) ? null : lookDe(id, g.s), c = PF.celdasTrack(r), grp = /^#[0-9a-f]{3,8}$/i.test(r.g || "") ? r.g : "";
+        const foto = me && PF.esDrag(id) ? fotoDe(p) : `src="${escP((l && l.portrait) || (reinaDe(id) || {}).portrait || "")}"`;
+        return `<tr class="${me ? "me" : ""} ${r.o ? "out" : ""}" style="--i:${i}"><td class="rk">${escP(r.p)}</td><td class="qn${grp ? " grp" : ""}"${grp ? ` style="--grp:${grp}"` : ""}><img class="pf-mini" ${foto} alt="" onerror="this.style.visibility='hidden'"><span>${escP(r.n)}${me ? ` <b>(${p.user_id === NET()?.yo ? "tú" : "ella"})</b>` : ""}</span></td>${Array.from({ length: n }, (_, k) => `<td class="${c[k] ? c[k].c : "t-none"}">${escP(c[k] ? c[k].t : "")}</td>`).join("")}<td class="ppe">${escP(r.v)}</td></tr>`;
+      }).join("")}</tbody></table></div><button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
+    document.body.append(m);
+    hidrata(m);
+    const esc = (e) => { if (e.key === "Escape") cierra(); };
+    const cierra = () => { m.remove(); removeEventListener("keydown", esc); vuelve && vuelve.focus({ preventScroll: true }); };
+    addEventListener("keydown", esc);
+    m.querySelector("#tm-close").onclick = cierra;
+    m.onclick = (e) => { if (e.target === m) cierra(); };
+    m.querySelector("#tm-close").focus({ preventScroll: true });
+  }
   async function vistaPerfil(v, p) {
     const net = NET();
     const pub = p.publico || {};
@@ -287,11 +352,12 @@ const Perfil = (() => {
       <p class="pf-label">Habilidades${mio && rel === "amiga" ? " <small>· a la derecha, las tuyas</small>" : ""}</p>
       <div class="pf-habs">${habs}</div>
       ${ropa ? `<p class="pf-label">Lo que lleva</p><div class="pf-fichas">${ropa}</div>` : ""}
-      ${listasDe(pub)}
+      ${listasDe(pub, p)}
       ${mio && rel === "amiga" ? `<p class="pf-label">⚖️ Comparadas</p><div class="pf-compara"><span>Tú: <b>${(mio.publico || {}).coronas || 0}</b> coronas · <b>${(mio.publico || {}).victorias || 0}</b> retos</span><span>${escP(p.drag_name)}: <b>${pub.coronas || 0}</b> coronas · <b>${pub.victorias || 0}</b> retos</span></div>` : ""}
       ${rel !== "bloqueada" ? `<div class="pf-peligro"><button class="btn btn-ghost small-btn" id="pf-block">🚫 Bloquear</button><button class="btn btn-ghost small-btn" id="pf-report">🚩 Denunciar</button></div>` : ""}
     </div>`;
     window.DFTC_MUNECA?.pinta($p("#pf-cuerpo"), p, {}).catch(() => {});
+    hidrata(v); enlazaTracks(v, pub, p);
     const go = (sel, fn) => { const el = $p(sel); if (el) el.onclick = fn; };
     go("#pf-back", () => render());
     go("#pf-solicitar", async () => { const r = await net.solicitar(p.user_id); Toast.show(r.ok ? "📨 Solicitud enviada" : "No se ha podido", r.ok ? `Cuando ${p.drag_name} acepte, seréis amigas` : r.error); vistaPerfil(v, p); });
@@ -383,6 +449,7 @@ const Perfil = (() => {
       <p class="pf-label">👯 Tus amigas</p>
       ${amigas.length ? `<div class="pf-rows">${amigas.map((p) => filaPerfil(p, sin[p.user_id] ? `<b class="pf-badge">${sin[p.user_id]} 💬</b>` : "")).join("")}</div>` : `<p class="muted">Aún no tienes amigas. Búscalas por su nombre en «Buscar».</p>`}
     </div>`;
+    cuentaAmigas(amigas.length);
     hidrata(v);
     v.querySelectorAll("[data-uid]").forEach((x) => (x.onclick = async () => { const p = await net.perfil(x.dataset.uid); if (p) vistaPerfil(v, p); }));
   }
@@ -427,7 +494,7 @@ const Perfil = (() => {
     v.querySelectorAll("[data-cobrar]").forEach((x) => (x.onclick = async () => {
       x.disabled = true;
       const n = await net.cobrar(+x.dataset.cobrar);
-      if (n > 0) { Rudollars.add(n); Toast.show(`💵 +${n} rudollars`, "Por tu papel en la temporada de una amiga"); }
+      if (n > 0) { store.set("dftc-premios-rival", (store.get("dftc-premios-rival", 0) || 0) + 1); Achievements.revisa(); Rudollars.add(n); Toast.show(`💵 +${n} rudollars`, "Por tu papel en la temporada de una amiga"); }
       else Toast.show("Hoy ya has cobrado", "Por partidas ajenas se cobra un premio al día");
       avisosView(v);
     }));
@@ -461,11 +528,19 @@ const Perfil = (() => {
     await window.DFTC_NET?.readyPromise;
     if (!net.disponible) return;
     const yo = await net.miPerfil(true);
-    if (yo) registrarDrag(yo, true);
+    if (yo) {
+      registrarDrag(yo, true);
+      // Lo que enseñas a tus amigas, al día (si ha cambiado desde la última vez que se subió)
+      const pub = publico(), claves = (x) => JSON.stringify([x && x.coronas, x && x.temporadas, x && x.victorias, ((x && x.ganadoras) || []).map((g) => [g.s, g.q]), ((x && x.mejores) || []).map((g) => [g.s, g.q, g.ppe, !!g.t])]);
+      if (claves(pub) !== claves(yo.publico)) net.actualizar({ publico: pub }).catch(() => {});
+    }
     const amigas = await net.amigas().catch(() => []);
     amigas.forEach((p) => registrarDrag(p, false));
+    cuentaAmigas(amigas.length);
     pintaBadge();
   }
+  // Para los logros: cuántas amigas has llegado a tener
+  function cuentaAmigas(n) { if (n > (store.get("dftc-amigas-n", 0) || 0)) store.set("dftc-amigas-n", n); Achievements.revisa(); }
   async function pintaBadge() {
     const b = $p("#btn-social .cartas-badge");
     const net = NET();

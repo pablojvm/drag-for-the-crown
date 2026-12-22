@@ -1,5 +1,5 @@
 // Logros del motor nuevo: los mismos que en el juego de siempre (se guardan en "dftc-achievements" y dan rudollars).
-import { LOGROS } from "../../core/logros";
+import { LOGROS, revisaLogros, avisosLogros } from "../../core/logros";
 import { cantidad } from "../../core/monedas";
 import { estado, ganar as ganarNivel, recoger, XP_LOGRO, type Guardado } from "../../core/nivel";
 import { get, set } from "../store";
@@ -52,4 +52,10 @@ export function recogerNivel() {
   const r = recoger(kv);
   touch();
   return r;
+}
+/** Los logros que se consiguen juntando cosas: se miran al llegar al menú (ya con la partida de la nube traída). */
+export function revisaMenu() {
+  const ls = revisaLogros(kv);
+  avisosLogros(ls).forEach(([t, s]) => toast(t, s));
+  if (ls.length) touch();
 }
