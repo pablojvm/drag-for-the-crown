@@ -8,11 +8,12 @@ import { coreEngine } from "../src/mp/engine-core";
 const H = (v: number) => Object.fromEntries(QATTRS.map((k) => [k, v])) as any;
 
 describe("perfiles: tu drag", () => {
-  it("el reparto inicial son 20 puntos, de 1 a 5 cada una", () => {
+  it("el reparto inicial son 30 puntos, de 1 a 5 cada una", () => {
     const h = PF.repartoBase();
     expect(PF.repartoValido(h).ok).toBe(true);
     expect(PF.repartoValido({ ...h, canto: 6, baile: 0 } as any).ok).toBe(false);
-    expect(PF.repartoValido({ ...h, canto: 3 }).ok).toBe(false); // 21 puntos
+    expect(PF.repartoValido(H(3)).ok).toBe(true); // justo 30
+    expect(PF.repartoValido({ ...H(3), canto: 4 }).ok).toBe(false); // 31 
   });
   it("sube jugando: lo del reto si queda arriba, el lipsync si lo gana, y con tope 10", () => {
     const r = PF.crecer(H(2), { etiqueta: "WIN", attrsReto: ["comedia", "carisma"] });
@@ -34,7 +35,7 @@ describe("perfiles: tu drag", () => {
   });
   it("en el juego empieza algo por debajo de las reinas y llega a su nivel", () => {
     const sum = (a: Record<string, number>) => Object.values(a).reduce((x, y) => x + y, 0);
-    expect(sum(PF.atributosJuego(PF.repartoBase()))).toBeLessThan(58);
+    expect(sum(PF.atributosJuego(H(3)))).toBeLessThan(67); // la media de las reinas
     expect(sum(PF.atributosJuego(H(10)))).toBe(100);
   });
 });

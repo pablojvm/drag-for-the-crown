@@ -3646,7 +3646,7 @@ body.portrait #screen-perfil > .title { margin-top: 70px; }
 .pf-colores { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .pf-color { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 2px #d8b8dc; cursor: pointer; }
 .pf-color.on { box-shadow: 0 0 0 3px #2a1236; }
-.pf-habs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 16px; }
+.pf-habs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pf-hab { display: grid; grid-template-columns: 110px auto 1fr auto auto; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
 .pf-hab i { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #c8006a calc(var(--v) * 100%), #f0dff2 calc(var(--v) * 100%)); }
 .pf-hab b { min-width: 20px; text-align: right; }
@@ -3711,3 +3711,17 @@ body.portrait #screen-perfil > .title { margin-top: 70px; }
 .pf-top h3 { margin-top: 0; }
 .pf-card .eyebrow { margin-bottom: 6px; line-height: 1.3; }
 .pf-card .eyebrow + h3 { margin-top: 0; }
+/* Cada habilidad en su ficha: el nombre y su contador van juntos, sin confundirse con la de al lado */
+.pf-hab { padding: 8px 12px; border-radius: 14px; background: #f8ebf4; }
+.pf-hab.edit { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 10px 12px 14px; font-size: 15px; }
+.pf-cont { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 99px; background: #fff; }
+.pf-cont b { min-width: 28px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.pf-cont .pf-mas { width: 34px; height: 34px; font-size: 17px; background: #f0dff2; }
+.pf-cont .pf-mas:disabled { opacity: .35; cursor: default; }
+.pf-mas:focus-visible { outline: 3px solid #c8006a; outline-offset: 1px; }
+.pf-hab .pf-pasos { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; height: 8px; padding-right: 4px; border-radius: 0; background: none; }
+.pf-pasos u { border-radius: 99px; background: #e6d0e8; }
+.pf-pasos u.on { background: #c8006a; }
+.pf-quedan { display: inline-block; margin-left: 6px; padding: 3px 12px; border-radius: 99px; background: #ffd84d; color: #3b0d4f; font-size: 13px; }
+.pf-quedan.cero { background: #dff5e6; color: #14532d; }
+@media (max-width: 560px) { .pf-habs { grid-template-columns: 1fr; } }

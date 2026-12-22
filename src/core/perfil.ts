@@ -3,7 +3,7 @@
 import { QATTRS, ATTR_NAMES, REINAS_ES, type QAttr, type Attrs } from "./reinas";
 
 /** Puntos para repartir al crearla, mínimo y máximo por habilidad al empezar, y tope jugando. */
-export const PUNTOS_INICIO = 20;
+export const PUNTOS_INICIO = 30;
 export const MIN_INICIO = 1;
 export const MAX_INICIO = 5;
 export const TOPE = 10;
@@ -18,7 +18,7 @@ export const MARCOS = [
 ];
 export const COLORES = ["#e0458f", "#7b3fc4", "#e98a1e", "#1fa3a8", "#d6262c", "#2d6be0", "#1f9d55", "#111111"];
 
-/** Reparto de inicio válido: las diez, cada una entre 1 y 5, y como mucho 20 puntos en total. */
+/** Reparto de inicio válido: las diez, cada una entre 1 y 5, y como mucho 30 puntos en total. */
 export function repartoValido(h: Partial<Record<QAttr, number>>): { ok: boolean; usados: number; why?: string } {
   let usados = 0;
   for (const k of QATTRS) {
@@ -30,7 +30,7 @@ export function repartoValido(h: Partial<Record<QAttr, number>>): { ok: boolean;
   if (usados > PUNTOS_INICIO) return { ok: false, usados, why: `Te pasas: ${usados} de ${PUNTOS_INICIO} puntos` };
   return { ok: true, usados };
 }
-/** El reparto con el que se empieza (todo a 2, que son los 20 puntos). */
+/** El reparto con el que se empieza: todo a 2, y quedan 10 puntos para especializarse. */
 export const repartoBase = (): Attrs => Object.fromEntries(QATTRS.map((k) => [k, 2])) as Attrs;
 
 /** Lo que sube tu drag en una semana: +1 en las habilidades del reto si lo ganas o quedas en el top, +1 en lipsync si ganas un lip sync. */
@@ -128,7 +128,7 @@ export const esDrag = (id: string) => /^perfil-[a-z0-9_.]{3,20}$/.test(id);
 
 /**
  * Lo que valen en el juego las habilidades de una drag (escala de las reinas, 2-10).
- * Al empezar (20 puntos) queda algo por debajo de las reinas de verdad y llega a su nivel subiendo jugando.
+ * Al empezar (30 puntos) queda algo por debajo de las reinas de verdad y llega a su nivel subiendo jugando.
  */
 export function atributosJuego(h: Partial<Record<QAttr, number>>): Attrs {
   return Object.fromEntries(QATTRS.map((k) => [k, Math.max(2, Math.min(10, Math.round(4 + (Number(h[k]) || 1) * 0.6)))])) as Attrs;

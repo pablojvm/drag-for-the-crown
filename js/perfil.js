@@ -81,9 +81,13 @@ const Perfil = (() => {
     const nueva = !p;
     const d = p ? { ...p, habilidades: { ...p.habilidades }, ropa: { ...(p.ropa || {}) } } : { username: "", drag_name: "", frase: "", estilo: PF.ESTILOS[0], ciudad: "", color: PF.COLORES[0], marco: "liso", modelo: 0, habilidades: PF.repartoBase(), ropa: {} };
     const owned = (typeof Closet !== "undefined" ? Closet.get().owned : (store.get("dftc-closet", { owned: {} }) || {}).owned) || {};
+    // Al crearla se reparten los puntos; después solo se puede poner lo que quedara sin repartir (nunca quitar)
+    const suelo = nueva ? {} : { ...p.habilidades };
+    const usados = () => ATTRS.reduce((t, k) => t + d.habilidades[k], 0);
+    const reparte = nueva || usados() < PF.PUNTOS_INICIO;
+    const minDe = (k) => Math.max(PF.MIN_INICIO, suelo[k] || 0);
     const draw = () => {
-      const r = PF.repartoValido(d.habilidades);
-      const quedan = PF.PUNTOS_INICIO - r.usados;
+      const quedan = PF.PUNTOS_INICIO - usados();
       v.innerHTML = `<div class="pf-card pf-editor">
         <p class="eyebrow">${nueva ? "✨ Crea tu drag" : "✏️ Edita tu drag"}</p>
         <h3>${nueva ? "¿Quién vas a ser?" : escP(d.drag_name)}</h3>
@@ -98,8 +102,8 @@ const Perfil = (() => {
           <label>Marco<select id="pf-marco">${PF.MARCOS.map((m) => `<option value="${m.id}" ${d.marco === m.id ? "selected" : ""}>${escP(m.n)}</option>`).join("")}</select></label>
           <div><span class="pf-label">Color</span><div class="pf-colores">${PF.COLORES.map((c) => `<button class="pf-color ${d.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}</div></div>
         </div>
-        <p class="pf-label">Habilidades ${nueva ? `<small>· reparte ${PF.PUNTOS_INICIO} puntos (de ${PF.MIN_INICIO} a ${PF.MAX_INICIO} cada una) · <b class="${quedan < 0 ? "pf-mal" : ""}">te quedan ${quedan}</b></small>` : `<small>· suben jugando: +1 en las del reto si ganas o quedas arriba, +1 en lipsync por cada lip sync ganado (tope ${PF.TOPE})</small>`}</p>
-        <div class="pf-habs">${ATTRS.map((k) => `<div class="pf-hab"><span>${escP(ATTR_N[k])}</span>${nueva ? `<button class="pf-mas" data-k="${k}" data-d="-1" aria-label="Menos ${escP(ATTR_N[k])}">−</button>` : ""}<i style="--v:${d.habilidades[k] / PF.TOPE}"></i><b>${d.habilidades[k]}</b>${nueva ? `<button class="pf-mas" data-k="${k}" data-d="1" aria-label="Más ${escP(ATTR_N[k])}">+</button>` : ""}</div>`).join("")}</div>
+        <p class="pf-label">Habilidades ${reparte ? `<small>· de ${PF.MIN_INICIO} a ${PF.MAX_INICIO} cada una. Luego suben jugando.</small> <b class="pf-quedan ${quedan ? "" : "cero"}" role="status">${quedan ? `Te ${quedan === 1 ? "queda 1 punto" : `quedan ${quedan} puntos`}` : "✓ Todo repartido"}</b>` : `<small>· suben jugando: +1 en las del reto si ganas o quedas arriba, +1 en lipsync por cada lip sync ganado (tope ${PF.TOPE})</small>`}</p>
+        <div class="pf-habs">${ATTRS.map((k) => `<div class="pf-hab ${reparte ? "edit" : ""}"><span>${escP(ATTR_N[k])}</span>${reparte ? `<div class="pf-cont"><button class="pf-mas" data-k="${k}" data-d="-1" aria-label="Menos ${escP(ATTR_N[k])}" ${d.habilidades[k] <= minDe(k) ? "disabled" : ""}>−</button><b>${d.habilidades[k]}</b><button class="pf-mas" data-k="${k}" data-d="1" aria-label="Más ${escP(ATTR_N[k])}" ${!quedan || d.habilidades[k] >= PF.MAX_INICIO ? "disabled" : ""}>+</button></div><i class="pf-pasos" style="--n:${Math.max(PF.MAX_INICIO, d.habilidades[k])}">${Array.from({ length: Math.max(PF.MAX_INICIO, d.habilidades[k]) }, (_, j) => `<u class="${j < d.habilidades[k] ? "on" : ""}"></u>`).join("")}</i>` : `<i style="--v:${d.habilidades[k] / PF.TOPE}"></i><b>${d.habilidades[k]}</b>`}</div>`).join("")}</div>
         <p class="pf-label">Lo que lleva <small>· de tu armario de la historia</small></p>
         <div class="pf-ropa-sel">${SLOTS.map((k) => { const ops = (DFTC.ARMARIO[k] || []).filter((i) => owned[i.id]); return `<label>${SLOT_N[k]}<select data-slot="${k}"><option value="">${ops.length ? "— nada —" : "— no tienes ninguna —"}</option>${ops.map((i) => `<option value="${i.id}" ${d.ropa[k] === i.id ? "selected" : ""}>${escP(i.n)}</option>`).join("")}</select></label>`; }).join("")}</div>
         <p class="pf-error" id="pf-error" role="alert"></p>
@@ -119,10 +123,13 @@ const Perfil = (() => {
       v.querySelectorAll(".pf-mas").forEach((x) => (x.onclick = () => {
         keep();
         const k = x.dataset.k, n = d.habilidades[k] + +x.dataset.d;
-        if (n < PF.MIN_INICIO || n > PF.MAX_INICIO) return;
-        if (+x.dataset.d > 0 && PF.repartoValido(d.habilidades).usados >= PF.PUNTOS_INICIO) return Toast.show("Sin puntos", "Quita de otra para subir esta");
+        if (n < minDe(k) || n > PF.MAX_INICIO) return;
+        if (+x.dataset.d > 0 && usados() >= PF.PUNTOS_INICIO) return;
         d.habilidades[k] = n;
         draw();
+        // El foco sigue en el mismo botón (se ha repintado); si ya no se puede pulsar, pasa al otro
+        const b = v.querySelector(`.pf-mas[data-k="${k}"][data-d="${x.dataset.d}"]`);
+        (b.disabled ? v.querySelector(`.pf-mas[data-k="${k}"]:not(:disabled)`) : b)?.focus({ preventScroll: true });
       }));
       // Nombre y usuario: se comprueba al escribir
       let tN = 0, tU = 0;
@@ -148,7 +155,7 @@ const Perfil = (() => {
         const n = PF.nombreDragValido(d.drag_name);
         if (!n.ok) return err(n.why);
         if (!PF.usuarioValido(d.username)) return err("Elige un usuario de 3 a 20 letras (minúsculas, números, punto o guion bajo)");
-        if (nueva) { const r2 = PF.repartoValido(d.habilidades); if (!r2.ok) return err(r2.why); }
+        if (nueva) { const r2 = PF.repartoValido(d.habilidades); if (!r2.ok) return err(r2.why); if (r2.usados < PF.PUNTOS_INICIO) return err(`Te faltan ${PF.PUNTOS_INICIO - r2.usados} puntos de habilidades por repartir`); }
         $p("#pf-save").disabled = true;
         const res = await NET().guardar({ username: d.username, drag_name: d.drag_name.trim().replace(/\s+/g, " "), frase: d.frase.trim(), estilo: d.estilo, ciudad: d.ciudad.trim(), color: d.color, marco: d.marco, modelo: d.modelo, habilidades: d.habilidades, ropa: d.ropa, publico: publico() });
         if (!res.ok) { $p("#pf-save").disabled = false; return err(res.error); }
