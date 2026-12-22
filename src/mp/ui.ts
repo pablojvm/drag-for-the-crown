@@ -37,7 +37,7 @@ const isDrag = (id: string) => /^perfil-/.test(id);
 const dragInfo = (id: string): DragInfo | null => {
   const q = ((W.Perfil?.drags?.() || []) as any[]).find((x) => x.id === id);
   if (!q || !q.habilidades) return null;
-  return { name: q.name, h: q.habilidades, color: q.drag?.color || "#e0458f", modelo: q.drag?.modelo || 0, frase: q.quote || "", estilo: q.drag?.estilo || "", ciudad: q.drag?.ciudad || "", uid: q.drag?.uid || "" };
+  return { name: q.name, h: q.habilidades, color: q.drag?.color || "#e0458f", modelo: q.drag?.modelo || 0, ropa: q.drag?.ropa || {}, frase: q.quote || "", estilo: q.drag?.estilo || "", ciudad: q.drag?.ciudad || "", uid: q.drag?.uid || "" };
 };
 const dragsSeen = new Map<string, string>();
 // Las drags que hay en la sala se cargan en el juego (para verlas y, si lleva la sala un navegador, para jugarlas)
@@ -48,7 +48,7 @@ function syncDrags(s: RoomState) {
     if (dragsSeen.get(id) === k) return;
     dragsSeen.set(id, k);
     if (id === myDragId()) return; // la tuya ya está (con tus datos)
-    W.Perfil.registrarDrag({ user_id: d.uid || "", username: id.slice(7), drag_name: d.name, frase: d.frase, estilo: d.estilo, ciudad: d.ciudad, color: d.color, modelo: d.modelo, habilidades: d.h }, false);
+    W.Perfil.registrarDrag({ user_id: d.uid || "", username: id.slice(7), drag_name: d.name, frase: d.frase, estilo: d.estilo, ciudad: d.ciudad, color: d.color, modelo: d.modelo, ropa: d.ropa, habilidades: d.h }, false);
   });
 }
 // Lo que se ha jugado cada semana (para que tu drag suba lo que ha trabajado)

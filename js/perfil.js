@@ -10,7 +10,12 @@ const Perfil = (() => {
   let tab = "drag";
   let chatTimer = 0;
   const bodyP = () => $p("#perfil-body");
-  const retrato = (p) => PF.retratoModelo(p.modelo || 0, p.color || "#e0458f");
+  // Retrato: primero el dibujo y, en cuanto está montada con las fotos, su muñeca (hidrata() cambia la imagen)
+  const fotoDe = (p) => `src="${PF.retratoModelo(p.modelo || 0, p.color || "#e0458f")}" data-muneca="${escP(JSON.stringify({ modelo: p.modelo || 0, ropa: p.ropa || {}, color: p.color }))}"`;
+  function hidrata(el) {
+    const m = window.DFTC_MUNECA;
+    if (m) el.querySelectorAll("img[data-muneca]").forEach((im) => { const x = JSON.parse(im.dataset.muneca); im.removeAttribute("data-muneca"); m.imagen(x).then((u) => (im.src = u)).catch(() => {}); });
+  }
   const SLOTS = ["look", "peluca", "zapatos", "acc"];
   const SLOT_N = { look: "Look", peluca: "Peluca", zapatos: "Tacones", acc: "Toque final" };
   const prenda = (id) => { for (const k of SLOTS) { const x = (DFTC.ARMARIO[k] || []).find((i) => i.id === id); if (x) return x; } return null; };
@@ -70,132 +75,208 @@ const Perfil = (() => {
       $p("#pf-crear").onclick = () => open("drag");
       return;
     }
-    if (tab === "drag") return yo ? vistaPerfil(v, yo, true) : editor(v, null);
+    if (tab === "drag") return miDrag(v, yo);
     if (tab === "amigas") return amigasView(v, yo);
     if (tab === "buscar") return buscarView(v, yo);
     if (tab === "avisos") return avisosView(v, yo);
   }
 
-  // ------------------------------ Crear / editar tu drag ------------------------------
-  function editor(v, p) {
+  // ------------------------------ Tu drag: la muñeca y sus estadísticas ------------------------------
+  // Dos páginas: el camerino (nombre, cara, peluca, look...) y las estadísticas (habilidades y ficha)
+  const CATS = [["cara", "🎭", "Cara"], ["peluca", "💇‍♀️", "Pelucas"], ["look", "👗", "Looks"], ["zapatos", "👠", "Tacones"], ["acc", "💍", "Toque final"], ["fondo", "🎨", "Color"]];
+  let pagina = "muneca", cat = "look", borrador = null;
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const CAMPOS = ["drag_name", "frase", "estilo", "ciudad", "color", "marco", "modelo", "habilidades", "ropa"];
+  const soloCampos = (p) => Object.fromEntries(CAMPOS.map((k) => [k, p[k]]));
+  function miDrag(v, p) {
     const nueva = !p;
-    const d = p ? { ...p, habilidades: { ...p.habilidades }, ropa: { ...(p.ropa || {}) } } : { username: "", drag_name: "", frase: "", estilo: PF.ESTILOS[0], ciudad: "", color: PF.COLORES[0], marco: "liso", modelo: 0, habilidades: PF.repartoBase(), ropa: {} };
-    const owned = (typeof Closet !== "undefined" ? Closet.get().owned : (store.get("dftc-closet", { owned: {} }) || {}).owned) || {};
-    // Al crearla se reparten los puntos; después solo se puede poner lo que quedara sin repartir (nunca quitar)
-    const suelo = nueva ? {} : { ...p.habilidades };
+    const base = p ? { ...soloCampos(p), habilidades: { ...p.habilidades }, ropa: { ...(p.ropa || {}) } } : { drag_name: "", frase: "", estilo: PF.ESTILOS[0], ciudad: "", color: PF.COLORES[0], marco: "liso", modelo: 0, habilidades: PF.repartoBase(), ropa: {} };
+    // Lo que estabas cambiando no se pierde al ir a otra pestaña
+    const d = borrador && borrador.de === (p ? p.user_id : "nueva") ? borrador.d : JSON.parse(JSON.stringify(base));
+    borrador = { de: p ? p.user_id : "nueva", d };
+    const owned = (store.get("dftc-closet", { owned: {} }) || {}).owned || {};
+    const tuyas = (k) => (DFTC.ARMARIO[k] || []).filter((i) => owned[i.id] || PF.DE_SERIE.includes(i.id));
+    const pasos = [];
+    const cambia = (f) => { pasos.push(JSON.stringify([d.modelo, d.ropa, d.color, d.marco])); f(); };
     const usados = () => ATTRS.reduce((t, k) => t + d.habilidades[k], 0);
-    const reparte = nueva || usados() < PF.PUNTOS_INICIO;
-    const minDe = (k) => Math.max(PF.MIN_INICIO, suelo[k] || 0);
+    const quedan = () => PF.PUNTOS_INICIO - usados();
+
     const draw = () => {
-      const quedan = PF.PUNTOS_INICIO - usados();
-      v.innerHTML = `<div class="pf-card pf-editor">
-        <p class="eyebrow">${nueva ? "✨ Crea tu drag" : "✏️ Edita tu drag"}</p>
-        <h3>${nueva ? "¿Quién vas a ser?" : escP(d.drag_name)}</h3>
-        <p class="pf-label">Modelo base <small>(pronto, hechos con IA)</small></p>
-        <div class="pf-modelos">${PF.MODELOS.map((m) => `<button class="pf-modelo ${d.modelo === m.id ? "on" : ""}" data-modelo="${m.id}" aria-label="${escP(m.n)}"><img src="${PF.retratoModelo(m.id, d.color)}" alt=""><span>${escP(m.n)}</span></button>`).join("")}</div>
+      v.innerHTML = `<nav class="pf-pags" role="tablist" aria-label="Tu drag">
+          <button role="tab" aria-selected="${pagina === "muneca"}" class="pf-tab ${pagina === "muneca" ? "on" : ""}" data-pag="muneca">💄 Muñeca</button>
+          <button role="tab" aria-selected="${pagina === "stats"}" class="pf-tab ${pagina === "stats" ? "on" : ""}" data-pag="stats">📊 Estadísticas</button>
+        </nav><div id="pf-pag"></div>
+        <div class="pf-pie"><p class="pf-error" id="pf-error" role="alert"></p><span id="pf-botones"></span></div>`;
+      v.querySelectorAll("[data-pag]").forEach((b) => (b.onclick = () => { pagina = b.dataset.pag; draw(); }));
+      if (pagina === "muneca") camerino(); else estadisticas();
+      botones();
+    };
+    function botones() {
+      const b = $p("#pf-botones");
+      if (!b) return;
+      const cambios = !igual(soloCampos(d), base);
+      b.innerHTML = nueva
+        ? pagina === "muneca" ? `<button class="btn btn-primary" id="pf-sig">Siguiente: estadísticas ▸</button>` : `<button class="btn btn-ghost" id="pf-ant">◂ Muñeca</button><button class="btn btn-primary" id="pf-save">Crear mi drag</button>`
+        : cambios ? `<button class="btn btn-ghost" id="pf-cancel">Descartar</button><button class="btn btn-primary" id="pf-save">Guardar cambios</button>` : "";
+      const go = (s, f) => { const e = $p(s); if (e) e.onclick = f; };
+      go("#pf-sig", () => { const n = nombreOk(); if (n) return err(n); pagina = "stats"; draw(); $p("#screen-perfil").scrollTop = 0; });
+      go("#pf-ant", () => { pagina = "muneca"; draw(); });
+      go("#pf-cancel", () => { borrador = null; miDrag(v, p); });
+      go("#pf-save", guardar);
+    }
+    const err = (t) => { const e = $p("#pf-error"); if (e) e.textContent = t || ""; };
+    const nombreOk = () => { const r = PF.nombreDragValido(d.drag_name); return !r.ok ? r.why : PF.usuarioValido(PF.usuarioDe(d.drag_name)) ? "" : "El nombre necesita al menos 3 letras o números"; };
+
+    // ---------- Página 1: el camerino ----------
+    function camerino() {
+      $p("#pf-pag").innerHTML = `<div class="cam marco-${escP(d.marco || "liso")}">
+        <div class="cam-dcha-izq"><div class="cam-muneca"><canvas id="cam-cv" width="720" height="1040" role="img" aria-label="Tu drag con lo que lleva puesto"></canvas>
+          <div class="cam-herr"><button id="cam-undo" aria-label="Deshacer" title="Deshacer">↩</button><button id="cam-azar" aria-label="Look al azar" title="Look al azar">🎲</button></div>
+          <label class="cam-nombre"><span class="sr">Nombre de drag</span><input id="pf-nombre" maxlength="28" value="${escP(d.drag_name)}" placeholder="Su nombre de drag" autocomplete="off" spellcheck="false"><small id="pf-nombre-ok" role="status">Es también tu usuario: así te encuentran tus amigas</small></label>
+        </div></div>
+        <nav class="cam-cats" aria-label="Partes">${CATS.map(([k, ic, n]) => `<button data-cat="${k}" aria-label="${n}" aria-pressed="${cat === k}" class="${cat === k ? "on" : ""}"><i aria-hidden="true">${ic}</i><small>${n}</small></button>`).join("")}</nav>
+        <div class="cam-lista" id="cam-lista"></div>
+      </div>`;
+      const cv = $p("#cam-cv");
+      const pinta = () => { const m = window.DFTC_MUNECA; if (m) m.pinta(cv, d).catch(() => {}); $p("#cam-undo").disabled = !pasos.length; botones(); };
+      const lista = (arriba) => {
+        const L = $p("#cam-lista"), y = L.scrollTop, R = PF.ropaDe(d);
+        const ficha = (o) => `<button class="cam-ficha ${o.on ? "on" : ""}" data-v="${escP(o.v)}" aria-pressed="${!!o.on}"><span class="cam-foto">${o.html || `<img src="${o.src}" alt="" loading="lazy">`}</span>${o.on ? `<em aria-hidden="true">✓</em>` : ""}<b>${escP(o.n)}</b></button>`;
+        if (cat === "cara") {
+          L.innerHTML = `<p class="cam-tit">Tono de piel</p><div class="pf-colores">${PF.PIELES.map((c, i) => `<button class="pf-color ${R.piel === i ? "on" : ""}" data-piel="${i}" style="--c:${c}" aria-label="Tono ${i + 1}" aria-pressed="${R.piel === i}"></button>`).join("")}</div><p class="cam-tit">Maquillaje</p><div class="cam-fichas">${PF.MODELOS.map((m) => ficha({ v: m.id, n: m.n, on: d.modelo === m.id, src: `./images/muneca/cara/${m.id}.webp` })).join("")}</div>`;
+          L.querySelectorAll("[data-piel]").forEach((b) => (b.onclick = () => { cambia(() => (d.ropa.piel = b.dataset.piel)); lista(); pinta(); }));
+          L.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { cambia(() => { const a = PF.ropaDe(d); d.modelo = +b.dataset.v; d.ropa.look = a.look; d.ropa.peluca = a.peluca; }); lista(); pinta(); }));
+        } else if (cat === "fondo") {
+          L.innerHTML = `<p class="cam-tit">Color de tu perfil</p><div class="pf-colores">${PF.COLORES.map((c) => `<button class="pf-color ${d.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}" aria-pressed="${d.color === c}"></button>`).join("")}</div><p class="cam-tit">Marco</p><div class="cam-marcos">${PF.MARCOS.map((m) => `<button class="chip ${d.marco === m.id ? "on" : ""}" data-marco="${m.id}" aria-pressed="${d.marco === m.id}">${escP(m.n)}</button>`).join("")}</div>`;
+          L.querySelectorAll("[data-color]").forEach((b) => (b.onclick = () => { cambia(() => (d.color = b.dataset.color)); fondo(); lista(); pinta(); }));
+          L.querySelectorAll("[data-marco]").forEach((b) => (b.onclick = () => { cambia(() => (d.marco = b.dataset.marco)); fondo(); lista(); pinta(); }));
+        } else {
+          const T = tuyas(cat), opc = cat === "zapatos" || cat === "acc";
+          L.innerHTML = `<div class="cam-fichas">${opc ? ficha({ v: "", n: "Nada", on: !R[cat], html: `<i aria-hidden="true">🚫</i>` }) : ""}${T.map((i) => ficha({ v: i.id, n: i.n, on: R[cat] === i.id, src: DFTC.prendaImg(i.id) })).join("")}</div><p class="cam-nota">${T.length > (opc ? 0 : 6) ? "Es tu armario del modo historia: lo que compres allí aparece aquí." : "Aún tienes poca cosa: compra en la tienda del modo historia y aparecerá aquí."}</p>`;
+          L.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { cambia(() => { if (b.dataset.v) d.ropa[cat] = b.dataset.v; else delete d.ropa[cat]; }); lista(); pinta(); }));
+        }
+        if (arriba) { L.scrollTop = 0; const on = cat !== "cara" && L.querySelector(".cam-ficha.on"); if (on) L.scrollTop = Math.max(0, on.offsetTop - 60); } else L.scrollTop = y;
+      };
+      const fondo = () => { const c = v.querySelector(".cam"); c.className = `cam marco-${d.marco || "liso"}`; c.style.setProperty("--pc", d.color); };
+      v.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { cat = b.dataset.cat; v.querySelectorAll("[data-cat]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); lista(true); }));
+      $p("#cam-undo").onclick = () => { const a = pasos.pop(); if (!a) return; [d.modelo, d.ropa, d.color, d.marco] = JSON.parse(a); fondo(); lista(); pinta(); };
+      $p("#cam-azar").onclick = () => { cambia(() => ["look", "peluca", "zapatos", "acc"].forEach((k) => { const T = tuyas(k); if (T.length) d.ropa[k] = T[Math.floor(Math.random() * T.length)].id; })); lista(true); pinta(); };
+      let t = 0;
+      const chk = () => {
+        const el = $p("#pf-nombre-ok"), n = d.drag_name, mal = nombreOk();
+        clearTimeout(t); err("");
+        if (mal) { el.textContent = n ? mal : "Es también tu usuario: así te encuentran tus amigas"; el.className = n ? "pf-mal" : ""; return; }
+        el.textContent = "Comprobando..."; el.className = "";
+        t = setTimeout(async () => {
+          const u = PF.usuarioDe(n), net = NET();
+          const [a, b] = await Promise.all([net.libre("drag_key", n.trim().replace(/\s+/g, " ").toLowerCase()), net.libre("username", u)]);
+          if (!el.isConnected || d.drag_name !== n) return;
+          el.textContent = a && b ? "✓ Nombre libre" : "Ese nombre ya lo tiene otra jugadora"; el.className = a && b ? "pf-bien" : "pf-mal";
+        }, 400);
+      };
+      $p("#pf-nombre").addEventListener("input", (e) => { d.drag_name = e.target.value; chk(); botones(); });
+      fondo(); lista(true); pinta();
+    }
+
+    // ---------- Página 2: habilidades y ficha ----------
+    function estadisticas() {
+      const suelo = nueva ? {} : base.habilidades;
+      const reparte = nueva || ATTRS.reduce((t, k) => t + base.habilidades[k], 0) < PF.PUNTOS_INICIO;
+      const minDe = (k) => Math.max(PF.MIN_INICIO, suelo[k] || 0);
+      const pub = (p && p.publico) || {};
+      const habs = () => {
+        const q = quedan();
+        $p("#pf-habs").innerHTML = `<p class="pf-label">Habilidades ${reparte ? `<small>· de ${PF.MIN_INICIO} a ${PF.MAX_INICIO} cada una. Luego suben jugando.</small> <b class="pf-quedan ${q ? "" : "cero"}" role="status">${q ? `Te ${q === 1 ? "queda 1 punto" : `quedan ${q} puntos`}` : "✓ Todo repartido"}</b>` : `<small>· suben jugando: +1 en las del reto si ganas o quedas arriba, +1 en lipsync por cada lip sync ganado (tope ${PF.TOPE})</small>`}</p>
+        <div class="pf-habs">${ATTRS.map((k) => { const h = d.habilidades[k], N = Math.max(PF.MAX_INICIO, h); return `<div class="pf-hab ${reparte ? "edit" : ""}"><span>${escP(ATTR_N[k])}</span>${reparte ? `<div class="pf-cont"><button class="pf-mas" data-k="${k}" data-d="-1" aria-label="Menos ${escP(ATTR_N[k])}" ${h <= minDe(k) ? "disabled" : ""}>−</button><b>${h}</b><button class="pf-mas" data-k="${k}" data-d="1" aria-label="Más ${escP(ATTR_N[k])}" ${!q || h >= PF.MAX_INICIO ? "disabled" : ""}>+</button></div><i class="pf-pasos" style="--n:${N}">${Array.from({ length: N }, (_, j) => `<u class="${j < h ? "on" : ""}"></u>`).join("")}</i>` : `<i style="--v:${h / PF.TOPE}"></i><b>${h}</b>`}</div>`; }).join("")}</div>`;
+        v.querySelectorAll(".pf-mas").forEach((x) => (x.onclick = () => {
+          const k = x.dataset.k, n = d.habilidades[k] + +x.dataset.d;
+          if (n < minDe(k) || n > PF.MAX_INICIO || (+x.dataset.d > 0 && !quedan())) return;
+          d.habilidades[k] = n;
+          habs(); botones(); err("");
+          // El foco sigue en el mismo botón (se ha repintado); si ya no se puede pulsar, pasa al otro
+          const b = v.querySelector(`.pf-mas[data-k="${k}"][data-d="${x.dataset.d}"]`);
+          (b.disabled ? v.querySelector(`.pf-mas[data-k="${k}"]:not(:disabled)`) : b)?.focus({ preventScroll: true });
+        }));
+      };
+      $p("#pf-pag").innerHTML = `<div class="pf-card">
+        ${nueva ? "" : `<div class="pf-top"><img class="pf-retrato" ${fotoDe(d)} alt=""><div><h3>${escP(d.drag_name)}</h3><div class="pf-stats"><span><b>${pub.coronas || 0}</b> coronas</span><span><b>${pub.victorias || 0}</b> retos ganados</span><span><b>${pub.temporadas || 0}</b> temporadas</span></div></div></div>`}
+        <div id="pf-habs"></div>
+        <p class="pf-label">Su ficha</p>
         <div class="pf-grid2">
-          <label>Nombre de drag<input id="pf-nombre" maxlength="28" value="${escP(d.drag_name)}" placeholder="Paca Garla"><small id="pf-nombre-ok" class="muted"></small></label>
-          <label>Usuario (para que te encuentren)<input id="pf-user" maxlength="20" value="${escP(d.username)}" placeholder="pablojvm"><small id="pf-user-ok" class="muted"></small></label>
           <label class="pf-wide">Frase de entrada al taller<input id="pf-frase" maxlength="90" value="${escP(d.frase)}" placeholder="Alguien ha pedido una travesti a domicilio"></label>
           <label>Estilo<select id="pf-estilo">${PF.ESTILOS.map((e) => `<option ${d.estilo === e ? "selected" : ""}>${escP(e)}</option>`).join("")}</select></label>
           <label>Ciudad<input id="pf-ciudad" maxlength="40" value="${escP(d.ciudad)}" placeholder="Granada"></label>
-          <label>Marco<select id="pf-marco">${PF.MARCOS.map((m) => `<option value="${m.id}" ${d.marco === m.id ? "selected" : ""}>${escP(m.n)}</option>`).join("")}</select></label>
-          <div><span class="pf-label">Color</span><div class="pf-colores">${PF.COLORES.map((c) => `<button class="pf-color ${d.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}</div></div>
         </div>
-        <p class="pf-label">Habilidades ${reparte ? `<small>· de ${PF.MIN_INICIO} a ${PF.MAX_INICIO} cada una. Luego suben jugando.</small> <b class="pf-quedan ${quedan ? "" : "cero"}" role="status">${quedan ? `Te ${quedan === 1 ? "queda 1 punto" : `quedan ${quedan} puntos`}` : "✓ Todo repartido"}</b>` : `<small>· suben jugando: +1 en las del reto si ganas o quedas arriba, +1 en lipsync por cada lip sync ganado (tope ${PF.TOPE})</small>`}</p>
-        <div class="pf-habs">${ATTRS.map((k) => `<div class="pf-hab ${reparte ? "edit" : ""}"><span>${escP(ATTR_N[k])}</span>${reparte ? `<div class="pf-cont"><button class="pf-mas" data-k="${k}" data-d="-1" aria-label="Menos ${escP(ATTR_N[k])}" ${d.habilidades[k] <= minDe(k) ? "disabled" : ""}>−</button><b>${d.habilidades[k]}</b><button class="pf-mas" data-k="${k}" data-d="1" aria-label="Más ${escP(ATTR_N[k])}" ${!quedan || d.habilidades[k] >= PF.MAX_INICIO ? "disabled" : ""}>+</button></div><i class="pf-pasos" style="--n:${Math.max(PF.MAX_INICIO, d.habilidades[k])}">${Array.from({ length: Math.max(PF.MAX_INICIO, d.habilidades[k]) }, (_, j) => `<u class="${j < d.habilidades[k] ? "on" : ""}"></u>`).join("")}</i>` : `<i style="--v:${d.habilidades[k] / PF.TOPE}"></i><b>${d.habilidades[k]}</b>`}</div>`).join("")}</div>
-        <p class="pf-label">Lo que lleva <small>· de tu armario de la historia</small></p>
-        <div class="pf-ropa-sel">${SLOTS.map((k) => { const ops = (DFTC.ARMARIO[k] || []).filter((i) => owned[i.id]); return `<label>${SLOT_N[k]}<select data-slot="${k}"><option value="">${ops.length ? "— nada —" : "— no tienes ninguna —"}</option>${ops.map((i) => `<option value="${i.id}" ${d.ropa[k] === i.id ? "selected" : ""}>${escP(i.n)}</option>`).join("")}</select></label>`; }).join("")}</div>
-        <p class="pf-error" id="pf-error" role="alert"></p>
-        <div class="pf-actions">${nueva ? "" : `<button class="btn btn-ghost" id="pf-cancel">Cancelar</button>`}<button class="btn btn-primary" id="pf-save">${nueva ? "Crear mi drag" : "Guardar"}</button></div>
+        ${listasDe(pub)}
+        <p class="muted pf-nota">Juega con ella en «All Stars a tu gusto» y en las salas personalizadas del multijugador. Tus amigas pueden meterla de rival en sus temporadas.</p>
       </div>`;
-      const keep = () => {
-        d.drag_name = $p("#pf-nombre").value;
-        d.username = PF.limpiaUsuario($p("#pf-user").value);
-        d.frase = $p("#pf-frase").value;
-        d.estilo = $p("#pf-estilo").value;
-        d.ciudad = $p("#pf-ciudad").value;
-        d.marco = $p("#pf-marco").value;
-        v.querySelectorAll("[data-slot]").forEach((s) => { if (s.value) d.ropa[s.dataset.slot] = s.value; else delete d.ropa[s.dataset.slot]; });
-      };
-      v.querySelectorAll("[data-modelo]").forEach((x) => (x.onclick = () => { keep(); d.modelo = +x.dataset.modelo; draw(); }));
-      v.querySelectorAll("[data-color]").forEach((x) => (x.onclick = () => { keep(); d.color = x.dataset.color; draw(); }));
-      v.querySelectorAll(".pf-mas").forEach((x) => (x.onclick = () => {
-        keep();
-        const k = x.dataset.k, n = d.habilidades[k] + +x.dataset.d;
-        if (n < minDe(k) || n > PF.MAX_INICIO) return;
-        if (+x.dataset.d > 0 && usados() >= PF.PUNTOS_INICIO) return;
-        d.habilidades[k] = n;
-        draw();
-        // El foco sigue en el mismo botón (se ha repintado); si ya no se puede pulsar, pasa al otro
-        const b = v.querySelector(`.pf-mas[data-k="${k}"][data-d="${x.dataset.d}"]`);
-        (b.disabled ? v.querySelector(`.pf-mas[data-k="${k}"]:not(:disabled)`) : b)?.focus({ preventScroll: true });
-      }));
-      // Nombre y usuario: se comprueba al escribir
-      let tN = 0, tU = 0;
-      const chkNombre = () => {
-        const el = $p("#pf-nombre-ok"), n = $p("#pf-nombre").value;
-        const r2 = PF.nombreDragValido(n);
-        if (!r2.ok) { el.textContent = n ? r2.why : ""; el.className = "pf-mal"; return; }
-        clearTimeout(tN);
-        tN = setTimeout(async () => { const ok = await NET().libre("drag_key", n.trim().replace(/\s+/g, " ").toLowerCase()); el.textContent = ok ? "✓ Libre" : "Ya lo tiene otra jugadora"; el.className = ok ? "pf-bien" : "pf-mal"; }, 400);
-      };
-      const chkUser = () => {
-        const el = $p("#pf-user-ok"), u = PF.limpiaUsuario($p("#pf-user").value);
-        if (!PF.usuarioValido(u)) { el.textContent = u ? "3 a 20: letras, números, punto o guion bajo" : ""; el.className = "pf-mal"; return; }
-        clearTimeout(tU);
-        tU = setTimeout(async () => { const ok = await NET().libre("username", u); el.textContent = ok ? `✓ @${u} está libre` : "Ese usuario ya existe"; el.className = ok ? "pf-bien" : "pf-mal"; }, 400);
-      };
-      $p("#pf-nombre").addEventListener("input", chkNombre);
-      $p("#pf-user").addEventListener("input", chkUser);
-      $p("#pf-cancel")?.addEventListener("click", () => render());
-      $p("#pf-save").onclick = async () => {
-        keep();
-        const err = (t) => ($p("#pf-error").textContent = t);
-        const n = PF.nombreDragValido(d.drag_name);
-        if (!n.ok) return err(n.why);
-        if (!PF.usuarioValido(d.username)) return err("Elige un usuario de 3 a 20 letras (minúsculas, números, punto o guion bajo)");
-        if (nueva) { const r2 = PF.repartoValido(d.habilidades); if (!r2.ok) return err(r2.why); if (r2.usados < PF.PUNTOS_INICIO) return err(`Te faltan ${PF.PUNTOS_INICIO - r2.usados} puntos de habilidades por repartir`); }
-        $p("#pf-save").disabled = true;
-        const res = await NET().guardar({ username: d.username, drag_name: d.drag_name.trim().replace(/\s+/g, " "), frase: d.frase.trim(), estilo: d.estilo, ciudad: d.ciudad.trim(), color: d.color, marco: d.marco, modelo: d.modelo, habilidades: d.habilidades, ropa: d.ropa, publico: publico() });
-        if (!res.ok) { $p("#pf-save").disabled = false; return err(res.error); }
-        registrarDrag(res.perfil, true);
-        Toast.show(nueva ? `✨ ¡Bienvenida, ${res.perfil.drag_name}!` : "💾 Guardado", nueva ? "Ya puedes jugar con ella en las temporadas personalizadas" : "Tu perfil está al día");
-        if (nueva && typeof Confetti !== "undefined") Confetti.burst(1800);
-        tab = "drag";
-        render();
-      };
-    };
+      habs(); hidrata(v);
+      [["#pf-frase", "frase"], ["#pf-estilo", "estilo"], ["#pf-ciudad", "ciudad"]].forEach(([s, k]) => $p(s).addEventListener("input", (e) => { d[k] = e.target.value; botones(); }));
+    }
+
+    async function guardar() {
+      const mal = nombreOk();
+      if (mal) { if (pagina !== "muneca") { pagina = "muneca"; draw(); } return err(mal); }
+      if (nueva) {
+        const r = PF.repartoValido(d.habilidades);
+        if (!r.ok) return err(r.why);
+        if (quedan()) return err(`Te ${quedan() === 1 ? "falta 1 punto" : `faltan ${quedan()} puntos`} de habilidades por repartir`);
+      }
+      const btn = $p("#pf-save");
+      btn.disabled = true;
+      const nombre = d.drag_name.trim().replace(/\s+/g, " ");
+      // El usuario es el nombre; si no se ha tocado el nombre, se queda el que ya tenía
+      const username = p && p.drag_name === nombre ? p.username : PF.usuarioDe(nombre);
+      const res = await NET().guardar({ ...soloCampos(d), username, drag_name: nombre, frase: d.frase.trim(), ciudad: d.ciudad.trim(), publico: publico() });
+      if (!res.ok) { btn.disabled = false; return err(res.error); }
+      if (p && p.username !== username) renombra(p.username, username);
+      borrador = null;
+      registrarDrag(res.perfil, true);
+      Toast.show(nueva ? `✨ ¡Bienvenida, ${res.perfil.drag_name}!` : "💾 Guardado", nueva ? "Ya puedes jugar con ella en las temporadas personalizadas" : "Tu perfil está al día");
+      if (nueva) { if (typeof Confetti !== "undefined") Confetti.burst(1800); pagina = "muneca"; }
+      tab = "drag";
+      render();
+    }
     draw();
   }
+  // Al cambiar de nombre cambia su id: se actualiza en lo guardado (partida a medias, reparto, coronas...) para no perderlo
+  function renombra(antes, ahora) {
+    const a = `"${PF.idDrag(antes)}"`, b = `"${PF.idDrag(ahora)}"`;
+    Object.keys(localStorage).filter((k) => /^dftc-/.test(k) && k !== "dftc-perfil").forEach((k) => {
+      const t = localStorage.getItem(k) || "";
+      if (t.includes(a)) try { store.set(k, JSON.parse(t.split(a).join(b))); } catch (e) { /* no es JSON */ }
+    });
+    const i = QUEENS.findIndex((q) => q.id === PF.idDrag(antes));
+    if (i >= 0) QUEENS.splice(i, 1);
+  }
+  const listasDe = (pub) => `${(pub.ganadoras || []).length ? `<p class="pf-label">👑 Sus ganadoras</p><div class="pf-list">${pub.ganadoras.map((g) => `<span>👑 ${escP(g.reina)} <small>${escP(g.temporada)}</small></span>`).join("")}</div>` : ""}
+      ${(pub.mejores || []).length ? `<p class="pf-label">📈 Mejores track records</p><div class="pf-list">${pub.mejores.map((g) => `<span>${escP(g.reina)} · PPE <b>${(g.ppe || 0).toFixed(2)}</b> <small>${escP(g.temporada)}${g.puesto ? ` · ${escP(g.puesto)}` : ""}</small></span>`).join("")}</div>` : ""}`;
 
   // ------------------------------ Ver un perfil (el tuyo o el de otra) ------------------------------
-  async function vistaPerfil(v, p, mia) {
+  async function vistaPerfil(v, p) {
     const net = NET();
     const pub = p.publico || {};
     let rel = null, amistad = null, bloqueada = false;
-    if (!mia) {
+    {
       const [am, bl] = await Promise.all([net.amistades(), net.bloqueos()]);
       amistad = am.find((a) => a.from_id === p.user_id || a.to_id === p.user_id) || null;
       bloqueada = bl.some((x) => x.blocked === p.user_id);
       rel = bloqueada ? "bloqueada" : !amistad ? "nada" : amistad.status === "aceptada" ? "amiga" : amistad.from_id === net.yo ? "enviada" : "recibida";
     }
-    const mio = mia ? null : await net.miPerfil();
+    const mio = await net.miPerfil();
     const habs = ATTRS.map((k) => `<div class="pf-hab"><span>${escP(ATTR_N[k])}</span><i style="--v:${(p.habilidades[k] || 0) / PF.TOPE}"></i><b>${p.habilidades[k] || 0}</b>${mio && rel === "amiga" ? `<em class="${(mio.habilidades[k] || 0) >= (p.habilidades[k] || 0) ? "pf-bien" : "pf-mal"}" title="La tuya">${mio.habilidades[k] || 0}</em>` : ""}</div>`).join("");
     const ropa = SLOTS.filter((k) => p.ropa && p.ropa[k]).map((k) => { const it = prenda(p.ropa[k]); return it ? `<div class="pf-ficha"><img src="${DFTC.prendaImg(it.id)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span><small>${SLOT_N[k]}</small>${escP(it.n)}</span></div>` : ""; }).join("");
-    const acciones = mia
-      ? `<button class="btn btn-primary" id="pf-edit">✏️ Editar</button>`
-      : rel === "bloqueada" ? `<button class="btn btn-ghost" id="pf-unblock">Desbloquear</button>`
+    const acciones = rel === "bloqueada" ? `<button class="btn btn-ghost" id="pf-unblock">Desbloquear</button>`
       : rel === "amiga" ? `<button class="btn btn-primary" id="pf-chat">💬 Escribir</button><button class="btn btn-ghost" id="pf-invite">🎟️ Invitar a mi sala</button><button class="btn btn-ghost" id="pf-quitar">Quitar amiga</button>`
       : rel === "enviada" ? `<button class="btn btn-ghost" disabled>⏳ Solicitud enviada</button><button class="btn btn-ghost" id="pf-quitar">Cancelar</button>`
       : rel === "recibida" ? `<button class="btn btn-primary" id="pf-aceptar">✅ Aceptar solicitud</button><button class="btn btn-ghost" id="pf-quitar">Rechazar</button>`
       : `<button class="btn btn-primary" id="pf-solicitar">➕ Mandar solicitud</button>`;
     v.innerHTML = `<div class="pf-card pf-perfil marco-${escP(p.marco || "liso")}" style="--pc:${escP(p.color || "#e0458f")}">
-      ${mia ? "" : `<button class="btn btn-ghost small-btn" id="pf-back">← Volver</button>`}
+      <button class="btn btn-ghost small-btn" id="pf-back">← Volver</button>
       <div class="pf-top">
-        <img class="pf-retrato" src="${retrato(p)}" alt="Retrato de ${escP(p.drag_name)}">
+        <canvas class="pf-cuerpo" id="pf-cuerpo" width="480" height="720" role="img" aria-label="${escP(p.drag_name)}, vestida"></canvas>
         <div>
-          <p class="eyebrow">@${escP(p.username)}${p.ciudad ? ` · 📍 ${escP(p.ciudad)}` : ""}</p>
+          ${p.ciudad ? `<p class="eyebrow">📍 ${escP(p.ciudad)}</p>` : ""}
           <h3>${escP(p.drag_name)}</h3>
           ${p.frase ? `<p class="pf-frase">«${escP(p.frase)}»</p>` : ""}
           <p><span class="pf-chip">✨ ${escP(p.estilo || "Drag")}</span></p>
@@ -206,21 +287,20 @@ const Perfil = (() => {
       <p class="pf-label">Habilidades${mio && rel === "amiga" ? " <small>· a la derecha, las tuyas</small>" : ""}</p>
       <div class="pf-habs">${habs}</div>
       ${ropa ? `<p class="pf-label">Lo que lleva</p><div class="pf-fichas">${ropa}</div>` : ""}
-      ${(pub.ganadoras || []).length ? `<p class="pf-label">👑 Sus ganadoras</p><div class="pf-list">${pub.ganadoras.map((g) => `<span>👑 ${escP(g.reina)} <small>${escP(g.temporada)}</small></span>`).join("")}</div>` : ""}
-      ${(pub.mejores || []).length ? `<p class="pf-label">📈 Mejores track records</p><div class="pf-list">${pub.mejores.map((g) => `<span>${escP(g.reina)} · PPE <b>${(g.ppe || 0).toFixed(2)}</b> <small>${escP(g.temporada)}${g.puesto ? ` · ${escP(g.puesto)}` : ""}</small></span>`).join("")}</div>` : ""}
+      ${listasDe(pub)}
       ${mio && rel === "amiga" ? `<p class="pf-label">⚖️ Comparadas</p><div class="pf-compara"><span>Tú: <b>${(mio.publico || {}).coronas || 0}</b> coronas · <b>${(mio.publico || {}).victorias || 0}</b> retos</span><span>${escP(p.drag_name)}: <b>${pub.coronas || 0}</b> coronas · <b>${pub.victorias || 0}</b> retos</span></div>` : ""}
-      ${mia ? `<p class="muted pf-nota">Juega con ella en «All Stars a tu gusto» y en las salas personalizadas del multijugador. Tus amigas pueden meterla de rival en sus temporadas.</p>` : rel !== "bloqueada" ? `<div class="pf-peligro"><button class="btn btn-ghost small-btn" id="pf-block">🚫 Bloquear</button><button class="btn btn-ghost small-btn" id="pf-report">🚩 Denunciar</button></div>` : ""}
+      ${rel !== "bloqueada" ? `<div class="pf-peligro"><button class="btn btn-ghost small-btn" id="pf-block">🚫 Bloquear</button><button class="btn btn-ghost small-btn" id="pf-report">🚩 Denunciar</button></div>` : ""}
     </div>`;
+    window.DFTC_MUNECA?.pinta($p("#pf-cuerpo"), p, {}).catch(() => {});
     const go = (sel, fn) => { const el = $p(sel); if (el) el.onclick = fn; };
     go("#pf-back", () => render());
-    go("#pf-edit", () => editor(v, p));
-    go("#pf-solicitar", async () => { const r = await net.solicitar(p.user_id); Toast.show(r.ok ? "📨 Solicitud enviada" : "No se ha podido", r.ok ? `Cuando ${p.drag_name} acepte, seréis amigas` : r.error); vistaPerfil(v, p, false); });
-    go("#pf-aceptar", async () => { await net.aceptar(amistad); Toast.show("👯 ¡Ahora sois amigas!", p.drag_name); vistaPerfil(v, p, false); });
-    go("#pf-quitar", async () => { if (await askP(rel === "amiga" ? `¿Quitar a ${p.drag_name} de tus amigas?` : "¿Seguro?")) { await net.quitar(amistad); vistaPerfil(v, p, false); } });
+    go("#pf-solicitar", async () => { const r = await net.solicitar(p.user_id); Toast.show(r.ok ? "📨 Solicitud enviada" : "No se ha podido", r.ok ? `Cuando ${p.drag_name} acepte, seréis amigas` : r.error); vistaPerfil(v, p); });
+    go("#pf-aceptar", async () => { await net.aceptar(amistad); Toast.show("👯 ¡Ahora sois amigas!", p.drag_name); vistaPerfil(v, p); });
+    go("#pf-quitar", async () => { if (await askP(rel === "amiga" ? `¿Quitar a ${p.drag_name} de tus amigas?` : "¿Seguro?")) { await net.quitar(amistad); vistaPerfil(v, p); } });
     go("#pf-chat", () => chatView(v, p));
     go("#pf-invite", () => invitar(p));
-    go("#pf-block", async () => { if (await askP(`¿Bloquear a ${p.drag_name}? Dejaréis de ser amigas y no podrá escribirte ni mandarte solicitudes.`)) { await net.bloquear(p.user_id); Toast.show("🚫 Bloqueada", p.drag_name); vistaPerfil(v, p, false); } });
-    go("#pf-unblock", async () => { await net.desbloquear(p.user_id); vistaPerfil(v, p, false); });
+    go("#pf-block", async () => { if (await askP(`¿Bloquear a ${p.drag_name}? Dejaréis de ser amigas y no podrá escribirte ni mandarte solicitudes.`)) { await net.bloquear(p.user_id); Toast.show("🚫 Bloqueada", p.drag_name); vistaPerfil(v, p); } });
+    go("#pf-unblock", async () => { await net.desbloquear(p.user_id); vistaPerfil(v, p); });
     go("#pf-report", () => denunciar(p));
   }
   const askP = (t) => (typeof window.DFTC_ASK === "function" ? window.DFTC_ASK(t, { title: "¿Seguro?", ok: "Sí", cancel: "No", icon: "💬" }) : Promise.resolve(confirm(t)));
@@ -249,6 +329,7 @@ const Perfil = (() => {
     document.body.append(m);
     const am = await net.amigas().catch(() => []);
     m.innerHTML = `<div class="cc-box"><h3>👯 Invitar amigas</h3><div class="pf-rows">${am.length ? am.map((p) => filaPerfil(p, `<em class="pf-chip">Invitar</em>`)).join("") : `<p class="muted">Aún no tienes amigas. Búscalas en Social, desde el menú.</p>`}</div><div class="cc-bar"><button class="btn btn-ghost" id="inv-x">Cerrar</button></div></div>`;
+    hidrata(m);
     m.querySelector("#inv-x").onclick = () => m.remove();
     m.querySelectorAll("[data-uid]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
@@ -273,7 +354,7 @@ const Perfil = (() => {
       box.querySelectorAll(".pf-rep").forEach((x) => (x.onclick = () => denunciar(p, +x.dataset.id)));
       if (abajo) box.scrollTop = box.scrollHeight;
     };
-    $p("#pf-back").onclick = () => { clearInterval(chatTimer); vistaPerfil(v, p, false); };
+    $p("#pf-back").onclick = () => { clearInterval(chatTimer); vistaPerfil(v, p); };
     $p("#pf-send").onsubmit = async (e) => {
       e.preventDefault();
       const i = $p("#pf-msg"), t = i.value.trim();
@@ -291,7 +372,7 @@ const Perfil = (() => {
   }
 
   // ------------------------------ Amigas, búsqueda y avisos ------------------------------
-  const filaPerfil = (p, extra = "") => `<button class="pf-row" data-uid="${p.user_id}"><img src="${retrato(p)}" alt=""><span><b>${escP(p.drag_name)}</b><small>@${escP(p.username)}${p.ciudad ? ` · ${escP(p.ciudad)}` : ""}</small></span>${extra}</button>`;
+  const filaPerfil = (p, extra = "") => `<button class="pf-row" data-uid="${p.user_id}"><img ${fotoDe(p)} alt=""><span><b>${escP(p.drag_name)}</b><small>${escP([p.estilo, p.ciudad].filter(Boolean).join(" · "))}</small></span>${extra}</button>`;
   async function amigasView(v) {
     const net = NET();
     const [amigas, am, sin] = await Promise.all([net.amigas(), net.amistades(), net.sinLeer()]);
@@ -300,13 +381,14 @@ const Perfil = (() => {
     v.innerHTML = `<div class="pf-card">
       ${perfilesRec.length ? `<p class="pf-label">📨 Solicitudes</p><div class="pf-rows">${perfilesRec.map((p) => filaPerfil(p, `<em class="pf-chip">Quiere ser tu amiga</em>`)).join("")}</div>` : ""}
       <p class="pf-label">👯 Tus amigas</p>
-      ${amigas.length ? `<div class="pf-rows">${amigas.map((p) => filaPerfil(p, sin[p.user_id] ? `<b class="pf-badge">${sin[p.user_id]} 💬</b>` : "")).join("")}</div>` : `<p class="muted">Aún no tienes amigas. Búscalas por su usuario en «Buscar».</p>`}
+      ${amigas.length ? `<div class="pf-rows">${amigas.map((p) => filaPerfil(p, sin[p.user_id] ? `<b class="pf-badge">${sin[p.user_id]} 💬</b>` : "")).join("")}</div>` : `<p class="muted">Aún no tienes amigas. Búscalas por su nombre en «Buscar».</p>`}
     </div>`;
-    v.querySelectorAll("[data-uid]").forEach((x) => (x.onclick = async () => { const p = await net.perfil(x.dataset.uid); if (p) vistaPerfil(v, p, false); }));
+    hidrata(v);
+    v.querySelectorAll("[data-uid]").forEach((x) => (x.onclick = async () => { const p = await net.perfil(x.dataset.uid); if (p) vistaPerfil(v, p); }));
   }
   function buscarView(v) {
     const net = NET();
-    v.innerHTML = `<div class="pf-card"><p class="pf-label">🔎 Busca por usuario</p><input id="pf-q" maxlength="20" placeholder="Escribe un usuario, p. ej. pablojvm" autocomplete="off"><div class="pf-rows" id="pf-res"></div></div>`;
+    v.innerHTML = `<div class="pf-card"><p class="pf-label">🔎 Busca por su nombre de drag</p><input id="pf-q" maxlength="20" placeholder="Escribe un nombre, p. ej. Paca Garla" autocomplete="off"><div class="pf-rows" id="pf-res"></div></div>`;
     let t = 0;
     const q = $p("#pf-q");
     q.focus();
@@ -316,8 +398,9 @@ const Perfil = (() => {
         const res = await net.buscar(q.value);
         const box = $p("#pf-res");
         if (!box) return;
-        box.innerHTML = q.value.length < 2 ? "" : res.length ? res.map((p) => filaPerfil(p)).join("") : `<p class="muted">Nadie con ese usuario.</p>`;
-        box.querySelectorAll("[data-uid]").forEach((x) => (x.onclick = () => { const p = res.find((r) => r.user_id === x.dataset.uid); if (p) vistaPerfil(v, p, false); }));
+        box.innerHTML = q.value.length < 2 ? "" : res.length ? res.map((p) => filaPerfil(p)).join("") : `<p class="muted">Nadie con ese nombre.</p>`;
+        hidrata(box);
+        box.querySelectorAll("[data-uid]").forEach((x) => (x.onclick = () => { const p = res.find((r) => r.user_id === x.dataset.uid); if (p) vistaPerfil(v, p); }));
       }, 300);
     });
   }
@@ -359,10 +442,13 @@ const Perfil = (() => {
     const q = {
       id, name: p.drag_name, sprite: img, portrait: img, voice: null, quote: p.frase || "",
       stats: { speed: 3, rate: 3, power: 3, lives: 3 }, power: { id: "fan", name: "Abanico", desc: "Lanza abanicos." },
-      habilidades: { ...p.habilidades }, drag: { uid: p.user_id, username: p.username, mia: !!mia, estilo: p.estilo, ciudad: p.ciudad, color: p.color, modelo: p.modelo },
+      habilidades: { ...p.habilidades }, drag: { uid: p.user_id, username: p.username, mia: !!mia, estilo: p.estilo, ciudad: p.ciudad, color: p.color, modelo: p.modelo, ropa: p.ropa || {} },
     };
     const i = QUEENS.findIndex((x) => x.id === id);
-    if (i >= 0) QUEENS[i] = q; else QUEENS.push(q);
+    if (i >= 0) { if (JSON.stringify(QUEENS[i].drag) === JSON.stringify(q.drag)) { q.portrait = QUEENS[i].portrait; q.sprite = QUEENS[i].sprite; } QUEENS[i] = q; } else QUEENS.push(q);
+    // Su foto de reina es su muñeca (retrato y cuerpo entero); mientras se monta, el dibujo
+    const M = window.DFTC_MUNECA;
+    if (M && q.portrait === img) { M.imagen(p).then((u) => (q.portrait = u)).catch(() => {}); M.imagen(p, true).then((u) => (q.sprite = u)).catch(() => {}); }
     if (mia) store.set("dftc-mi-drag", id);
     return q;
   }

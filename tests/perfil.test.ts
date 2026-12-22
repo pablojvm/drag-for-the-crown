@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { perfil as PF } from "../src/core";
+import { readFileSync } from "node:fs";
+import { ARMARIO } from "../src/core/armario";
 import { QATTRS } from "../src/core/reinas";
 import { newRoom } from "../src/mp/model";
 import { applyOp, cleanDrag } from "../src/mp/ops";
@@ -27,6 +29,21 @@ describe("perfiles: tu drag", () => {
     expect(PF.nombreDragValido("Carmen Farala").ok).toBe(false);
     expect(PF.usuarioValido("pablojvm")).toBe(true);
     expect(PF.usuarioValido("Pa")).toBe(false);
+  });
+  it("el usuario es el mismo nombre de drag, escrito para buscarlo", () => {
+    expect(PF.usuarioDe("  Paca   Gárla ")).toBe("paca_garla");
+    expect(PF.usuarioValido(PF.usuarioDe("Señora Ñ"))).toBe(true);
+    expect(PF.usuarioValido(PF.usuarioDe("¡Oh!"))).toBe(false);
+  });
+  it("siempre va vestida: lo que no ha elegido sale de su modelo", () => {
+    expect(PF.ropaDe({ modelo: 1, ropa: { peluca: "platino", piel: "99" } })).toEqual({ look: "lentejuela-roja", peluca: "platino", zapatos: "", acc: "", piel: 5 });
+    expect(PF.ropaDe({}).look).toBe("sirena-azul");
+  });
+  it("las prendas de serie existen y tienen su recorte", () => {
+    const D = JSON.parse(readFileSync("public/images/muneca/datos.json", "utf8"));
+    PF.MODELOS.forEach((m) => { expect(D.pelo[m.peluca]).toBeTruthy(); expect(D.look[m.look]).toBeTruthy(); });
+    ARMARIO.look.forEach((x) => expect(D.look[x.id], x.id).toBeTruthy());
+    ARMARIO.peluca.forEach((x) => expect(D.pelo[x.id], x.id).toBeTruthy());
   });
   it("premio de rival: por retos ganados y corona, con tope", () => {
     expect(PF.premioRival(["SAFE", "WIN"])).toBe(PF.PREMIO_WIN);
@@ -63,7 +80,8 @@ describe("perfiles en el multijugador", () => {
     expect(applyOp(real, "A", { t: "drag", id: "perfil-pablojvm", info }, 1, {} as any).drags).toBeUndefined();
   });
   it("limpia lo que llega (habilidades de 1 a 10, nada de etiquetas)", () => {
-    const d = cleanDrag({ name: "<b>Pa</b>", h: { canto: 99, baile: -3 }, color: "rojo", modelo: 99 })!;
+    const d = cleanDrag({ name: "<b>Pa</b>", h: { canto: 99, baile: -3 }, color: "rojo", modelo: 99, ropa: { look: "lk-pizza", acc: "<x>", otra: "a" } })!;
+    expect(d.ropa).toEqual({ look: "lk-pizza" });
     expect(d.name).toBe("bPa/b");
     expect(d.h.canto).toBe(10);
     expect(d.h.baile).toBe(1);

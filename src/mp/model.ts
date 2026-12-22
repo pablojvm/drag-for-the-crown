@@ -123,7 +123,7 @@ export const LALA: Reto = { tipo: "lalaparuza", titulo: "Lalaparuza: el torneo d
 export interface Reto { tipo: string; titulo: string; desc: string; noRunway: boolean; cat?: { n: string; d: string }; /** Reto por grupos: de cuántas (2 = parejas). */ groups?: number }
 export interface MiniDef { id: string; titulo: string; desc: string }
 /** Drag de un perfil en la partida personalizada (la de una jugadora o la de una amiga de rival). */
-export interface DragInfo { name: string; h: Record<string, number>; color: string; modelo: number; frase?: string; estilo?: string; ciudad?: string; uid?: string; /** La jugadora de la sala que la ha traído para jugar con ella (las de rival no tienen) */ owner?: string }
+export interface DragInfo { name: string; h: Record<string, number>; color: string; modelo: number; ropa?: Record<string, string>; frase?: string; estilo?: string; ciudad?: string; uid?: string; /** La jugadora de la sala que la ha traído para jugar con ella (las de rival no tienen) */ owner?: string }
 
 export interface RoomState {
   v: number;

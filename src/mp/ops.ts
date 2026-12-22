@@ -159,7 +159,8 @@ export function cleanDrag(d: unknown): DragInfo | null {
   const color = /^#[0-9a-f]{6}$/i.test(String(o.color)) ? String(o.color) : "#e0458f";
   const modelo = Math.max(0, Math.min(31, Math.round(Number(o.modelo)) || 0));
   const opt = (k: string, n: number) => (o[k] ? { [k]: str(o[k], n).replace(/[<>]/g, "") } : {});
-  return { name, h, color, modelo, ...opt("frase", 90), ...opt("estilo", 20), ...opt("ciudad", 30), ...opt("uid", 40) };
+  const ropa = Object.fromEntries(["look", "peluca", "zapatos", "acc", "piel"].filter((k) => o.ropa && typeof o.ropa === "object" && /^[a-z0-9-]{1,40}$/.test(String(o.ropa[k] ?? ""))).map((k) => [k, String(o.ropa[k])]));
+  return { name, h, color, modelo, ...(Object.keys(ropa).length ? { ropa } : {}), ...opt("frase", 90), ...opt("estilo", 20), ...opt("ciudad", 30), ...opt("uid", 40) };
 }
 
 export function cleanCustom(c: unknown): RoomState["custom"] | undefined {

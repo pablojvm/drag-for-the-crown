@@ -3,7 +3,7 @@
 // Lo usa el código clásico como window.DFTC_PERFIL.
 import { cloud } from "./cloud";
 import type { Attrs } from "../core/reinas";
-import type { Publico } from "../core/perfil";
+import { usuarioDe, type Publico } from "../core/perfil";
 
 export interface Perfil {
   user_id: string;
@@ -37,7 +37,7 @@ class Perfiles {
   private err(e: unknown) {
     const m = String((e as { message?: string })?.message || e || "");
     if (/drag_key|profiles_drag_key/.test(m)) return "Ese nombre de drag ya lo tiene otra jugadora";
-    if (/username/.test(m) && /duplicate|unique/.test(m)) return "Ese usuario ya existe";
+    if (/username/.test(m) && /duplicate|unique/.test(m)) return "Ese nombre de drag ya lo tiene otra jugadora";
     if (/relation .* does not exist|schema cache/.test(m)) return "Los perfiles aún no están activados en el servidor";
     return m || "No se ha podido guardar";
   }
@@ -95,7 +95,7 @@ class Perfiles {
     return (data as Perfil) || null;
   }
   async buscar(q: string): Promise<Perfil[]> {
-    const t = q.toLowerCase().replace(/[^a-z0-9_.]/g, "");
+    const t = usuarioDe(q);
     if (!this.disponible || t.length < 2) return [];
     const { data } = await this.sb.from("profiles").select(COLS).ilike("username", `${t}%`).neq("user_id", this.yo!).limit(20);
     const bloq = new Set((await this.bloqueos()).map((b) => b.blocked));

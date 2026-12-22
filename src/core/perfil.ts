@@ -56,6 +56,8 @@ export function nombreDragValido(n: string): { ok: boolean; why?: string } {
 }
 /** Usuario: 3 a 20, minúsculas, números, punto o guion bajo. */
 export const usuarioValido = (u: string) => /^[a-z0-9_.]{3,20}$/.test(u);
+/** El usuario sale del nombre de drag («Paca Garla» → paca_garla): es el mismo nombre, escrito para buscarlo. */
+export const usuarioDe = (n: string) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, "_").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
 export const limpiaUsuario = (u: string) => u.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
 
 /** Premio para tu amiga cuando juega de rival en tu temporada: por sus retos ganados y la corona. */
@@ -69,15 +71,26 @@ export function premioRival(labels: string[]): number {
 
 // ------------------------------ Modelos base ------------------------------
 // Retratos dibujados (SVG) mientras llegan los modelos hechos con IA. El color del vestido es el de tu perfil.
-export interface Modelo { id: number; n: string; piel: string; pelo: string; peinado: "colmena" | "melena" | "afro" | "bob" | "cresta" | "coleta" }
+export interface Modelo { id: number; n: string; piel: string; pelo: string; peinado: "colmena" | "melena" | "afro" | "bob" | "cresta" | "coleta"; /** Con lo que sale si no se ha elegido otra cosa */ peluca: string; look: string }
+/** Las seis caras (su maquillaje). El dibujo (piel, pelo, peinado) solo se ve mientras cargan las fotos. */
 export const MODELOS: Modelo[] = [
-  { id: 0, n: "La Colmena", piel: "#f1c7a5", pelo: "#1d1020", peinado: "colmena" },
-  { id: 1, n: "La Melena", piel: "#c98e62", pelo: "#f2d46b", peinado: "melena" },
-  { id: 2, n: "La Afro", piel: "#7a4a2c", pelo: "#2a1810", peinado: "afro" },
-  { id: 3, n: "La Bob", piel: "#e8b893", pelo: "#d23b6c", peinado: "bob" },
-  { id: 4, n: "La Cresta", piel: "#a86f48", pelo: "#33c3c9", peinado: "cresta" },
-  { id: 5, n: "La Coleta", piel: "#f6d8c2", pelo: "#f4f1ea", peinado: "coleta" },
+  { id: 0, n: "Nude", piel: "#f1c7a5", pelo: "#e9d5a0", peinado: "melena", peluca: "cardado-rubio", look: "sirena-azul" },
+  { id: 1, n: "Femme fatale", piel: "#f6d8c2", pelo: "#1d1020", peinado: "melena", peluca: "coleta-infinita", look: "lentejuela-roja" },
+  { id: 2, n: "Bronce", piel: "#c98e62", pelo: "#a8451f", peinado: "melena", peluca: "hollywood-cobre", look: "sirena-azul" },
+  { id: 3, n: "Vampira", piel: "#e8b893", pelo: "#1d1020", peinado: "bob", peluca: "tw-bc309", look: "lentejuela-roja" },
+  { id: 4, n: "Brillantina", piel: "#e8b893", pelo: "#bfa2dc", peinado: "colmena", peluca: "colmena-lila", look: "pageant-fucsia" },
+  { id: 5, n: "Atardecer", piel: "#f6d8c2", pelo: "#a8451f", peinado: "afro", peluca: "disco-roja", look: "pageant-fucsia" },
 ];
+/** Tonos de piel (el primero es el de siempre). */
+export const PIELES = ["#f0cdb4", "#f8e2d4", "#dba67e", "#b97c52", "#8d5a3a", "#5f3a27"];
+/** Prendas que puede llevar cualquiera sin haberlas comprado. */
+export const DE_SERIE: string[] = [...new Set(MODELOS.flatMap((m) => [m.peluca, m.look]))];
+export interface PerfilRopa { modelo?: number; ropa?: Record<string, string> | null }
+/** Lo que lleva puesto, con los valores de siempre donde no ha elegido nada. */
+export function ropaDe(p: PerfilRopa): { look: string; peluca: string; zapatos: string; acc: string; piel: number } {
+  const m = MODELOS[(((Number(p.modelo) || 0) % MODELOS.length) + MODELOS.length) % MODELOS.length], r = p.ropa || {};
+  return { look: r.look || m.look, peluca: r.peluca || m.peluca, zapatos: r.zapatos || "", acc: r.acc || "", piel: Math.max(0, Math.min(PIELES.length - 1, Math.round(Number(r.piel)) || 0)) };
+}
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** El retrato de un modelo como imagen (data: URL de un SVG). */
 export function retratoModelo(id: number, color = "#e0458f", nombre = ""): string {
