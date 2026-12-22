@@ -2100,6 +2100,7 @@ td.t-miss { font-size: 9.5px !important; line-height: 1.1; white-space: normal; 
 .taller .tl-sewing .tl-doll svg { height: 360px; }
 .taller .tl-step { font-size: 18px; font-weight: 700; }
 @media (max-width: 900px) { .taller .tl-grid { grid-template-columns: 1fr; overflow-y: auto; } .taller .tl-doll svg { height: 240px; } }
+@media (max-width: 900px) { .taller .tl-grid { grid-auto-rows: max-content; align-content: start; } .taller .tl-right, .taller .tl-form { flex: none; min-height: auto; overflow: visible; } .taller .tl-3d { height: 240px; } }
 
 .taller .tl-boceto { position: relative; background: #fffdf6; border-radius: 18px; padding: 10px 8px; border: 1px dashed #d8c9a8; }
 .taller .tl-boceto svg { filter: saturate(.85) drop-shadow(0 6px 8px rgba(59,13,79,.2)); }
@@ -3707,3 +3708,6 @@ body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { fl
 .pf-top .eyebrow { margin-bottom: 4px; }
 .pf-top h3 { margin-top: 0; }
 #btn-perfil-back { background: #fff; }
+
+/* Móvil apaisado: los avisos no tapan ni bloquean botones */
+@media (max-height: 500px) { #toasts, #toasts .toast { pointer-events: none; } #toasts .toast { padding: 6px 14px; } #toasts .toast b { font-size: 13px; } #toasts .toast span { font-size: 11px; } }
