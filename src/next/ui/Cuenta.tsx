@@ -1,18 +1,20 @@
 // Barra del menú: tu cuenta, tus rudollars y lipsticks, Hall of Fame, logros y ajustes.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 // El Hall of Fame es el de la versión clásica (con sus pestañas y las Reinas reinantes), dentro de un marco
 import { openHistoria, sobresInfo } from "../game/historia";
 import { useGame, setMuted } from "../store";
 import { signIn, signOut, refreshAcct, localBoard, worldTop, playerName, setPlayerName, storyWins, type TopRow } from "../game/cuenta";
 import type { TrackSnap } from "../game/track";
 import { TrackTabla } from "./Track";
-import { logrosDone, sequins, rudollars } from "../game/logros";
+import { logrosDone, sequins, rudollars, nivelInfo, recogerNivel } from "../game/logros";
 import { isMusicOn, setMusic } from "../game/music";
+import { premioNivel, sobreTxt } from "../../core/nivel";
+import { SOBRES } from "../../core/cartas";
 import { LOGROS } from "../../core/logros";
 import { REINAS_ES, queenImg } from "../../core/reinas";
 import { seasonById, REGULARES, ALLSTARS } from "../../core/temporada";
 
-type Panel = "cuenta" | "fama" | "ajustes" | null;
+type Panel = "nivel" | "cuenta" | "fama" | "ajustes" | null;
 
 export function MenuBar() {
   const acct = useGame((s) => s.acct);
@@ -24,42 +26,66 @@ export function MenuBar() {
   const { pendientes: sobres, falta } = sobresInfo();
   const reloj = (ms: number) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
   useEffect(() => { refreshAcct(); }, []);
-  const toggle = (p: Panel) => setPanel(panel === p ? null : p);
+  // Avisos y mensajes de tus amigas (los perfiles llegan en su propio archivo, sin retrasar la portada)
+  const [avisos, setAvisos] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    const mira = () => void import("../../net/perfil").then(({ perfiles }) => perfiles.pendientes()).then((n) => { if (vivo) setAvisos(n); }).catch(() => {});
+    mira();
+    const t = setInterval(mira, 60000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [acct.google]);
+  // El menú se cierra con Escape o tocando fuera
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const fuera = (e: PointerEvent) => { if (!caja.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    addEventListener("pointerdown", fuera, true);
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("pointerdown", fuera, true); removeEventListener("keydown", esc); };
+  }, [menu]);
+  const niv = nivelInfo();
+  const premios = niv.pendientes.length;
+  const total = sobres + avisos;
+  const n9 = (n: number) => (n > 9 ? "9+" : n);
+  const abre = (f: () => void) => () => { setMenu(false); f(); };
   return (
     <>
       <div className="nx-topbar">
-        <button className={`nx-acct ${acct.google ? "on" : ""}`} aria-expanded={panel === "cuenta"} onClick={() => toggle("cuenta")}>
-          <span aria-hidden="true">{acct.google ? acct.name.charAt(0).toUpperCase() : "👤"}</span>
-          <span><b>{acct.name}</b><small>{acct.google ? "Guardado en tu cuenta" : acct.ready ? "Guardado en la nube" : "Partida en este dispositivo"}</small></span>
+        <button className={`nx-tb nx-nivel ${premios ? "ready" : ""}`} aria-label={`Nivel ${niv.nivel}: ${niv.lleva} de ${niv.pide} puntos de experiencia${premios ? `. ${premios} ${premios === 1 ? "premio" : "premios"} por recoger` : ""}`} onClick={() => { setMenu(false); setPanel("nivel"); }}>
+          <span className="nx-nivel-n" aria-hidden="true">{niv.nivel}</span>
+          <span className="nx-nivel-t" aria-hidden="true"><small>{premios ? "🎁 ¡Premio!" : `${niv.lleva}/${niv.pide} XP`}</small><span className="nx-barra"><i style={{ width: `${(niv.lleva / niv.pide) * 100}%` }} /></span></span>
+          {premios > 0 && <span className="nx-badge" aria-hidden="true">{n9(premios)}</span>}
         </button>
-        <div className="nx-topbar-r">
+        <div className="nx-topbar-r" ref={caja}>
           <div className="nx-wallet">
             <span title="Rudollars (modo normal)">💵 {rudollars().toLocaleString("es-ES")}</span>
             <span title="Lipsticks (multijugador)">💄 {sequins().toLocaleString("es-ES")}</span>
           </div>
-          <button className={`nx-tb nx-cartas ${falta ? "" : "ready"}`} aria-label={`Centro de mejoras. ${falta ? `Siguiente sobre gratis en ${reloj(falta)}` : "Tienes un sobre gratis listo"}${sobres ? `. ${sobres} ${sobres === 1 ? "sobre" : "sobres"} por abrir` : ""}`} onClick={() => openHistoria("cartas")}>
-            <span className="nx-tb-i" aria-hidden="true">🃏</span>
-            <span className="nx-tb-t" aria-hidden="true"><b>Cartas</b><small>{falta ? `🎁 ${reloj(falta)}` : "🎁 ¡Sobre listo!"}</small></span>
-            {sobres > 0 && <span className="nx-badge" aria-hidden="true">{sobres}</span>}
+          <button className="nx-tb icon nx-menu-btn" aria-label={`Menú${total ? ` (${total} ${total === 1 ? "cosa nueva" : "cosas nuevas"})` : ""}`} aria-expanded={menu} aria-controls="nx-menu" onClick={() => setMenu(!menu)}>
+            <span aria-hidden="true">{menu ? "✕" : "☰"}</span>
+            {!menu && total > 0 && <span className="nx-badge" aria-hidden="true">{n9(total)}</span>}
           </button>
-          <button className="nx-tb nx-wide-only" onClick={() => openHistoria("perfil")}><span className="nx-tb-i" aria-hidden="true">💄</span><span className="nx-tb-t"><b>Perfil</b><small>Tu drag y amigas</small></span></button>
-          <button className="nx-tb nx-wide-only" onClick={() => openHistoria("fama")}><span className="nx-tb-i" aria-hidden="true">🏆</span><span className="nx-tb-t"><b>Hall of Fame</b><small>Logros y récords</small></span></button>
-          <button className="nx-tb icon nx-wide-only" aria-label="Ajustes" title="Ajustes" onClick={() => toggle("ajustes")}><span className="nx-tb-i" aria-hidden="true">⚙️</span></button>
-          <button className="nx-tb icon nx-menu-btn" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "✕" : "☰"}</button>
+          {menu && (
+            <nav className="nx-dropdown" id="nx-menu" aria-label="Menú">
+              <button className="nx-dd-acct" onClick={abre(() => setPanel("cuenta"))}>
+                <span className={`nx-dd-av ${acct.google ? "on" : ""}`} aria-hidden="true">{acct.google ? acct.name.charAt(0).toUpperCase() : "👤"}</span>
+                <span className="nx-dd-t"><b>{acct.name}</b><small>{acct.google ? "Guardado en tu cuenta" : acct.ready ? "Guardado en la nube" : "Partida en este dispositivo"}</small></span>
+              </button>
+              <button onClick={abre(() => openHistoria("perfil"))}><i aria-hidden="true">💄</i><span className="nx-dd-t"><b>Perfil</b><small>Tu drag</small></span></button>
+              <button onClick={abre(() => openHistoria("social"))}><i aria-hidden="true">👯</i><span className="nx-dd-t"><b>Social</b><small>Amigas, mensajes y avisos</small></span>{avisos > 0 && <em>{n9(avisos)}</em>}</button>
+              <button onClick={abre(() => openHistoria("cartas"))}><i aria-hidden="true">🃏</i><span className="nx-dd-t"><b>Cartas</b><small>{falta ? `Sobre gratis en ${reloj(falta)}` : "¡Sobre gratis listo!"}</small></span>{sobres > 0 && <em>{n9(sobres)}</em>}</button>
+              <button onClick={abre(() => openHistoria("fama"))}><i aria-hidden="true">🏆</i><span className="nx-dd-t"><b>Hall of Fame</b><small>Logros y récords</small></span></button>
+              <button onClick={abre(() => setPanel("ajustes"))}><i aria-hidden="true">⚙️</i><span className="nx-dd-t"><b>Ajustes</b><small>Sonido, música y jurado</small></span></button>
+            </nav>
+          )}
         </div>
-        {menu && (
-          <div className="nx-dropdown" role="menu">
-            <button role="menuitem" onClick={() => { setMenu(false); setPanel("cuenta"); }}>👤 Tu cuenta</button>
-            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("perfil"); }}>💄 Perfil: tu drag y amigas</button>
-            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("cartas"); }}>🃏 Centro de mejoras</button>
-            <button role="menuitem" onClick={() => { setMenu(false); openHistoria("fama"); }}>🏆 Hall of Fame y logros</button>
-            <button role="menuitem" onClick={() => { setMenu(false); setPanel("ajustes"); }}>⚙️ Ajustes</button>
-          </div>
-        )}
       </div>
       {panel && (
         <div className="nx-center nx-dim nx-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div className={`nx-panel nx-ts-panel ${panel === "fama" ? "nx-wide" : ""}`} role="dialog" aria-modal="true">
+            {panel === "nivel" && <NivelPanel />}
             {panel === "cuenta" && <CuentaPanel />}
             {panel === "fama" && <Fama />}
             {panel === "ajustes" && <Ajustes />}
@@ -68,6 +94,28 @@ export function MenuBar() {
         </div>
       )}
     </>
+  );
+}
+
+/** Tu nivel: lo que llevas, los premios por recoger, los que vienen y cómo se gana experiencia. */
+function NivelPanel() {
+  const [dado, setDado] = useState<ReturnType<typeof recogerNivel> | null>(null);
+  const e = nivelInfo();
+  const n = e.pendientes.length;
+  return (
+    <div className="nx-nivel-p">
+      <p className="nx-eyebrow">Tu nivel</p>
+      <h2>Nivel {e.nivel}</h2>
+      <span className="nx-barra grande" role="progressbar" aria-label="Experiencia" aria-valuemin={0} aria-valuemax={e.pide} aria-valuenow={e.lleva}><i style={{ width: `${(e.lleva / e.pide) * 100}%` }} /></span>
+      <p className="nx-muted nx-center-txt">{e.lleva} de {e.pide} XP. Te faltan {e.pide - e.lleva} para el nivel {e.nivel + 1}.</p>
+      {n > 0 && <button className="nx-btn gold" onClick={() => setDado(recogerNivel())}>🎁 Recoger {n === 1 ? "tu premio" : `tus ${n} premios`}</button>}
+      {dado && <p className="nx-nivel-dado" role="status">💵 +{dado.rudollars.toLocaleString("es-ES")} · 💄 +{dado.lipsticks}{dado.sobres.map((x, i) => <span key={i}> · {SOBRES[x].icon} {SOBRES[x].n}</span>)}</p>}
+      <h3>Próximos premios</h3>
+      <ul>{[1, 2, 3, 4, 5].map((k) => premioNivel(e.nivel + k)).map((p) => (
+        <li key={p.nivel}><b>{p.nivel}</b><span>💵 {p.rudollars.toLocaleString("es-ES")} · 💄 {p.lipsticks}{p.sobre && <small>{sobreTxt(p.sobre)}</small>}</span></li>
+      ))}</ul>
+      <p className="nx-muted nx-center-txt">Ganas experiencia en cada semana del modo historia y del multijugador (más cuanto mejor quedes), con los lip syncs, los logros y el arcade.</p>
+    </div>
   );
 }
 

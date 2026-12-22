@@ -917,6 +917,7 @@
       ppe: myPPE(),
       winsT: Object.values(S.track.me || {}).filter((l) => l === "WIN").length,
     };
+    xpSemanas();
     perfilFin(place);
     // La reina que reina ahora en esta temporada: la ganadora de tu última partida
     {

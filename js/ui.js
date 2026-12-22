@@ -520,6 +520,7 @@ const UI = (() => {
       Confetti.burst();
     }
     if (stats.maxCombo >= 20) Achievements.unlock("combo");
+    Nivel.ganar(stats.won ? DFTC.nivel.XP_ARCADE_CORONA : DFTC.nivel.XP_ARCADE, "Arcade");
     unlockedMsg.textContent = msg;
     unlockedMsg.classList.toggle("active", !!msg);
     $("#btn-change").textContent = stats.unlockedSeason ? "Siguiente temporada" : "Temporadas";
@@ -850,7 +851,8 @@ const UI = (() => {
       // Hall of Fame de la versión clásica, desde la portada de la nueva (al volver, se cierra el marco)
       else if (EMBED_MODE === "fama") { scoresTab = "story"; show("scores"); }
       else if (EMBED_MODE === "cartas") Cartas.open();
-      else if (EMBED_MODE === "perfil") Perfil.open();
+      else if (EMBED_MODE === "perfil") Perfil.open("drag");
+      else if (EMBED_MODE === "social") Perfil.open("amigas");
       else {
         Story.menu(() => show("franchise"));
         const c = $("#story-continue");

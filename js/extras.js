@@ -96,6 +96,17 @@ const Wardrobe = {
   },
 };
 
+// ----------------------------- Nivel de jugadora -----------------------------
+// La experiencia y los premios están en src/core/nivel.ts; el contador y los premios, en la portada nueva.
+const Nivel = {
+  ganar(xp, why = "") {
+    if (!(xp > 0)) return;
+    const { estado: e, sube } = DFTC.nivel.ganar(store, xp);
+    if (sube) { Toast.show(`⭐ ¡Subes al nivel ${sube}!`, "Tienes un premio por recoger en el menú"); Music.sfx("achievement"); }
+    else Toast.show(`⭐ +${Math.round(xp)} XP`, `${why ? `${why} · ` : ""}Nivel ${e.nivel} · ${e.lleva}/${e.pide}`);
+  },
+};
+
 // -------------------------------- Logros -----------------------------------
 const LOGROS = DFTC.LOGROS; // src/core/logros.ts
 const Achievements = {
@@ -112,6 +123,7 @@ const Achievements = {
     Rudollars.add(l.reward);
     Toast.show(`${l.icon} Logro: ${l.name}`, `💵 +${DFTC.cantidad(l.reward)}`);
     Music.sfx("achievement");
+    DFTC.nivel.ganar(store, DFTC.nivel.XP_LOGRO);
   },
 };
 

@@ -7,7 +7,8 @@ import { toast } from "../logros";
 import { rivalFor, rivalsOf, moveSpeed, fireDelay, heelDamage, startLives, hitPoints, roundBonus, ROUNDS, MAX_LIVES, SPECIAL_PER_HIT, POWERUP_CHANCE, powerupType, POWER_MS, DOUBLE_MS, SPONGE_POINTS } from "../rules";
 import { sfx } from "../sfx";
 import { get, set, saveBest } from "../../store";
-import { unlock } from "../logros";
+import { unlock, ganarXP } from "../logros";
+import { XP_ARCADE, XP_ARCADE_CORONA } from "../../../core/nivel";
 import { listen } from "../../bridge";
 
 type Img = Phaser.Types.Physics.Arcade.ImageWithDynamicBody;
@@ -203,6 +204,7 @@ export class Arcade extends Phaser.Scene {
     if (won) sfx.win(); else sfx.lose();
     this.time.delayedCall(700, () => set({ screen: "result", result: { won, score: s.score, round: s.round } }));
     unlock(["debut", ...(won ? ["corona-arcade"] : [])]);
+    ganarXP(won ? XP_ARCADE_CORONA : XP_ARCADE);
   }
 
   private powerActive(id: string) {

@@ -4,6 +4,7 @@ import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { attrsDeTipo } from "./engine-core";
+import { xpDeLabels } from "../core/nivel";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
 import { mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
@@ -1581,6 +1582,7 @@ function lobby(s: RoomState) {
       ${room.isHost ? `<div class="row"><button class="btn btn-ghost" id="mp-addrival" ${rivals.length >= need || taken.has(lobbyFocus) || rivals.includes(lobbyFocus) ? "disabled" : ""}>⚔️ Añadir a ${esc(Q(lobbyFocus).name)} como rival</button><button class="btn btn-ghost" id="mp-fillrival" ${rivals.length >= need ? "disabled" : ""}>🎲 Sortear las que faltan</button></div>` : ""}</div>` : ""}
     <div class="row">
       <button class="btn btn-ghost" id="mp-exit">Salir</button>
+      ${W.Perfil?.puedeInvitar?.() ? `<button class="btn btn-ghost" id="mp-invitar">👯 Invitar amigas</button>` : ""}
       ${room.isHost ? `<button class="btn btn-primary" id="mp-start" ${ready ? "" : "disabled"}>${ready ? "¡Empezar la temporada!" : custom && cfg?.pick === "elegidas" && rivals.length !== need ? "Faltan rivales por elegir" : "Esperando a que todas elijan"}</button>` : `<p class="muted">La anfitriona empezará cuando estéis todas.</p>`}
     </div>`, () => {
     // Sin cartas todavía: los sobres se abren aquí mismo y se vuelve a la sala
@@ -1612,6 +1614,8 @@ function lobby(s: RoomState) {
       room.setCustom({ ...cfg, rivals: [...rivals, ...pool.slice(0, need - rivals.length)] });
     };
     $("#mp-exit")!.onclick = exit;
+    const inv = $("#mp-invitar");
+    if (inv) inv.onclick = () => W.Perfil.invitarSala(s.code);
     const st = $("#mp-start");
     if (st) st.onclick = () => {
       if (!custom) return room.start();
@@ -1647,6 +1651,7 @@ function payout(s: RoomState | null) {
   const labs = Object.values(s.track[mine] || {}) as string[];
   const n = 60 + labs.reduce((a, l) => a + (PAY[l] || 0), 0);
   W.store?.set(key, n);
+  W.Nivel?.ganar(xpDeLabels(labs), "Multijugador");
   try { perfilFin(s); } catch (e) { console.warn("perfil", e); }
   const won = s.champion === mine || s.champion2 === mine;
   // Tu historial en el multijugador (se guarda de una partida a otra)

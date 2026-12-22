@@ -957,7 +957,18 @@
     const b = $("#story-next");
     if (b) b.addEventListener("click", nextEpisode);
   }
+  // Experiencia de cada semana ya cerrada (una sola vez) y de los lip syncs ganados
+  function xpSemanas() {
+    if (S.mp) return;
+    const hechas = (S.xpEps = S.xpEps || {});
+    let xp = 0;
+    Object.entries(S.track.me || {}).forEach(([ep, l]) => { if (!hechas[ep]) { hechas[ep] = 1; xp += DFTC.nivel.xpDeLabel(l); } });
+    xp += Math.max(0, S.lipsyncs - (S.xpLs || 0)) * DFTC.nivel.XP_LIPSYNC;
+    S.xpLs = S.lipsyncs;
+    if (xp) Nivel.ganar(xp, S.season.name);
+  }
   function nextEpisode() {
+    xpSemanas();
     save();
     if (S.ep > 0 && S.trackShown !== S.ep && Object.keys(S.epNames).length) {
       S.trackShown = S.ep;

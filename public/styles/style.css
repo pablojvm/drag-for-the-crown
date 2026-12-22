@@ -3707,3 +3707,5 @@ body.portrait #toasts .toast-solo b, body.portrait #toasts .toast-solo span { fl
 .pf-top .eyebrow { margin-bottom: 4px; }
 .pf-top h3 { margin-top: 0; }
 #btn-perfil-back { background: #fff; }
+.pf-card .eyebrow { margin-bottom: 6px; line-height: 1.3; }
+.pf-card .eyebrow + h3 { margin-top: 0; }

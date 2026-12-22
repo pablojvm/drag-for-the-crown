@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { closeHistoria, historiaModo, onHistoria, setHistoriaFrame } from "../game/historia";
 import { useGame } from "../store";
 
+const titulo = () => ({ mp: "Multijugador", fama: "Hall of Fame", cartas: "Centro de mejoras", perfil: "Perfil", social: "Social" } as Record<string, string>)[historiaModo()] || "Modo historia";
+
 export function HistoriaUI() {
   const [ready, setReady] = useState(false);
   const away = useGame((s) => !!s.hist.scene);
@@ -27,8 +29,8 @@ export function HistoriaUI() {
   }, []);
   return (
     <div className={`nx-historia ${ready ? "on" : ""} ${away ? "away" : ""}`}>
-      {!ready && <div className="nx-historia-wait" role="status"><h2>{historiaModo() === "mp" ? "Multijugador" : historiaModo() === "fama" ? "Hall of Fame" : historiaModo() === "cartas" ? "Centro de mejoras" : "Modo historia"}</h2><div className="nx-dots" aria-hidden="true"><i /><i /><i /></div></div>}
-      <iframe ref={frame} src={src} title={historiaModo() === "mp" ? "Multijugador" : historiaModo() === "fama" ? "Hall of Fame" : historiaModo() === "cartas" ? "Centro de mejoras" : "Modo historia"} className={ready ? "on" : ""} allow="autoplay; fullscreen; clipboard-write" />
+      {!ready && <div className="nx-historia-wait" role="status"><h2>{titulo()}</h2><div className="nx-dots" aria-hidden="true"><i /><i /><i /></div></div>}
+      <iframe ref={frame} src={src} title={titulo()} className={ready ? "on" : ""} allow="autoplay; fullscreen; clipboard-write" />
     </div>
   );
 }

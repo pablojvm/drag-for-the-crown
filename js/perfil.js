@@ -36,12 +36,15 @@ const Perfil = (() => {
   // ------------------------------ Pantalla ------------------------------
   function open(t) {
     if (t) tab = t;
+    $p("#perfil-title").textContent = tab === "drag" ? "Perfil" : "Social";
     UI.show("perfil");
     render();
   }
   function tabs(yo, pend) {
-    const T = [["drag", "💄 Mi drag"], ["amigas", "👯 Amigas"], ["buscar", "🔎 Buscar"], ["avisos", `🔔 Avisos${pend ? ` <b class="pf-badge">${pend}</b>` : ""}`]];
-    return `<nav class="pf-tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" class="pf-tab ${tab === k ? "on" : ""}" data-tab="${k}" ${!yo && k !== "drag" ? "disabled" : ""}>${t}</button>`).join("")}</nav>`;
+    // Perfil (tu drag) y Social (amigas, buscar y avisos) son dos pantallas
+    if (tab === "drag") return "";
+    const T = [["amigas", "👯 Amigas"], ["buscar", "🔎 Buscar"], ["avisos", `🔔 Avisos${pend ? ` <b class="pf-badge">${pend}</b>` : ""}`]];
+    return `<nav class="pf-tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" class="pf-tab ${tab === k ? "on" : ""}" data-tab="${k}" ${yo ? "" : "disabled"}>${t}</button>`).join("")}</nav>`;
   }
   async function render() {
     clearInterval(chatTimer);
@@ -57,11 +60,16 @@ const Perfil = (() => {
       return;
     }
     const yo = await net.miPerfil();
-    if (!yo) tab = "drag";
     const pend = yo ? await net.pendientes().catch(() => 0) : 0;
     b.innerHTML = `${tabs(yo, pend)}<div id="pf-view"></div>`;
     b.querySelectorAll("[data-tab]").forEach((x) => (x.onclick = () => { tab = x.dataset.tab; render(); }));
     const v = $p("#pf-view");
+    // Para tener amigas hace falta tu drag (es lo que ven ellas)
+    if (!yo && tab !== "drag") {
+      v.innerHTML = `<div class="pf-card pf-center"><p class="eyebrow">👯 Social</p><h3>Primero, crea tu drag</h3><p>Es lo que verán tus amigas cuando te busquen.</p><button class="btn btn-primary" id="pf-crear">Crear mi drag</button></div>`;
+      $p("#pf-crear").onclick = () => open("drag");
+      return;
+    }
     if (tab === "drag") return yo ? vistaPerfil(v, yo, true) : editor(v, null);
     if (tab === "amigas") return amigasView(v, yo);
     if (tab === "buscar") return buscarView(v, yo);
@@ -217,9 +225,30 @@ const Perfil = (() => {
   }
   async function invitar(p) {
     const code = window.DFTC_MP && window.DFTC_MP.code && window.DFTC_MP.code();
-    if (!code) return Toast.show("🎟️ Primero crea una sala", "Entra en Multijugador, crea la sala y vuelve aquí a invitar");
+    if (!code) return Toast.show("🎟️ Primero crea una sala", "Entra en Multijugador y crea la sala: allí tienes el botón «Invitar amigas»");
     const ok = await NET().avisar(p.user_id, "invitacion", { code });
     Toast.show(ok ? "🎟️ Invitación enviada" : "No se ha podido", ok ? `${p.drag_name} verá la sala ${code} en sus avisos` : "");
+  }
+
+  const puedeInvitar = () => { const n = NET(); return !!(n && n.disponible && n.local()); };
+  /** Desde la sala de espera del multijugador: elegir a qué amigas mandar la invitación. */
+  async function invitarSala(code) {
+    const net = NET();
+    const m = document.createElement("div");
+    m.className = "cc-modal";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-label", "Invitar amigas");
+    m.innerHTML = `<div class="cc-box"><h3>👯 Invitar amigas</h3><p class="muted">Cargando...</p></div>`;
+    document.body.append(m);
+    const am = await net.amigas().catch(() => []);
+    m.innerHTML = `<div class="cc-box"><h3>👯 Invitar amigas</h3><div class="pf-rows">${am.length ? am.map((p) => filaPerfil(p, `<em class="pf-chip">Invitar</em>`)).join("") : `<p class="muted">Aún no tienes amigas. Búscalas en Social, desde el menú.</p>`}</div><div class="cc-bar"><button class="btn btn-ghost" id="inv-x">Cerrar</button></div></div>`;
+    m.querySelector("#inv-x").onclick = () => m.remove();
+    m.querySelectorAll("[data-uid]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      const ok = await net.avisar(b.dataset.uid, "invitacion", { code });
+      b.querySelector(".pf-chip").textContent = ok ? "Enviada ✓" : "No se ha podido";
+      if (!ok) b.disabled = false;
+    }));
   }
 
   // ------------------------------ Chat ------------------------------
@@ -345,7 +374,7 @@ const Perfil = (() => {
     pintaBadge();
   }
   async function pintaBadge() {
-    const b = $p("#btn-perfil .cartas-badge");
+    const b = $p("#btn-social .cartas-badge");
     const net = NET();
     if (!b || !net || !net.disponible) return;
     const n = await net.pendientes().catch(() => 0);
@@ -380,11 +409,12 @@ const Perfil = (() => {
 
   // ------------------------------ Enlaces ------------------------------
   document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest("#btn-perfil")) open();
+    if (e.target.closest && e.target.closest("#btn-perfil")) open("drag");
+    if (e.target.closest && e.target.closest("#btn-social")) open("amigas");
     if (e.target.closest && e.target.closest("#btn-perfil-back")) { clearInterval(chatTimer); UI.show("menu"); }
   });
   setTimeout(() => cargar().catch(() => {}), 0);
   setInterval(() => pintaBadge().catch(() => {}), 60000);
   const drags = () => QUEENS.filter((q) => q.drag);
-  return { open, render, drags, registrarDrag, crecerDrag, avisarRivales, refrescarPublico, publico, cargar };
+  return { open, render, puedeInvitar, invitarSala, drags, registrarDrag, crecerDrag, avisarRivales, refrescarPublico, publico, cargar };
 })();

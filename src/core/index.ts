@@ -30,3 +30,4 @@ export * as alianzas from "./alianzas";
 export * as cartas from "./cartas";
 export * as jueces from "./jueces";
 export * as perfil from "./perfil";
+export * as nivel from "./nivel";
