@@ -3820,3 +3820,10 @@ body.portrait .cam-muneca canvas { top: auto; bottom: 104px; height: auto; width
 
 /* Móvil apaisado: los avisos no tapan ni bloquean botones */
 @media (max-height: 500px) { #toasts, #toasts .toast { pointer-events: none; } #toasts .toast { padding: 6px 14px; } #toasts .toast b { font-size: 13px; } #toasts .toast span { font-size: 11px; } }
+
+/* Móvil táctil: el escenario se encoge (--k = escala), así que los botones del Perfil se agrandan para medir unos 40 px reales */
+@media (pointer: coarse) and (max-width: 940px), (pointer: coarse) and (max-height: 500px) {
+  .pf-pags .pf-tab { min-height: min(calc(42px / var(--k, 1)), 110px); padding-left: 22px; padding-right: 22px; }
+  .pf-cont .pf-mas { width: min(calc(42px / var(--k, 1)), 110px); height: min(calc(42px / var(--k, 1)), 110px); }
+  #pf-back.small-btn { min-height: min(calc(42px / var(--k, 1)), 110px); }
+}

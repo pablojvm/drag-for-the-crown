@@ -18,6 +18,7 @@
     "e2e:taller-movil": "node tools/e2e-taller-movil.mjs http://localhost:4173/",
     "e2e:moneda": "SEASON=5 node tools/e2e-historia.mjs http://localhost:4173/",
     "e2e:portada-movil": "node tools/e2e-portada-movil.mjs http://localhost:4173/",
+    "e2e:perfil-tactil": "node tools/e2e-perfil-tactil.mjs http://localhost:4173/",
     "e2e:next": "node tools/e2e-next.mjs http://localhost:4173/",
     "e2e:mp-sala-inexistente": "node tools/e2e-mp-sala-inexistente.mjs http://localhost:4173/ ws://localhost:2599",
     "e2e:mp-perfiles": "node tools/e2e-mp-perfiles.mjs http://localhost:4173/ ws://localhost:2599",
