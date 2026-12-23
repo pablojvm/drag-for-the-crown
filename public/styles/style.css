@@ -3815,3 +3815,10 @@ body.portrait .cam-muneca canvas { top: auto; bottom: 104px; height: auto; width
 .ach .ach-n { font-variant-numeric: tabular-nums; }
 .track-modal td.qn .pf-mini { display: inline-block; vertical-align: middle; margin-right: 8px; }
 .track-modal #tm-close { font-size: 17px; padding: 12px 26px; min-height: 0; }
+
+/* Móvil táctil: el escenario se encoge (--k = escala), así que los botones del Perfil se agrandan para medir unos 40 px reales */
+@media (pointer: coarse) and (max-width: 940px), (pointer: coarse) and (max-height: 500px) {
+  .pf-pags .pf-tab { min-height: min(calc(42px / var(--k, 1)), 110px); padding-left: 22px; padding-right: 22px; }
+  .pf-cont .pf-mas { width: min(calc(42px / var(--k, 1)), 110px); height: min(calc(42px / var(--k, 1)), 110px); }
+  #pf-back.small-btn { min-height: min(calc(42px / var(--k, 1)), 110px); }
+}
