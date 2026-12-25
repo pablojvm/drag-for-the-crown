@@ -321,6 +321,7 @@
       b.classList.toggle("btn-primary", ok);
       b.classList.toggle("btn-ghost", !ok);
     }));
+    let lastBuy = 0;
     function gridFor(k) {
       const key = k + filt;
       if (!grids[key]) {
@@ -333,7 +334,11 @@
           const it = ARMARIO[k].find((x) => x.id === b.dataset.id);
           if (!it) return;
           if (b.classList.contains("ls-buy")) {
+            // Un doble clic no debe comprar una segunda prenda al repintarse la rejilla
+            const now = Date.now();
+            if (now - lastBuy < 450) return;
             if (!Closet.buy(it)) return;
+            lastBuy = now;
             Sound.countdown && Sound.countdown(false);
             Toast.show("🛍️ ¡Comprado!", it.n);
             refreshMoney();
