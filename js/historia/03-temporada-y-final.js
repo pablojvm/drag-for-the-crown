@@ -411,7 +411,7 @@
         <p>Ahora ${esc(decName)} tiene que bloquear a una compañera...</p>
         <button class="btn btn-primary" id="story-go">Ver a quién bloquea</button>
       </div>`;
-    $("#story-go").addEventListener("click", () => done(target));
+    $("#story-go").addEventListener("click", () => done(target), { once: true });
   }
   // Gran final de All Winners, como en el All Stars 7 real:
   // - Las 4 con más estrellas van a la final por la corona (si hay empate en el corte, decide la que más estrellas tiene).

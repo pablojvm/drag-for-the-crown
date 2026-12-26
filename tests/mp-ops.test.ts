@@ -14,6 +14,15 @@ describe("peticiones a la sala (ops)", () => {
     expect(s.players[1].name.length).toBeLessThanOrEqual(12);
     expect(applyOp(s, "bea", { t: "join", name: "Otra" }, 10, e)).toBe(s);
   });
+  it("no admite nombres repetidos: añade un número a la que llega después", () => {
+    let s = applyOp(base(), "bea", { t: "join", name: "Bea" }, 10, e);
+    s = applyOp(s, "ana2", { t: "join", name: "ana" }, 10, e);
+    s = applyOp(s, "ana3", { t: "join", name: "Ana" }, 10, e);
+    s = applyOp(s, "larga", { t: "join", name: "Beatriz Largaa" }, 10, e);
+    s = applyOp(s, "larga2", { t: "join", name: "Beatriz Largaa" }, 10, e);
+    expect(s.players.map((p) => p.name)).toEqual(["Ana", "Bea", "ana 2", "Ana 3", "Beatriz Larg", "Beatriz La 2"]);
+    expect(new Set(s.players.map((p) => p.name.toLowerCase())).size).toBe(s.players.length);
+  });
   it("las desconocidas no pueden pedir nada y las invitadas no llevan la sala", () => {
     const s = applyOp(base(), "bea", { t: "join", name: "Bea" }, 10, e);
     expect(applyOp(s, "zoe", { t: "pick", queen: "pupi" }, 10, e)).toBe(s);

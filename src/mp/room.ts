@@ -118,12 +118,20 @@ export class Room {
       this.onChange(d.s);
     });
     r.onMessage("chat", (m) => m && m.from !== this.me && this.onChat(m));
+    // Una jugadora se ha cortado (o ha vuelto): la pantalla lo dice sin esperar al relevo
+    r.onMessage("away", (m: { id: string; on: boolean }) => {
+      if (!m || typeof m.id !== "string") return;
+      if (m.on) this.away.add(m.id); else this.away.delete(m.id);
+      if (this.state) this.onChange(this.state);
+    });
     r.onLeave((code: number) => { if (this.srv === r && code !== 1000 && code !== 4000) { this.srv = null; this.reconnect(); } });
     r.send("hello");
     this.liveName = String(opts.name || this.liveName || "Reina");
     liveSet({ code: r.roomId, me: this.me, name: this.liveName, at: Date.now() });
     return r.roomId;
   }
+  /** Jugadoras cortadas ahora mismo (solo con servidor). */
+  away = new Set<string>();
   /** Nombre con el que se entró (para volver a entrar igual). */
   liveName = "";
   private retrying = false;
@@ -339,10 +347,15 @@ export class Room {
   leave(keepLive = false) {
     if (!keepLive) liveSet(null);
     if (this.srv) { const r = this.srv; this.srv = null; r.leave(true).catch(() => {}); }
-    else this.bus?.send("op", { t: "leave" });
     clearInterval(this.loop);
-    this.bus?.close();
+    // Sin servidor: el canal se cierra cuando la despedida ha salido (si se cierra antes, las demás te siguen viendo) (#29)
+    const bus = this.bus;
     this.bus = null;
+    if (bus) {
+      const enviado = bus.send("op", { t: "leave" });
+      if (enviado) Promise.race([enviado, new Promise((r) => setTimeout(r, 2000))]).catch(() => {}).then(() => bus.close());
+      else bus.close();
+    }
     this.state = null;
   }
 }

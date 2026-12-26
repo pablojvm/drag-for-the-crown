@@ -2,6 +2,16 @@
   // La historia NO sigue el orden real de expulsión: cada partida se decide
   // por cómo juegas, tus relaciones y el azar. (El orden real es solo del arcade.)
   const SAVE_KEY = "dftc-story-save";
+  // Botones que se pulsan una sola vez: un doble clic no puede lanzar dos veces el episodio ni contar dos decisiones (#7 y #39).
+  // Se ignora el segundo clic en el mismo botón y el segundo de un doble clic que cae en el botón de la pantalla siguiente.
+  const UNA_VEZ = "#story-continue, #story-go, .dlg-choices button[data-k], .dc-opt";
+  const usados = new WeakSet();
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest && e.target.closest(UNA_VEZ);
+    if (!b || b.disabled) return;
+    if (usados.has(b) || (e.isTrusted && e.detail > 1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    usados.add(b);
+  }, true);
   const qById = (id) => QUEENS.find((q) => q.id === id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const seasonInfo = () => TEMPORADAS_HISTORIA[S.season.id] || { lema: "", intro: [] };
@@ -22,6 +32,7 @@
   }
   function start(queen, season) {
     runId++;
+    mia = false; avisada = false; // partida nueva: la primera vez que se guarde, sustituye a la que hubiera
     Toast.reset();
     S = { rng: newSeed() };
     const rivals = shuffle(season.cast.filter((id) => id !== queen.id).map(qById).filter(Boolean));
@@ -69,7 +80,7 @@
   // Guardado: se guarda al empezar cada episodio (si sales a mitad de un reto, lo repites)
   // Se guarda TODO el estado salvo las reinas (van como ids) y lo que es pasajero; así no se pierde nada nuevo
   const NO_SAVE = new Set(["queen", "season", "rivals", "out", "team", "captains", "savedBy", "epPending", "curPieces", "revealImg", "trackShown"]);
-  const META = new Set(["queen", "season", "rivals", "out", "date", "v"]);
+  const META = new Set(["queen", "season", "rivals", "out", "date", "v", "pestana"]);
   const hasQueen = (v, d = 0) => !!v && typeof v === "object" && d < 5 && ((v.stats && v.sprite && v.id) || Object.values(v).some((x) => hasQueen(x, d + 1)));
   function snapshot() {
     const d = { queen: S.queen.id, season: S.season.id, rivals: S.rivals.map((q) => q.id), out: S.out.map((q) => q.id), date: new Date().toISOString(), v: DFTC.SAVE_VERSION };
@@ -81,6 +92,21 @@
     return d;
   }
   let saveWarned = false;
+  // Cada pestaña firma lo que guarda. La última que abre o empieza la partida es la que manda.
+  const PESTANA = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join("");
+  let mia = false, avisada = false;
+  const otraPestana = (d) => !!(d && d.pestana && d.pestana !== PESTANA);
+  function avisaPestana() {
+    if (avisada) return;
+    avisada = true;
+    const msg = "Has abierto el modo historia en otra pestaña. Lo que juegues en esta ya no se guarda: sigue en la otra.";
+    if (window.appAsk) window.appAsk(msg, { title: "Partida abierta en otra pestaña", ok: "Entendido", cancel: null, icon: "⚠️" });
+    else Toast.show("⚠️ Partida abierta en otra pestaña", msg);
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.key !== SAVE_KEY || !S || S.mp || !mia) return;
+    try { if (otraPestana(JSON.parse(e.newValue))) avisaPestana(); } catch (err) {}
+  });
   // Copia de la partida justo antes de cada episodio: permite repetir el capítulo desde la consola
   const EPSTART_KEY = "dftc-story-epstart";
   function repeatEpisode() {
@@ -100,7 +126,10 @@
   }
   function save() {
     if (S && S.mp) return; // la temporada en directo no pisa la partida individual
-    const ok = store.set(SAVE_KEY, snapshot());
+    // Otra pestaña ha seguido o empezado una partida después que esta: no se pisa (#34)
+    if (mia && otraPestana(store.get(SAVE_KEY, null))) return avisaPestana();
+    mia = true;
+    const ok = store.set(SAVE_KEY, { ...snapshot(), pestana: PESTANA });
     if (ok === false && !saveWarned) {
       saveWarned = true;
       Toast.show("⚠️ No se ha podido guardar", "El almacenamiento del navegador está lleno. Libera espacio o la partida no se guardará.");
@@ -109,12 +138,28 @@
   const saved = () => {
     // Las partidas de versiones anteriores se migran al formato actual (src/core/save.ts)
     const d = DFTC.migrateSave(store.get(SAVE_KEY, null));
-    return d && qById(d.queen) && seasonById(d.season) ? d : null;
+    return d && partidaSana(d) ? d : null;
   };
+  const listaDe = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+  // ¿Se puede seguir jugando? La reina y la temporada existen y el episodio y las rivales tienen sentido
+  const partidaSana = (d) => !!(qById(d.queen) && seasonById(d.season) && Number.isInteger(d.ep) && d.ep >= 0 && d.ep <= 40 && listaDe(d.rivals) && listaDe(d.out));
+  // Hay algo guardado, pero no se puede abrir (#45): se dice y se deja descartar. Se guarda una copia por si acaso.
+  function partidaRota(onNew) {
+    const msg = "No hemos podido abrir tu temporada guardada: le faltan datos. Puedes descartarla y empezar otra.";
+    const q = window.appAsk ? window.appAsk(msg, { title: "Partida ilegible", ok: "Descartar y empezar", cancel: "Ahora no", icon: "💔", danger: true }) : Promise.resolve(window.confirm(msg));
+    q.then((y) => {
+      if (!y) return UI.show("menu");
+      store.set("dftc-story-save-rota", store.get(SAVE_KEY, null));
+      store.set(SAVE_KEY, null);
+      onNew();
+    });
+  }
   function resume() {
     const d = saved();
     if (!d) return;
     runId++;
+    mia = true; avisada = false;
+    store.set(SAVE_KEY, { ...d, pestana: PESTANA }); // esta pestaña pasa a ser la que guarda
     S = blankState(qById(d.queen), seasonById(d.season), d.rivals.map(qById).filter(Boolean));
     S.out = d.out.map(qById).filter(Boolean);
     Object.keys(d).forEach((k) => { if (!META.has(k) && d[k] !== undefined) S[k] = d[k]; });
@@ -139,7 +184,7 @@
   // Pantalla al pulsar "Modo historia": continuar la guardada o empezar otra
   function menu(onNew) {
     const d = saved();
-    if (!d) return onNew();
+    if (!d) return store.get(SAVE_KEY, null) ? partidaRota(onNew) : onNew();
     const q = qById(d.queen), se = seasonById(d.season);
     UI.show("story");
     setSet("werkroom");
@@ -184,7 +229,8 @@
           </div>
         </div>
       </div>`;
-    $("#story-continue").addEventListener("click", resume);
+    // Mientras baja el telón la pantalla sigue ahí: ni se reanuda dos veces ni se empieza otra
+    $("#story-continue").addEventListener("click", () => { $("#story-new").disabled = true; resume(); }, { once: true });
     // Con una temporada a medias, antes de empezar otra se avisa de que se pierde el progreso
     $("#story-new").addEventListener("click", () => {
       const msg = `Tienes una temporada en curso${d.ep ? ` (episodio ${d.ep})` : ""}. Si empiezas una nueva, perderás todo su progreso.`;
@@ -270,7 +316,7 @@
       if (own) own.addEventListener("click", (e) => { e.stopPropagation(); openSay(sayTarget(), true); });
     }
     function pickChoice(k) {
-      const c = choices[k];
+      const c = choices && choices[k]; // ya elegida: el segundo clic no cuenta
       if (!c) return;
       S.points += c.bonus || 0;
       if (c.adv) {

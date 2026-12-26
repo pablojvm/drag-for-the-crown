@@ -49,7 +49,12 @@ export function applyOp(s: RoomState, from: string, op: Op, now: number, e: Engi
     case "join": {
       if (known) return s;
       if (s.players.length >= 16) return s;
-      const p: Player = { id: from, name: str(op.name, 12) || "Reina", queen: null, joined: Number(op.joined) || now, alive: false };
+      // Sin nombres repetidos: si ya existe, se añade « 2», « 3»... (máximo 12 letras)
+      const base = str(op.name, 12) || "Reina";
+      const lower = new Set(s.players.map((x) => x.name.toLowerCase()));
+      let name = base;
+      for (let n = 2; lower.has(name.toLowerCase()); n++) name = `${base.slice(0, 12 - ` ${n}`.length)} ${n}`;
+      const p: Player = { id: from, name, queen: null, joined: Number(op.joined) || now, alive: false };
       return { ...s, players: [...s.players, p], v: s.v + 1 };
     }
     case "pick": {

@@ -2100,6 +2100,7 @@ td.t-miss { font-size: 9.5px !important; line-height: 1.1; white-space: normal; 
 .taller .tl-sewing .tl-doll svg { height: 360px; }
 .taller .tl-step { font-size: 18px; font-weight: 700; }
 @media (max-width: 900px) { .taller .tl-grid { grid-template-columns: 1fr; overflow-y: auto; } .taller .tl-doll svg { height: 240px; } }
+@media (max-width: 900px) { .taller .tl-grid { grid-auto-rows: max-content; align-content: start; } .taller .tl-right, .taller .tl-form { flex: none; min-height: auto; overflow: visible; } .taller .tl-3d { height: 240px; } }
 
 .taller .tl-boceto { position: relative; background: #fffdf6; border-radius: 18px; padding: 10px 8px; border: 1px dashed #d8c9a8; }
 .taller .tl-boceto svg { filter: saturate(.85) drop-shadow(0 6px 8px rgba(59,13,79,.2)); }
@@ -3815,3 +3816,34 @@ body.portrait .cam-muneca canvas { top: auto; bottom: 104px; height: auto; width
 .ach .ach-n { font-variant-numeric: tabular-nums; }
 .track-modal td.qn .pf-mini { display: inline-block; vertical-align: middle; margin-right: 8px; }
 .track-modal #tm-close { font-size: 17px; padding: 12px 26px; min-height: 0; }
+#btn-perfil-back { background: #fff; }
+
+/* Móvil apaisado: los avisos no tapan ni bloquean botones */
+@media (max-height: 500px) { #toasts, #toasts .toast { pointer-events: none; } #toasts .toast { padding: 6px 14px; } #toasts .toast b { font-size: 13px; } #toasts .toast span { font-size: 11px; } }
+
+/* Móvil táctil: el escenario se encoge (--k = escala), así que los botones del Perfil se agrandan para medir unos 40 px reales */
+@media (pointer: coarse) and (max-width: 940px), (pointer: coarse) and (max-height: 500px) {
+  .pf-pags .pf-tab { min-height: min(calc(42px / var(--k, 1)), 110px); padding-left: 22px; padding-right: 22px; }
+  .pf-cont .pf-mas { width: min(calc(42px / var(--k, 1)), 110px); height: min(calc(42px / var(--k, 1)), 110px); }
+  #pf-back.small-btn { min-height: min(calc(42px / var(--k, 1)), 110px); }
+}
+
+/* Móvil táctil: los botones del modo historia miden unos 40 px reales (#17). --t = 40 px en la escala del escenario */
+@media (pointer: coarse) and (max-width: 940px), (pointer: coarse) and (max-height: 500px) {
+  #stage { --t: min(calc(40px / var(--k, 1)), 96px); }
+  #btn-franchise-back, #btn-season-back, #btn-scores-back, #btn-back, #btn-unpick, #btn-start, #story-body .shop .btn.small-btn, #ls-next, #ls-loan, #ls-taller, #tl-back, #sg-back, #shop-taller { min-height: var(--t); }
+  body.portrait .hud-btn, .story-hud .hud-btn { height: var(--t); min-width: var(--t); justify-content: center; }
+  body.portrait #screen-story .btn.dlg-skip, .btn.dlg-skip { min-height: var(--t); min-width: calc(var(--t) * 1.6); }
+  .ls-prev, .ls-nextp, #ls-prev, #ls-nextp { min-width: var(--t); min-height: var(--t); }
+  body.portrait .ls-right .shop-f, .shop-f, .shop-tab { min-height: var(--t); }
+  .shop-card .btn { min-height: calc(var(--t) * .8); font-size: calc(var(--t) * .26); }
+  .story-hud .hud-bar { align-items: center; }
+  .story-hud .hud-btn i { font-size: calc(var(--t) * .42); }
+  .btn.dlg-skip, #ls-next, #ls-loan, #ls-taller { font-size: calc(var(--t) * .27); }
+}
+.sg-volver { align-self: center; margin-top: 10px; }
+
+/* Perfil: la barra de abajo tiene fondo propio y el camerino cabe entero, así no tapa pestañas ni texto (#36) */
+.pf-pie:has(.btn) { margin-top: 12px; padding: 10px 14px; border-radius: 20px; background: rgba(255, 246, 251, .97); box-shadow: 0 -10px 24px -16px rgba(60, 0, 60, .55); pointer-events: auto; }
+body.portrait .cam { height: clamp(560px, calc(var(--alto, 1280px) - 455px), 860px); }
+body.portrait .cam-muneca canvas { max-height: calc(100% - 100px); object-fit: contain; object-position: bottom; }
