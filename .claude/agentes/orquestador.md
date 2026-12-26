@@ -64,7 +64,7 @@ Si ves que vas justo de tiempo o de uso, para, y deja el trabajo a medias explic
 
 Plantilla de PR:
 ```
-Cierra #<num>
+Closes #<num>
 
 **Qué fallaba:** ...
 **Causa:** ...
