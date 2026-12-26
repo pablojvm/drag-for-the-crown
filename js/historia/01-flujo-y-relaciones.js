@@ -42,9 +42,10 @@
     // Roles detrás de cámaras: uno por reina (se descubren jugando)
     const roles = shuffle(ROLES_ORDEN);
     shuffle(rivals).forEach((q, i) => (S.roles[q.id] = i < roles.length ? roles[i] : pick1(["graciosa", "madre", "diva", "sensible", "novata", "estratega"])));
-    // Orden de retos de esta temporada: abre el talent show y el Snatch Game llega pronto
+    // Orden de retos de esta temporada: suele abrir el talent show (si no, un reto de look hecho en el taller) y el Snatch Game llega pronto
     const rest = shuffle(ORDEN_RETOS.filter((t) => t !== "pasarela" && t !== "snatch" && t !== "talento"));
-    rest.unshift("talento");
+    if (Math.random() < DFTC.temporada.TALENTO_ABRE) rest.unshift("talento");
+    else { rest.splice(rest.indexOf("diseno"), 1); rest.unshift("diseno"); }
     rest.splice(1 + Math.floor(Math.random() * 3), 0, "snatch");
     // La Lalaparuza cae cuando quedan 8 (cuadro limpio, sin ronda previa). Si nunca quedan 8, se va al final del orden
     {

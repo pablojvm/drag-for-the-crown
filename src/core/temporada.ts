@@ -216,12 +216,15 @@ const relOf = (s: Season, k: string) => s.rel[k] || 0;
 /** Semanas de All Winners antes de la final. */
 export const winnersWeeks = (s: Season) => clamp(s.cast.length - 1, 4, 8);
 
+/** Con qué probabilidad el talent show abre la temporada (lo decidió Pablo, #43). Si no sale, esa temporada no lo tiene. */
+export const TALENTO_ABRE = 0.6;
+
 export function newSeason(seasonId: string, queen: string, seed: number, rnd: () => number, castIds?: string[]): Season {
   const t = seasonById(seasonId)!;
   const rivals = (castIds || t.cast).filter((id) => id !== queen);
   const twist = twistOf(seasonId);
-  // Retos: la temporada abre con el talent show (como en el programa) y después, el resto al azar
-  const plan = ["talento", ...shuffle(Object.keys(MAXI).filter((k) => !MAXI[k].special), rnd)];
+  // Retos: muchas temporadas abren con el talent show, pero no todas; después, el resto al azar
+  const plan = [...(rnd() < TALENTO_ABRE ? ["talento"] : []), ...shuffle(Object.keys(MAXI).filter((k) => !MAXI[k].special), rnd)];
   const temas = shuffle(TEMAS_PASARELA.filter((x) => !x.rv).map((x) => x.n), rnd);
   const s: Season = {
     v: 2, seasonId, twist, queen, cast: [ME, ...rivals], seed, ep: 0, phase: "anuncio", alive: [ME, ...rivals], out: [], meOut: false,

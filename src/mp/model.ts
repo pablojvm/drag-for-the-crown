@@ -5,6 +5,7 @@ import { ppe } from "../core/track";
 import { nivelNota } from "../core/dado";
 import { lookRival } from "../core/reinas";
 import { familiaPasarela } from "../core/temas";
+import { TALENTO_ABRE } from "../core/temporada";
 import { bottomSize, weekLabels, allCritiqued } from "../core/week";
 import { BANDAS, COLORES_GRUPO, grupoCritica, NOMBRE_JURADO } from "../core/criticas";
 import { opinionNota, opinionDe, anclaDe, desacuerdo, recordar, retomar, discusion, consejoDe, bonoSim, aQuienContestar, ORDEN_OP, type JuezId, type Opinion, type MemJueces, type Replica } from "../core/jueces";
@@ -376,18 +377,19 @@ export function startSeason(s: RoomState, cast: string[], now: number, e: Engine
   if (s.fmt === "suerte") { const all = aliveKeys(base); base.luck = all[Math.floor(e.rnd() * all.length)]; }
   return base;
 }
-/** El reto que abre la temporada. */
-const TALENTO = "talento";
+/** Los retos que pueden abrir la temporada: el talent show o, si no toca, uno de costura. */
+const TALENTO = "talento", ESTRENO = "diseno";
 /** Reparto de retos (sin repetir hasta agotarlos) y una pasarela distinta para cada uno que la tenga. */
 export function makePlan(n: number, e: Pick<Engine, "retos" | "categorias" | "rnd">): PlanEp[] {
-  // El talent show abre la temporada (como en el programa) y no se repite
-  const abre = e.retos().find((r) => r.tipo === TALENTO);
+  // Muchas temporadas abren con el talent show (y no se repite); las demás, con un reto de look hecho en el taller
+  const conTalento = e.rnd() < TALENTO_ABRE;
+  const abre = e.retos().find((r) => r.tipo === (conTalento ? TALENTO : ESTRENO));
   const resto = e.retos().filter((r) => r.tipo !== TALENTO);
   const all = resto.length ? resto : e.retos();
   const cats = e.categorias().slice();
   const out: PlanEp[] = [];
   const fams = new Set<string>();
-  let pool: typeof all = [];
+  let pool = all.filter((r) => r.tipo !== abre?.tipo); // el que abre no se repite hasta que salgan todos
   for (let i = 0; i < n; i++) {
     if (!pool.length) pool = all.slice();
     const r = i === 0 && abre ? abre : pool.splice(Math.floor(e.rnd() * pool.length), 1)[0];

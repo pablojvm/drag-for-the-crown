@@ -92,9 +92,14 @@ describe("talent show", () => {
     expect(r.msg).toContain("Inti");
     expect(m.finish!(st, 70)).toBeLessThan(70 + 1.2 + 0.01);
   });
-  it("la temporada del motor nuevo abre con el talent show", () => {
-    const s = T.newSeason("es1", T.seasonById("es1")!.cast[0], 1, makeRng(1));
-    expect(s.plan[0]).toBe("talento");
-    expect(s.plan.filter((k) => k === "talento").length).toBe(1);
+  it("la temporada del motor nuevo abre con el talent show unas 6 de cada 10 veces y no lo repite", () => {
+    let abre = 0;
+    for (let k = 1; k <= 1000; k++) {
+      const s = T.newSeason("es1", T.seasonById("es1")!.cast[0], k, makeRng(k * 7919));
+      const veces = s.plan.filter((x) => x === "talento").length;
+      if (s.plan[0] === "talento") { abre++; expect(veces).toBe(1); } else expect(veces).toBe(0);
+    }
+    expect(abre).toBeGreaterThan(540);
+    expect(abre).toBeLessThan(660);
   });
 });

@@ -18,9 +18,14 @@ export function temporadaDe(id: string): string | null {
   return t ? t.id : null;
 }
 /** Puesto en una temporada (1 = ganadora). En una temporada en emisión, el top 4 aún no tiene puesto fijo. */
-const puestoEn = (t: { cast: string[]; enEmision?: boolean }, id: string) => ({ puesto: t.cast.length - t.cast.indexOf(id), de: t.cast.length, emision: !!t.enEmision });
+type Puesto = { puesto: number; de: number; emision: boolean; /** Cómo se escribe: «3º» o «3º/4º» si cayeron a la vez */ texto: string };
+function puestoEn(t: { cast: string[]; enEmision?: boolean; empate?: string[][] }, id: string): Puesto {
+  const de = t.cast.length, pos = (x: string) => de - t.cast.indexOf(x);
+  const juntas = (t.empate || []).find((g) => g.includes(id)) || [id];
+  return { puesto: pos(id), de, emision: !!t.enEmision, texto: juntas.map(pos).sort((a, b) => a - b).map((n) => `${n}º`).join("/") };
+}
 /** Su puesto en su temporada original. */
-export function puestoDe(id: string): { puesto: number; de: number; emision: boolean } | null {
+export function puestoDe(id: string): Puesto | null {
   const t = REGULARES().find((x) => x.cast.includes(id));
   return t ? puestoEn(t, id) : null;
 }
@@ -40,7 +45,7 @@ export const rarezaDe = (id: string): Rareza => rarezaPorPuesto(puestoDe(id));
 /** Los All Stars en los que estuvo (tiene carta «versión All Stars»). */
 export const allStarsDe = (id: string) => ALLSTARS().filter((t) => t.cast.includes(id)).map((t) => t.id);
 /** Su mejor All Stars (el de mejor puesto) y su puesto ahí. */
-export function puestoAS(id: string): { temporada: string; puesto: number; de: number; emision: boolean } | null {
+export function puestoAS(id: string): ({ temporada: string } & Puesto) | null {
   const ps = ALLSTARS().filter((t) => t.cast.includes(id)).map((t) => ({ temporada: t.id, ...puestoEn(t, id) }));
   return ps.sort((a, b) => ORDEN_RAREZA.indexOf(rarezaPorPuesto(b)) - ORDEN_RAREZA.indexOf(rarezaPorPuesto(a)) || a.puesto - b.puesto)[0] || null;
 }

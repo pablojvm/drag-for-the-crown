@@ -262,7 +262,7 @@
         const tgt = n > 8 ? i + (n - 8) : O.length - 1;
         const j = tgt > i && tgt < O.length ? tgt : Math.min(O.length - 1, i + 1);
         if (j !== i) [O[i], O[j]] = [O[j], O[i]];
-      } else if (p2 && li > i && O[i] !== "talento") [O[i], O[li]] = [O[li], O[i]];
+      } else if (p2 && li > i && S.ep > 1) [O[i], O[li]] = [O[li], O[i]];
       ord = O;
     }
     S.retoHist = S.retoHist || {};

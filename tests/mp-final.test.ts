@@ -53,6 +53,13 @@ describe("gran final del multijugador", () => {
         const finalists = aliveKeys(s);
         while (s.phase !== "corona" && g++ < 4000) s = advance(s, g * 1000, e);
         expect(s.phase).toBe("corona");
+        if (s.vote?.shared) {
+          // Empate en la votación: la corona se comparte (es una regla del juego, no un fallo)
+          expect(s.vote.tally![s.vote.a]).toBe(s.vote.tally![s.vote.b]);
+          expect(aliveKeys(s).sort()).toEqual([s.champion, s.champion2].sort());
+          [s.champion!, s.champion2!].forEach((k) => expect(s.track[k][s.ep]).toBe("WINNER"));
+          continue;
+        }
         expect(aliveKeys(s)).toHaveLength(1);
         expect(finalists).toContain(s.champion);
         expect(s.track[s.champion!][s.ep]).toBe("WINNER");

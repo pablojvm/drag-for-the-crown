@@ -308,7 +308,7 @@ const Cartas = (() => {
       const why = x.copias < x.sig.copias ? `Faltan ${x.sig.copias - x.copias} ${x.sig.copias - x.copias === 1 ? "copia" : "copias"}` : !x.puede ? `Tienes las copias, te faltan ${oroTxt(x.sig.oro - oro)} rudollars` : "";
       return `<button class="btn ${x.puede ? "btn-primary" : "btn-ghost"} kc-mejorar" data-k="${kk === true ? "as" : kk || ""}" ${x.puede ? "" : "disabled"}>⬆ Mejorar a nivel ${x.nivel + 1}<small>💵 ${oroTxt(x.sig.oro)}${why ? ` · ${why}` : ""}</small></button>`;
     };
-    const puestoTxt = p ? `${p.emision && p.puesto <= 4 ? "Top 4" : `${p.puesto}º de ${p.de}`} en la ${esc(nombreT(tempN))}` : "";
+    const puestoTxt = p ? `${p.emision && p.puesto <= 4 ? "Top 4" : `${p.texto} de ${p.de}`} en la ${esc(nombreT(tempN))}` : "";
     const donde = k === true ? "Es su carta del All Stars: cuenta cuando juegas un All Stars." : k ? `Es su carta de la ${esc(nombreT(k))}: cuenta cuando juegas esa temporada.` : "Es su carta de su temporada original.";
     const m = document.createElement("div");
     m.className = "kc-modal";
