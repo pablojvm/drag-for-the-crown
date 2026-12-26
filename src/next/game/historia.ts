@@ -27,6 +27,12 @@ export function historiaGuardada(): { ep: number } | null {
     return d && typeof d === "object" && d.queen && d.season ? { ep: Number(d.ep) || 0 } : null;
   } catch { return null; }
 }
+/** El botón «atrás» del navegador, dentro de la historia: lo resuelve el juego de siempre. */
+export function historiaAtras() {
+  if (get().hist.scene === "track") return closeTrack();
+  if (get().hist.scene) return void historiaBack(); // a mitad de una pasarela o un lip sync no se sale: se termina
+  try { frame?.postMessage({ type: "dftc-atras" }, location.origin); } catch { /* marco cerrado */ }
+}
 /** Sobres por abrir en el centro de mejoras y cuánto falta para el gratis (ms; 0 = listo). Cada 8 horas desde que abres el anterior. */
 export function sobresInfo(): { pendientes: number; falta: number } {
   try {

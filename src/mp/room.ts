@@ -347,10 +347,15 @@ export class Room {
   leave(keepLive = false) {
     if (!keepLive) liveSet(null);
     if (this.srv) { const r = this.srv; this.srv = null; r.leave(true).catch(() => {}); }
-    else this.bus?.send("op", { t: "leave" });
     clearInterval(this.loop);
-    this.bus?.close();
+    // Sin servidor: el canal se cierra cuando la despedida ha salido (si se cierra antes, las demás te siguen viendo) (#29)
+    const bus = this.bus;
     this.bus = null;
+    if (bus) {
+      const enviado = bus.send("op", { t: "leave" });
+      if (enviado) Promise.race([enviado, new Promise((r) => setTimeout(r, 2000))]).catch(() => {}).then(() => bus.close());
+      else bus.close();
+    }
     this.state = null;
   }
 }

@@ -3,7 +3,7 @@ import { currentSong } from "../game/beat";
 import { HistTrack } from "./Track";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../bridge";
-import { useGame, setMuted } from "../store";
+import { useGame, setMuted, get } from "../store";
 import { unlockAudio } from "../game/sfx";
 import { ARCADE_QUEENS, LOOK_PIECES } from "../game/data";
 import { startLives } from "../game/rules";
@@ -13,7 +13,8 @@ import { ATTR_NAMES } from "../../core/reinas";
 import { chooseLook, chooseWalk, chooseMoment, chooseVoice, submitConcept, chooseConceptMoment, answerAna, WALK_OPTS } from "../game/runway";
 import { MOMENT_NAMES } from "../../core/concepto";
 import { queenOf } from "../game/queens";
-import { openHistoria, hasHistoria, historiaGuardada, backFromScene } from "../game/historia";
+import { openHistoria, hasHistoria, historiaGuardada, backFromScene, historiaAtras } from "../game/historia";
+import { armarAtras, botonAtras } from "../../ui/atras";
 import { HistoriaUI } from "./Historia";
 import { MenuBar } from "./Cuenta";
 import { unlockMusic } from "../game/music";
@@ -40,6 +41,14 @@ export function App() {
   // ./?mp (los enlaces de antes al multijugador): se abre directamente la sala
   const autoMp = useRef(new URLSearchParams(location.search).has("mp"));
   useEffect(() => { if (screen === "menu" && autoMp.current) { autoMp.current = false; openHistoria("mp"); } }, [screen]);
+  // El botón «atrás» del navegador vuelve una pantalla dentro del juego en vez de sacarte de la web
+  useEffect(() => { if (screen !== "menu" && screen !== "boot") armarAtras(); }, [screen]);
+  useEffect(() => botonAtras(() => get().screen === "menu" || get().screen === "boot", () => {
+    const s = get();
+    if (s.screen === "historia" || s.hist.scene) return historiaAtras();
+    if (s.screen === "arcade" && !s.paused) return send({ type: "pause", on: true }); // primero se pausa; otra vez, al menú
+    send({ type: "menu" });
+  }), []);
   return (
     <div className="nx-root">
       <div className="nx-canvas" ref={host} />

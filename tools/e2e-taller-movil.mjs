@@ -4,7 +4,7 @@ import { seeded } from "./e2e-util.mjs";
 const URL = process.argv[2] || "http://localhost:4173/";
 const SIZES = [[390, 800], [375, 667], [360, 640], [768, 1024], [844, 390]];
 let fail = 0;
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 for (const [w, h] of SIZES) {
   const page = await b.newPage({ viewport: { width: w, height: h } });
   await seeded(page);

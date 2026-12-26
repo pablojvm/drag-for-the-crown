@@ -363,7 +363,7 @@
           checkpoint("mini");
           $("#story-next").addEventListener("click", then);
         });
-      });
+      }, { once: true });
     });
   }
   // El reto de la semana (se decide al empezar el episodio)
@@ -413,7 +413,7 @@
           <button class="btn btn-primary" id="story-go">Continuar</button>
         </div>`;
       Sound.countdown && Sound.countdown(true);
-      $("#story-go").addEventListener("click", next);
+      $("#story-go").addEventListener("click", next, { once: true });
     };
     const ctx = ctxWith(pick1(S.rivals), { reto: S.curTitulo });
     // Supremme cierra siempre el anuncio del reto con su frase
@@ -596,7 +596,7 @@
         checkpoint("runway", { raw, bonus, titulo, tipo: S.curTipo, team: S.team ? S.team.map((q) => q.id) : null, cGroups: S.cGroups || null });
         runway(close);
       });
-    });
+    }, { once: true });
   }
   // Después del reto, Supremme anuncia la pasarela: «La categoría es...»
   function catAnnounce(cat, then) {
@@ -655,7 +655,7 @@
         const score = clamp(walk + (S.runwayBonus || 0), 0, 100);
         rivalsGallery(cat, () => then(score));
       });
-    });
+    }, { once: true });
   }
 
   // ---------------- Así han desfilado las demás ----------------
@@ -3070,7 +3070,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
               </div>`;
             endEpisodeBtn();
           }, PREGUNTAS, "🎤 Presentas el show", "Presentación", 4);
-        });
+        }, { once: true });
       },
     );
   }
@@ -3277,7 +3277,7 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
             }
             $("#story-next").addEventListener("click", () => aftermath(null, "La Segunda Oportunidrag no ha salido bien.", S.flags.myPlace));
           });
-        });
+        }, { once: true });
       })),
     );
   }

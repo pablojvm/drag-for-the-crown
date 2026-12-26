@@ -3,7 +3,7 @@
 import { chromium } from "playwright";
 const base = process.argv[2] || "http://localhost:4173/";
 const ws = process.argv[3] || "ws://localhost:2599";
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage();
 await p.goto(base + "clasico.html?mpfast&mpserver=" + encodeURIComponent(ws));
 await p.waitForTimeout(1500);

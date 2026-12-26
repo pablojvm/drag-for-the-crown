@@ -8,3 +8,4 @@ import "./ui/muneca";
 import "virtual:legacy";
 import "./mp/ui";
 import "./ui/menu";
+import "./ui/atras-clasico";

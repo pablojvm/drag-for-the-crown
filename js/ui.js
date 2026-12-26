@@ -826,6 +826,7 @@ const UI = (() => {
     document.body.classList.toggle("portrait", portrait);
     const s = Math.min(w / SW, h / SH);
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+    stage.style.setProperty("--alto", SH + "px");
     stage.style.setProperty("--k", s.toFixed(4)); // escala real: el CSS táctil la usa para dar 40 px reales a los botones
   }
   window.__fitStage = fit;

@@ -222,7 +222,7 @@
           <p class="muted">🛑 Solo puedes comprar ahora. Lo que ganes en la temporada (minirretos, retos, corona) te servirá para la siguiente.</p>
           <button class="btn btn-primary" id="story-go">👗 Preparar mis looks</button>
         </div>`;
-      $("#story-go").addEventListener("click", () => prepAllLooks(then));
+      $("#story-go").addEventListener("click", () => prepAllLooks(then), { once: true });
     });
   }
   // Después de las compras: preparas en el maniquí todos los looks de la temporada, uno por pasarela
@@ -250,7 +250,7 @@
               <button class="btn btn-primary" id="story-go">🚪 Entrar en la casa</button>
             </div>
           </div>`;
-        $("#story-go").addEventListener("click", then);
+        $("#story-go").addEventListener("click", then, { once: true });
         return;
       }
       const c = cats[i], b = ballOf(c);
@@ -791,14 +791,14 @@
           img.src = src;
           box.prepend(img);
         });
-      });
+      }, () => { cleanup = kill3d; render(); });
     }
     render();
   }
 
   // Minijuego de confección: cortas el patrón siguiendo la línea y luego coses la costura en la máquina.
   // Lo bien que sigas las líneas decide la pulidez del acabado.
-  function sewingGame(host, r, done) {
+  function sewingGame(host, r, done, volver) {
     const W = 760, H = 440;
     const tol = 9 + A("costura") * 1.3;
     host.innerHTML = `
@@ -806,7 +806,17 @@
         <div class="sg-head"><h3 id="sg-t">📐 1/2 · Corta el patrón</h3><p id="sg-sub">Mantén pulsado y repasa la línea discontinua con las tijeras. Sin prisa: lo que cuenta es la precisión.</p></div>
         <canvas id="sg-cv" width="${W}" height="${H}"></canvas>
         <div class="sg-bar"><i id="sg-prog"></i></div>
+        ${volver ? `<button class="btn btn-ghost small-btn sg-volver" id="sg-back">← Volver al taller</button>` : ""}
       </div></div>`;
+    // Volver sin terminar: no se cobra nada y el diseño se queda como estaba (#31)
+    if (volver) host.querySelector("#sg-back").addEventListener("click", () => {
+      if (over) return;
+      over = true; phase = 0;
+      clearTimeout(aCoser);
+      cancelAnimationFrame(raf);
+      cleanup = null;
+      volver();
+    });
     const cv = host.querySelector("#sg-cv"), g = cv.getContext("2d");
     const prog = host.querySelector("#sg-prog");
     const col = r.look.color || "#c8102e";
@@ -849,7 +859,7 @@
       for (let k = 0; k < n; k++) path.push([x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
     }
     const hit = new Array(path.length).fill(false);
-    let down = false, devs = [], trail = [], phase = 1, over = false;
+    let down = false, devs = [], trail = [], phase = 1, over = false, aCoser = 0;
     const pos = (e) => { const b = cv.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
     const nearest = (x, y) => { let m = 1e9, mi = 0; path.forEach(([px, py], i) => { const d2 = (px - x) ** 2 + (py - y) ** 2; if (d2 < m) { m = d2; mi = i; } }); return [Math.sqrt(m), mi]; };
     function drawCut() {
@@ -880,7 +890,7 @@
       const mean = devs.length ? devs.reduce((a, b) => a + b, 0) / devs.length : 40;
       cutQ = clamp((1 - mean / (tol * 2.6)) * 0.8 + cov * 0.2, 0, 1);
       host.querySelector("#sg-sub").textContent = cutQ >= 0.7 ? "✂️ Corte limpio. ¡A la máquina!" : cutQ >= 0.45 ? "✂️ Algún mordisco de más, pero sirve. ¡A la máquina!" : "✂️ Uy, ese patrón ha sufrido. Vamos a salvarlo cosiendo bien.";
-      setTimeout(startSew, 1300);
+      aCoser = setTimeout(startSew, 1300);
     }
     // ---- Fase 2: máquina de coser (la tela avanza y tú guías la aguja por la costura)
     const NY = 170, LEN = 1500, SPEED = 210;

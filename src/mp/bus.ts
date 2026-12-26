@@ -4,7 +4,8 @@ import type { SupabaseClient, RealtimeChannel } from "@supabase/supabase-js";
 export type Handler = (data: any, from: string) => void;
 export interface Bus {
   readonly kind: "online" | "local";
-  send(ev: string, data: unknown): void;
+  /** Devuelve una promesa cuando se puede saber que el mensaje ha salido. */
+  send(ev: string, data: unknown): void | Promise<unknown>;
   on(ev: string, cb: Handler): void;
   /** Quién está conectada ahora mismo (incluida yo). */
   peers(): string[];
@@ -51,7 +52,7 @@ export class OnlineBus extends Base implements Bus {
     this.ch.on("presence", { event: "sync" }, () => { this.present = Object.keys(this.ch.presenceState()); });
     this.ready = new Promise((res) => this.ch.subscribe((st) => { if (st === "SUBSCRIBED") { this.ch.track({ at: Date.now() }); res(); } }));
   }
-  send(ev: string, data: unknown) { this.ch.send({ type: "broadcast", event: "msg", payload: { ev, data, from: this.me } }); }
+  send(ev: string, data: unknown) { return this.ch.send({ type: "broadcast", event: "msg", payload: { ev, data, from: this.me } }); }
   peers() { return this.present.includes(this.me) ? this.present : [this.me, ...this.present]; }
   close() { this.ch.untrack(); this.ch.unsubscribe(); }
 }

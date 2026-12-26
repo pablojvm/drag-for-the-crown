@@ -21,7 +21,7 @@ const stub = () => {
   } });
 };
 const medir = (sel) => (s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return { n: (e.dataset.k || e.dataset.pag || e.id) + (e.dataset.d || ""), w: Math.round(r.width), h: Math.round(r.height), der: Math.round(r.right) }; });
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const fallos = [];
 for (const [nombre, [w, h]] of Object.entries(V)) for (const horiz of [false, true]) {
   const vw = horiz ? h : w, vh = horiz ? w : h, tag = `${nombre}${horiz ? " horizontal" : " vertical"}`;

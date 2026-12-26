@@ -15,6 +15,7 @@
     "format": "prettier --write src tests",
     "e2e:mp": "node tools/e2e-mp.mjs http://localhost:4173/",
     "e2e:smoke": "node tools/smoke-test.mjs http://localhost:4173/",
+    "e2e:issues": "node tools/e2e-issues.mjs http://localhost:4173/",
     "e2e:taller-movil": "node tools/e2e-taller-movil.mjs http://localhost:4173/",
     "e2e:moneda": "SEASON=5 node tools/e2e-historia.mjs http://localhost:4173/",
     "e2e:portada-movil": "node tools/e2e-portada-movil.mjs http://localhost:4173/",
