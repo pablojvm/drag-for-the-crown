@@ -518,11 +518,12 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
   .nx-mode .ms-kicker { font-size: 11px; letter-spacing: 2px; }
   .nx-mode .ms-copy { width: 76%; height: 100%; box-sizing: border-box; padding: 26px 0 20px 24px; gap: 6px; }
   .nx-mode .ms-name { font-size: clamp(26px, 4.6vh, 38px); }
+  .nx-mode.s-mp .ms-name { font-size: min(clamp(26px, 4.6vh, 38px), 7.2vw); }
   .nx-mode .ms-desc { font-size: 14px; max-width: 82%; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .nx-mode .ms-ctas { margin-top: auto; }
   .nx-mode .ms-cta.alt { background: rgba(59, 13, 79, .72); }
 }
-@media (max-width: 360px) { .nx-mode .ms-name { font-size: 24px; } .nx-mode .ms-desc { font-size: 13px; max-width: 90%; } .nx-mode .ms-cta { padding: 9px 13px; font-size: 12px; } .nx-mode .ms-cta.alt { font-size: 12px; } }
+@media (max-width: 360px) { .nx-mode .ms-name, .nx-mode.s-mp .ms-name { font-size: 24px; } .nx-mode .ms-desc { font-size: 13px; max-width: 90%; } .nx-mode .ms-cta { padding: 9px 13px; font-size: 12px; } .nx-mode .ms-cta.alt { font-size: 12px; } }
 /* Móvil: Hall of Fame, logros y ajustes dentro de un menú */
 .nx-menu-btn { display: none; }
 .nx-dropdown { position: absolute; top: calc(100% + 8px); right: 0; display: flex; flex-direction: column; min-width: 200px; padding: 6px; border-radius: 18px; background: #fff; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .6); z-index: 5; }
