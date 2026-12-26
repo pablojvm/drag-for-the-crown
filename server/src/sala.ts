@@ -36,6 +36,8 @@ export class Sala extends Room {
   who = new Map<string, string>();
   secrets = new Map<string, string>();
   hostGone = 0;
+  /** Sesiones cortadas sin querer (pestaña cerrada, wifi): se les guarda el sitio, pero no cuentan como presentes. */
+  away = new Set<string>();
   /** Escala de tiempos (solo pruebas: MP_FAST=4 divide todos los relojes entre 4). */
   fast = Number(process.env.MP_FAST || 1);
 
@@ -85,7 +87,11 @@ export class Sala extends Room {
 
   async onDrop(c: Client) {
     // Se ha cortado sin querer: se le guarda el sitio un rato
-    try { await this.allowReconnection(c, 60); } catch { this.gone(c); }
+    // Mientras tanto no cuenta como presente (si era la anfitriona, el relevo no espera al minuto entero) y se avisa
+    const id = this.who.get(c.sessionId);
+    this.away.add(c.sessionId);
+    if (id) this.broadcast("away", { id, on: true });
+    try { await this.allowReconnection(c, 60); this.away.delete(c.sessionId); if (id) this.broadcast("away", { id, on: false }); } catch { this.away.delete(c.sessionId); this.gone(c); }
   }
   onLeave(c: Client) { this.gone(c); }
   private gone(c: Client) {
@@ -94,7 +100,7 @@ export class Sala extends Room {
     if (id && this.s && this.s.phase === "lobby" && ![...this.who.values()].includes(id)) this.set(applyOp(this.s, id, { t: "leave" }, Date.now(), this.engine));
   }
 
-  private present() { return new Set(this.who.values()); }
+  private present() { return new Set([...this.who].filter(([sid]) => !this.away.has(sid)).map(([, id]) => id)); }
   private apply(c: Client, op: Op) {
     const from = this.who.get(c.sessionId);
     if (!from || !this.s) return;
