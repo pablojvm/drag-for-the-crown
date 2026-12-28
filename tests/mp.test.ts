@@ -568,20 +568,27 @@ describe("temporada en directo", () => {
       expect(checked).toBe(true);
     }
   });
-  it("Lalaparuza: cuando quedan 8 hay torneo de lip syncs y las dos que lo pierden todo son el bottom", () => {
+  it("Lalaparuza: cuando quedan 8 hay torneo de lip syncs y la que pierde el último duelo se va, sin críticas ni Untucked (#44)", () => {
     for (const seed of [1, 4, 9]) {
       const e = engine(seed);
       let { s } = fmtRoom("normal", seed, 10);
-      let guard = 0, saw = false;
+      let guard = 0, saw = false, lzEp = 0;
       while (s.phase !== "corona" && guard++ < 3000) {
         if (s.phase === "anuncio" && s.reto?.tipo === "lalaparuza") expect(aliveKeys(s)).toHaveLength(8);
-        if (s.phase === "resultados" && s.lala?.done) {
+        if (s.phase === "veredicto" && s.lala?.done && s.reto?.tipo === "lalaparuza") {
           saw = true;
+          lzEp = s.ep;
           expect(s.rows![0].label).toBe("WIN");
           expect(s.lala.bottom).toHaveLength(2);
           const n = s.rows!.length;
           expect(s.rows!.slice(n - 2).map((r) => r.key).sort()).toEqual(s.lala.bottom!.slice().sort());
           expect(Object.keys(s.lala.saved)).toHaveLength(n - 2);
+        }
+        if (lzEp && s.ep === lzEp) expect(["resultados", "untucked"]).not.toContain(s.phase);
+        // Al acabar la semana se ha ido una, y es una de las dos del último duelo
+        if (lzEp && s.ep === lzEp && s.phase === "track") {
+          expect(aliveKeys(s)).toHaveLength(7);
+          expect(s.lala!.bottom!.filter((k) => !aliveKeys(s).includes(k))).toHaveLength(1);
         }
         s = advance(s, guard * 1000, e);
       }

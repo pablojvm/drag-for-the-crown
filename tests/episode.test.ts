@@ -11,8 +11,12 @@ describe("flujo del episodio", () => {
   it("episodio normal con pasarela", () => {
     expect(run(["inicio", "minirreto", "taller", "reto", "pasarela", "llamada", "criticas", "untucked", "veredicto", "lipsync", "fin"])).toEqual([]);
   });
-  it("reto sin pasarela aparte (Lalaparuza, Ball...)", () => {
+  it("reto sin pasarela aparte (Ball, Materiales...)", () => {
     expect(run(["inicio", "minirreto", "taller", "reto", "llamada", "criticas", "untucked", "veredicto", "lipsync", "fin", "inicio"])).toEqual([]);
+  });
+  it("Lalaparuza: del torneo al veredicto y al último duelo, sin críticas ni Untucked", () => {
+    expect(run(["inicio", "minirreto", "taller", "reto", "torneo", "veredicto", "lipsync", "fin", "inicio"])).toEqual([]);
+    expect(canGo("torneo", "criticas")).toBe(false);
   });
   it("maestra de ceremonias en la Segunda Oportunidrag", () => {
     expect(run(["inicio", "minirreto", "taller", "mc", "lipsync", "fin"])).toEqual([]);

@@ -20,6 +20,8 @@
   const twistOf = () => { const t = seasonInfo().twist || null; return t === "brackets" && S && S.br && S.br.merged ? null : t; };
   // All Stars y All Winners comparten el lip sync del top 2
   const asLike = (t) => t === "allstars" || t === "winners";
+  // Lalaparuza: ¿el último duelo del torneo ya elimina? (sin críticas ni Untucked)
+  const lalaDirecta = () => DFTC.lala.lalaElimina(twistOf());
   const keyOf = (q) => (q === S.queen ? "me" : q.id);
   const nameOfKey = (k) => (k === "me" ? S.queen.name : (qById(k) || {}).name || "");
 

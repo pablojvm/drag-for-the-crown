@@ -1,6 +1,7 @@
 // Lalaparuza, como en el programa: duelos de lip sync con todo el reparto. La que GANA su duelo queda a salvo
 // y se va al camerino; las que pierden siguen luchando entre ellas ronda tras ronda. Las dos últimas que quedan
-// son el bottom y se juegan la permanencia en el lip sync de eliminación (el de siempre, después de las críticas).
+// se enfrentan en el último duelo: la que lo pierde se va a casa. Sin críticas ni Untucked de por medio (#44).
+// (En All Stars, All Winners y la temporada de la moneda decide otra cosa quién se va, así que siguen su orden normal.)
 // Regla compartida por el modo historia, el multijugador y el motor nuevo.
 
 export interface LzMatch { a: string | null; b: string | null; slot?: number; w?: string }
@@ -63,6 +64,8 @@ export function lalaEndRound(L: Lala): Lala {
   const { pairs, bye } = lalaPairs(pool);
   return { ...L, pool, bye, rounds: [...L.rounds, pairs], round: L.round + 1 };
 }
+/** ¿El último duelo del torneo ya elimina? No en las temporadas en las que lo decide un pintalabios, una estrella o la moneda. */
+export const lalaElimina = (fmt?: string | null) => !["allstars", "winners", "moneda", "parejas", "brackets"].includes(fmt || "");
 /** Nota: las que se salvan antes, arriba; las dos del bottom, abajo. `tweak` (-50 a 50) ordena dentro de cada ronda. */
 export function lalaScoreDe(saved: number | undefined, tweak: number): number {
   const t = Math.max(-4, Math.min(4, tweak * 0.08));

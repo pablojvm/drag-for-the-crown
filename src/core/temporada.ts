@@ -15,7 +15,7 @@ import { rescueFromBottom, coinResult, lipstickKind } from "./dinamicas";
 import { allWinnersCut } from "./finales";
 import { assignRoles, tallerScene, confesionario, fillText, nemesisBirth, nemesisUntucked, MINIS, miniRival, type Scene } from "./taller";
 import type { Outfit } from "./armario";
-import { lalaStart, lalaPending, lalaResolve, lalaScores, type Lala } from "./lala";
+import { lalaStart, lalaPending, lalaResolve, lalaScores, lalaElimina, type Lala } from "./lala";
 import { REENCUENTRO, NEMESIS } from "./historia";
 
 export const ME = "me";
@@ -643,7 +643,7 @@ export function lalaDuel(s: Season, a: string, b: string, winner: string): Seaso
 export function lalaFinish(s: Season, myLs: number, rnd: () => number): Season {
   const L = s.week!.lala!;
   const sc = lalaScores(L, s.alive, (k) => (k === ME ? myLs : rivalScore(s, k, rnd)) - 55);
-  const champ = `💔 ${(L.bottom || []).map((k) => nameOf(s, k)).join(" y ")} pierden todos sus duelos: al lip sync por quedarse.`;
+  const champ = `💔 ${(L.bottom || []).map((k) => nameOf(s, k)).join(" y ")} pierden todos sus duelos: ${lalaElimina(s.twist) ? "último duelo, y la que pierda se va" : "están en el bottom"}.`;
   return { ...scoreWeek(s, rnd, sc), news: [...s.news, champ] };
 }
 
