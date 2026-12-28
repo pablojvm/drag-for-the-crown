@@ -107,7 +107,7 @@
       <div class="story-card werkroom">
         <p class="eyebrow">Taller · tiempo libre</p>
         <h3>¿Con quién quieres hablar?</h3>
-        <p class="muted">Solo te da tiempo a una conversación antes del reto. Pincha en una compañera.</p>
+        <p class="muted">Pincha el suelo para moverte y a una compañera para acercarte a hablar. Solo te da tiempo a una conversación.</p>
         ${(() => { const r = radioLines(); return r.length ? `<div class="radio">${r.map((t) => `<p>📻 ${esc(t)}</p>`).join("")}</div>` : ""; })()}
         ${typeof WerkIso !== "undefined" ? `<div class="wr-iso" id="wr-iso"></div>` : `<div class="wr-room">${werkroomTables()
           .map((t, i) => `<div class="wr-table ${t.mine ? "mine" : ""}" style="--i:${i}"><div class="wr-seats">${t.qs.map(seatHTML).join("")}</div><div class="wr-desk"><span>${esc(t.name)}</span>${IA.ready() && t.qs.filter((q) => q !== S.queen).length >= 2 ? `<button class="wr-join" data-t="${i}">💬 Sentarte con ellas</button>` : ""}</div></div>`)
@@ -563,6 +563,7 @@
     S.curPieces = null;
     S.ballCtx = null;
     S.weekProd = null;
+    const calma = jgCalm(), jug = !calma && JG_TXT[tipo] ? JG_TXT[tipo] : null;
     [mxSnatch, mxActing, mxRusical, mxGirlGroups, mxMateriales, mxMakeover, mxImpro, mxPublicidad, mxRoast].forEach((f) => (f.classic = false));
     body().innerHTML = `
       <div class="story-card intro">
@@ -570,13 +571,15 @@
         <div>
           <p class="eyebrow">${S.cGroups && S.team ? `${S.team.length === 1 ? "Tu pareja" : "Tu grupo"}: ${S.team.map((q) => esc(q.name)).join(" y ")}` : S.team ? `Equipo Rosa · ${S.team.length + 1} reinas` : `Quedan ${S.rivals.length + 1} reinas`}</p>
           <h3>${esc(titulo)}</h3>
-          <p>${reto.desc}</p>
+          <p>${jug ? jug[0] : reto.desc}</p>
           ${S.rivals.length + 1 === 5 && !asLike(twistOf()) ? `<p class="twist-note">🎟️ Último reto antes de la final: la ganadora se lleva un pase directo a la gran final y no tendrá que pasar por la Súper Lalaparuza.</p>` : ""}
-          <p class="muted">🎮 ${reto.ctrl}</p>
+          <p class="muted">🎮 ${jug ? jug[1] : reto.ctrl}</p>
           ${reto.attrs ? `<p class="attr-row">Cuentan: ${attrChips(reto.attrs)}${reto.attrsNote ? ` ${reto.attrsNote}` : ""}</p>` : ""}
+          ${JG_TXT[tipo] ? `<div class="jg-modo" role="group" aria-label="Cómo jugar los retos"><button data-jg="0" class="${calma ? "" : "on"}">🎮 Jugar</button><button data-jg="1" class="${calma ? "on" : ""}">🧘 Modo tranquilo</button><small>${calma ? "Con opciones, sin reflejos ni tiempo." : "Con las manos: ritmo, pulso y puntería."}</small></div>` : ""}
           <button class="btn btn-primary" id="story-go">¡Empezar!</button>
         </div>
       </div>`;
+    body().querySelectorAll("[data-jg]").forEach((b) => b.addEventListener("click", () => { jgSetCalm(b.dataset.jg === "1"); challengeIntro(reto, titulo, tipo, onScore); }));
     $("#story-go").addEventListener("click", () => {
       body().innerHTML = `<div id="story-play"></div>`;
       if (reto.noRunway) S.lastLook = null; // el look del reto es el de esta semana

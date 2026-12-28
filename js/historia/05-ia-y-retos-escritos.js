@@ -73,6 +73,7 @@
   }
   // Fase 1 (taller): 10 PA entre materiales, patronaje y acabados
   function prepSew(el, title, diffExtra, then) {
+    if (!jgCalm()) return jgCoser(el, title, diffExtra, { 0: /imposibles/.test(title) ? "flex" : "taller", 12: "rig", 24: "abs" }[diffExtra], then);
     const pa = { mat: 3, pat: 4, fin: 3 };
     const draw = () => {
       const left = 10 - pa.mat - pa.pat - pa.fin;
@@ -598,10 +599,10 @@ Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mej
       <div class="story-card">
         <p class="eyebrow">✍️ En directo</p>
         <h3>No he podido preparar el reto en directo</h3>
-        <p class="muted">El guion ha tardado demasiado en llegar. Puedes probar otra vez o jugarlo con opciones.</p>
+        <p class="muted">El guion ha tardado demasiado en llegar. Puedes probar otra vez o hacerlo sin escribir.</p>
         <div class="choice-col">
           <button class="btn btn-primary" id="lf-retry">🔁 Reintentar en directo</button>
-          <button class="btn btn-ghost" id="lf-classic">🎲 Jugar con opciones</button>
+          <button class="btn btn-ghost" id="lf-classic">${jgCalm() ? "🎲 Jugar con opciones" : "🎮 Jugarlo"}</button>
         </div>
       </div>`;
     el.querySelector("#lf-retry").addEventListener("click", retry);
@@ -616,7 +617,7 @@ Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mej
         <h3>¿Cómo quieres hacerlo?</h3>
         <div class="choice-col">
           <button class="btn btn-primary" id="ia-live">✍️ En directo: escribo yo mis frases</button>
-          <button class="btn btn-ghost" id="ia-classic">🎲 Con opciones, como siempre</button>
+          <button class="btn btn-ghost" id="ia-classic">${jgCalm() ? "🎲 Con opciones, como siempre" : "🎮 Jugarlo"}</button>
         </div>
       </div>`;
     el.querySelector("#ia-live").addEventListener("click", live);

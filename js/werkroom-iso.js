@@ -2,6 +2,7 @@
 // Taller en vista isométrica: las reinas en sus mesas, que se levantan, van al espejo o al burro de ropa, charlan
 // y se las puede pinchar para hablar con ellas. Todo en SVG (sin librerías); se para solo al salir de la pantalla.
 //   WerkIso.mount(el, { tables, onPick(id), onJoin(i), lines })
+// Tu reina anda por la sala: pincha el suelo y va hasta ahí; pincha a una compañera (o su mesa) y se acerca antes de hablar.
 //   tables: [{ name, mine, join, qs: [{ id, name, photo, me, cls, tag }] }]
 // ---------------------------------------------------------------------------
 const WerkIso = (() => {
@@ -180,13 +181,36 @@ const WerkIso = (() => {
     return b;
   }
 
+  // Por dónde se puede andar: una cuadrícula de medio paso, sin mesas ni muebles
+  const PASO = 0.5, NX = Math.floor(W / PASO), NY = Math.floor(D / PASO);
+  function plano(sitios) {
+    const ocupado = (x, y) => x < 0.35 || y < 0.95 || x > W - 0.3 || y > D - 0.25 || (x < 1.0 && y > 1.7 && y < 6.4) || (x < 2.1 && y > 6.8) || (x > 10.3 && y > 7.3)
+      || sitios.some((m) => Math.abs(x - m.tx) < 1.35 && Math.abs(y - m.ty) < 0.8);
+    const libre = (i, j) => i > 0 && j > 0 && i < NX && j < NY && !ocupado(i * PASO, j * PASO);
+    const celda = ([x, y]) => { let b = null, bd = 1e9; for (let i = 1; i < NX; i++) for (let j = 1; j < NY; j++) { if (!libre(i, j)) continue; const d = Math.hypot(i * PASO - x, j * PASO - y); if (d < bd) { bd = d; b = [i, j]; } } return b; };
+    const recto = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12); for (let k = 1; k < n; k++) if (ocupado(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n)) return false; return true; };
+    // El camino más corto por la cuadrícula y, después, sin las esquinas que sobran
+    const camino = (desde, hasta) => {
+      const fin = ocupado(...hasta) ? celda(hasta).map((v) => v * PASO) : hasta;
+      if (!ocupado(...desde) && recto(desde, fin)) return [fin];
+      const a = celda(desde), z = celda(fin), K = (c) => c[0] * 100 + c[1], de = new Map([[K(a), null]]), cola = [a];
+      while (cola.length) { const c = cola.shift(); if (c[0] === z[0] && c[1] === z[1]) break; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const n = [c[0] + dx, c[1] + dy]; if (!libre(...n) || de.has(K(n)) || (dx && dy && (!libre(c[0] + dx, c[1]) || !libre(c[0], c[1] + dy)))) continue; de.set(K(n), c); cola.push(n); } }
+      if (!de.has(K(z))) return [fin];
+      const P = [fin]; for (let c = z; c; c = de.get(K(c))) P.unshift([c[0] * PASO, c[1] * PASO]);
+      const out = []; let p = desde, i = 0; while (i < P.length) { let j = P.length - 1; while (j > i && !recto(p, P[j])) j--; out.push(P[j]); p = P[j]; i = j + 1; } return out;
+    };
+    return { ocupado, camino };
+  }
+  // Dónde se quedó tu reina, para que no vuelva a su silla cada vez que se repinta la pantalla
+  let donde = null;
+
   function mount(host, { tables = [], onPick, onJoin, lines = [] } = {}) {
     host.innerHTML = "";
     const x0 = iso(0, D)[0] - 14, x1 = iso(W, 0)[0] + 14, y0 = iso(0, 0, H + 0.2)[1] - 12, y1 = iso(W, D, -0.3)[1] + 12;
     const svg = el("svg", { viewBox: `${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}`, class: "wi-svg", role: "img", "aria-label": "El taller: tus compañeras trabajando en sus mesas" }, null);
     host.appendChild(svg);
     sala(svg);
-    const marks = mesas(svg, tables, onJoin);
+    const marks = mesas(svg, tables, onJoin && ((i) => sentarse(i)));
     const layer = el("g", { class: "wi-reinas" }, svg);
     // Carteles de las mesas por encima de las reinas (que no los tapen)
     const labs = el("g", { class: "wi-labs" }, svg);
@@ -197,7 +221,7 @@ const WerkIso = (() => {
     tables.slice(0, marks.length).forEach((t, i) => t.qs.forEach((q, k) => {
       const [dx, dy] = ASIENTOS[k % ASIENTOS.length];
       const home = [marks[i].tx + dx + (k >= ASIENTOS.length ? 0.3 : 0), marks[i].ty + dy];
-      Q.push({ q, home, pos: home.slice(), path: [], state: "sitio", until: 0, phase: Math.random() * 6, ...reina(q, layer, onPick) });
+      Q.push({ q, home, pos: home.slice(), path: [], state: "sitio", until: 0, phase: Math.random() * 6, ...reina(q, layer, onPick && ((id) => acercarse(id))) });
     }));
     const ESTACIONES = [
       ...[4.3, 7.7, 11.1].map((x) => ({ p: [x, 1.1], k: "espejo" })),
@@ -217,6 +241,45 @@ const WerkIso = (() => {
       bubUntil = performance.now() + ms;
     };
     let raf = 0, last = performance.now(), orden = "";
+    // ---- Tu reina ----
+    const yo = Q.find((r) => r.q.me), mapa = plano(marks), clave = tables.map((t) => t.name).join("|");
+    if (yo && donde && donde.clave === clave && donde.id === yo.q.id) yo.pos = donde.pos.slice();
+    let alLlegar = null, meta = null;
+    const suelo = el("g", { class: "wi-meta" }, null);
+    svg.insertBefore(suelo, layer);
+    const mover = (a, luego, quien) => {
+      if (reduce) { yo.pos = mapa.camino(yo.pos, a).pop(); yo.path = []; } else yo.path = mapa.camino(yo.pos, a);
+      Q.forEach((r) => (r.quieta = r === quien)); // a quien vas a ver, te espera
+      alLlegar = luego || null; meta = quien ? quien.q.id : null;
+      suelo.innerHTML = "";
+      if (yo.path.length) { const [x, y] = iso(...yo.path[yo.path.length - 1]); el("ellipse", { cx: x, cy: y, rx: 20, ry: 9 }, suelo); }
+      if (!yo.path.length) llegar();
+    };
+    function llegar() {
+      suelo.innerHTML = ""; donde = { clave, id: yo.q.id, pos: yo.pos.slice() };
+      const f = alLlegar; alLlegar = null; meta = null; if (f) f();
+    }
+    function acercarse(id) {
+      const r = Q.find((x) => x.q.id === id);
+      if (!yo || !r || meta === id) { alLlegar = null; return onPick(id); } // segundo toque: sin esperar
+      const L = []; for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, p = [r.pos[0] + Math.cos(a) * 0.95, r.pos[1] + Math.sin(a) * 0.95]; if (!mapa.ocupado(...p) && Q.every((o) => o === yo || o === r || Math.hypot(o.pos[0] - p[0], o.pos[1] - p[1]) > 0.6)) L.push(p); }
+      const a = L.sort((p, q) => Math.hypot(p[0] - yo.pos[0], p[1] - yo.pos[1]) - Math.hypot(q[0] - yo.pos[0], q[1] - yo.pos[1]))[0] || r.pos;
+      const ya = Math.hypot(r.pos[0] - yo.pos[0], r.pos[1] - yo.pos[1]) < 1.15;
+      mover(ya ? yo.pos : a, () => {
+        const m = iso(...yo.pos)[0] < iso(...r.pos)[0] ? 1 : -1; yo.face = m; r.face = -m;
+        setTimeout(() => svg.isConnected && onPick(id), reduce ? 0 : 280);
+      }, r);
+    }
+    function sentarse(i) { if (!yo || meta === `mesa${i}`) return onJoin(i); mover([marks[i].tx, marks[i].ty + 1.35], () => onJoin(i)); meta = `mesa${i}`; }
+    if (yo) svg.addEventListener("click", (e) => {
+      if (e.target.closest(".wi-pick, .wi-join")) return;
+      const m = svg.getScreenCTM(); if (!m) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), u = (p.x - CX) / (0.866 * ESC), v = (p.y - CY) / (0.5 * ESC);
+      const a = [Math.max(0, Math.min(W, (u + v) / 2)), Math.max(0, Math.min(D, (v - u) / 2))];
+      // Si es el espejo, el burro o el sofá, al llegar hace lo suyo
+      const est = ESTACIONES.map((s) => [Math.hypot(s.p[0] - a[0], s.p[1] - a[1]), s]).sort((x, y) => x[0] - y[0])[0];
+      if (est[0] < 1.1) mover(est[1].p, () => { const A = ACCION[est[1].k]; hablar(yo, `${A[0]} ${pickOne(A.slice(1))}`, 2000); }); else mover(a);
+    });
     const step = (now) => {
       if (!svg.isConnected) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -231,17 +294,18 @@ const WerkIso = (() => {
         }
       }
       Q.forEach((r) => {
-        const moving = r.path.length > 0;
+        const moving = r.path.length > 0 && !r.quieta;
         if (moving) {
-          const [tx, ty] = r.path[0], dx = tx - r.pos[0], dy = ty - r.pos[1], d = Math.hypot(dx, dy), v = 1.9 * dt;
+          const [tx, ty] = r.path[0], dx = tx - r.pos[0], dy = ty - r.pos[1], d = Math.hypot(dx, dy), v = (r === yo ? 4.6 : 1.9) * dt;
           if (d <= v) { r.pos = [tx, ty]; r.path.shift(); } else { r.pos = [r.pos[0] + (dx / d) * v, r.pos[1] + (dy / d) * v]; r.face = dx - dy < 0 ? -1 : 1; }
           if (!r.path.length) {
-            if (r.state === "va") { r.state = "alli"; r.until = now + rnd(3000, 5000); const A = ACCION[r.est.k]; if (!bub || now > bubUntil - 800) hablar(r, `${A[0]} ${pickOne(A.slice(1))}`, 2200); }
+            if (r === yo) llegar();
+            else if (r.state === "va") { r.state = "alli"; r.until = now + rnd(3000, 5000); const A = ACCION[r.est.k]; if (!bub || now > bubUntil - 800) hablar(r, `${A[0]} ${pickOne(A.slice(1))}`, 2200); }
             else if (r.state === "vuelve") { r.state = "sitio"; r.face = 1; }
           }
-        } else if (r.state === "alli" && now > r.until) { ocupadas.delete(r.est); r.state = "vuelve"; r.path = ruta(r.pos, r.home); }
+        } else if (r.state === "alli" && now > r.until && !r.quieta) { ocupadas.delete(r.est); r.state = "vuelve"; r.path = ruta(r.pos, r.home); }
         const t = now / 1000 + r.phase;
-        const walk = r.path.length > 0;
+        const walk = moving && r.path.length > 0;
         const bob = reduce ? 0 : walk ? Math.abs(Math.sin(t * 10)) * -3 : Math.sin(t * 2) * 0.8;
         const [x, y] = iso(r.pos[0], r.pos[1]);
         r.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
