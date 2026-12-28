@@ -3847,3 +3847,11 @@ body.portrait .cam-muneca canvas { top: auto; bottom: 104px; height: auto; width
 .pf-pie:has(.btn) { margin-top: 12px; padding: 10px 14px; border-radius: 20px; background: rgba(255, 246, 251, .97); box-shadow: 0 -10px 24px -16px rgba(60, 0, 60, .55); pointer-events: auto; }
 body.portrait .cam { height: clamp(560px, calc(var(--alto, 1280px) - 455px), 860px); }
 body.portrait .cam-muneca canvas { max-height: calc(100% - 100px); object-fit: contain; object-position: bottom; }
+
+/* Móvil vertical: la pausa solo se usa en el arcade; fuera de él no guarda hueco y el sonido va en la esquina, sin tapar nada (#50 y #51) */
+body.portrait #btn-pause.sin-uso { display: none; }
+body.portrait #hud-buttons { top: max(6px, env(safe-area-inset-top)); right: 6px; }
+body.portrait #toasts:not(:has(.toast-solo)) { max-width: calc(100vw - 116px); }
+body.portrait #toasts:not(:has(.toast-solo)) .toast { max-width: 100% !important; }
+/* En pantallas verticales bajitas el título queda a la altura de «Volver» y del sonido: cabe entre los dos */
+@media (min-aspect-ratio: 1/2) { body.portrait #screen-franchise > .title { zoom: .72; } }
