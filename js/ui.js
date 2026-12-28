@@ -96,6 +96,7 @@ const UI = (() => {
     Rudollars.refresh();
     Object.entries(screens).forEach(([k, el]) => el.classList.toggle("active", k === name));
     btnPause.style.visibility = name === "game" ? "visible" : "hidden";
+    btnPause.classList.toggle("sin-uso", name !== "game");
     touch.classList.toggle("active", name === "game");
     if (window.__fitStage) window.__fitStage();
     showPause(false);
