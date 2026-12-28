@@ -3847,3 +3847,9 @@ body.portrait .cam-muneca canvas { top: auto; bottom: 104px; height: auto; width
 .pf-pie:has(.btn) { margin-top: 12px; padding: 10px 14px; border-radius: 20px; background: rgba(255, 246, 251, .97); box-shadow: 0 -10px 24px -16px rgba(60, 0, 60, .55); pointer-events: auto; }
 body.portrait .cam { height: clamp(560px, calc(var(--alto, 1280px) - 455px), 860px); }
 body.portrait .cam-muneca canvas { max-height: calc(100% - 100px); object-fit: contain; object-position: bottom; }
+
+/* Móvil vertical: los botones fijos (sonido y pausa) son más pequeños, van en la esquina y no tapan títulos ni avisos */
+body.portrait #hud-buttons { top: max(2px, env(safe-area-inset-top)); right: 4px; gap: 4px; }
+body.portrait #hud-buttons .icon-btn { width: 28px; height: 28px; font-size: 13px; padding: 0; }
+body.portrait #toasts:not(:has(.toast-solo)) { max-width: calc(100vw - 160px); }
+body.portrait #toasts:not(:has(.toast-solo)) .toast { max-width: 100% !important; }
