@@ -42,7 +42,7 @@ const paso = (p, doble) => p.evaluate((doble) => {
   const falta = q(".ls-sel li:not(.ok)");
   if (falta) { falta.click(); return q("#ls-loan").click(); }
   if (q("#ia-classic")) return q("#ia-classic").click();
-  for (const s of ["#lf-classic", "#dr-go", "#story-ls", "#rw-done", ".dlg-choices button[data-k]", ".dlg", "#story-go", "#story-next", "#track-next", "#hub-skip", "[data-o]", "[data-st]", "[data-p]", ".dc-opt:not(.picked):not(.dim)", ".es-opt", "#pa-go", ".mq-c", ".sg-opt", ".rw-opt", "[data-j]", "[data-qa]", "#lv-done", "#mini-btn.go", "#pz-btn", ".bl-pad"]) {
+  for (const s of ["#lf-classic", "#dr-go", ".at-opt", "#story-ls", "#rw-done", ".dlg-choices button[data-k]", ".dlg", "#story-go", "#story-next", "#track-next", "#hub-skip", "[data-o]", "[data-st]", "[data-p]", ".dc-opt:not(.picked):not(.dim)", ".es-opt", "#pa-go", ".mq-c", ".sg-opt", ".rw-opt", "[data-j]", "[data-qa]", "#lv-done", "#mini-btn.go", "#pz-btn", ".bl-pad"]) {
     const e = q(s);
     if (e) { e.click(); if (doble && /story-go|dlg-choices|dc-opt/.test(s)) e.click(); return; }
   }

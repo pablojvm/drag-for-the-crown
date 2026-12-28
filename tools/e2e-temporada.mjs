@@ -30,12 +30,16 @@ async function season({ lose }) {
   await page.click("#btn-start");
   const seen = new Set();
   let skipped = false, end = false, looks = 0;
+  let last = "", since = Date.now();
   const time = deadline(25);
   for (let i = 0; time() && !end; i++) {
     await page.waitForTimeout(40);
     const st = await page.evaluate(() => ({ t: (document.querySelector("#screen-story")?.innerText || "").slice(0, 4000), end: !!document.querySelector(".story-card.end #story-share"), skip: !!document.querySelector("#story-skip") }));
     for (const k of ["Talk show", "Branding", "marionetas", "quién es esa reina", "Tacones imposibles", "Lo que ha pasado"]) if (st.t.includes(k)) seen.add(k);
     if (st.end) { end = true; break; }
+    // Tres minutos en la misma pantalla es un atasco: se dice cuál es en vez de esperar a que se acabe el tiempo
+    if (st.t !== last) { last = st.t; since = Date.now(); }
+    else if (Date.now() - since > 180000) { errors.push(`atasco ${lose ? "perdiendo" : "ganando"}: ${st.t.replace(/\s+/g, " ").slice(0, 400)}`); break; }
     if (st.skip) { skipped = true; await page.click("#story-skip"); continue; }
     // Minirreto ¿quién es esa reina?: se elige la primera
     const r = await page.evaluate(() => {
@@ -51,7 +55,7 @@ async function season({ lose }) {
       if (document.querySelector("#screen-game.active") && window.Game && Game._debug) { Game._debug().win(); return ""; }
       const mem = [...document.querySelectorAll(".mem-card:not(.open):not(.done)")];
       if (mem.length) { mem[Math.floor(Math.random() * mem.length)].click(); return ""; }
-      for (const s of ["#lf-classic", "#dr-go", "#story-ls", "#rw-done", "#ut-skip", ".dlg-choices button[data-k]", ".dlg", ".siren-card #story-go", "#story-go", "#story-next", "#track-next", "#hub-skip", "[data-o]", "[data-st]", "[data-p]", ".dc-opt:not(.picked):not(.dim)", ".es-opt", "#pa-go", ".mq-c", ".sg-opt", ".rw-opt", "#rw-done", "[data-j]", "[data-qa]", "#lv-done", "#mini-btn.go", "#pz-btn", ".bl-pad"]) {
+      for (const s of ["#lf-classic", "#dr-go", ".at-opt", "#story-ls", "#rw-done", "#ut-skip", ".dlg-choices button[data-k]", ".dlg", ".siren-card #story-go", "#story-go", "#story-next", "#track-next", "#hub-skip", "[data-o]", "[data-st]", "[data-p]", ".dc-opt:not(.picked):not(.dim)", ".es-opt", "#pa-go", ".mq-c", ".sg-opt", ".rw-opt", "#rw-done", "[data-j]", "[data-qa]", "#lv-done", "#mini-btn.go", "#pz-btn", ".bl-pad"]) {
         const e = q(s);
         if (e) {
           if (s === "#dr-go") window.__rwOn = true;
