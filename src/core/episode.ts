@@ -3,7 +3,7 @@
 // así no se puede llegar al veredicto sin críticas ni Untucked, ni saltarse fases por un doble clic.
 import { createMachine, getNextSnapshot } from "xstate";
 
-export const FASES = ["inicio", "minirreto", "taller", "reto", "mc", "pasarela", "llamada", "criticas", "untucked", "veredicto", "lipsync", "fin"] as const;
+export const FASES = ["inicio", "minirreto", "taller", "reto", "mc", "pasarela", "llamada", "torneo", "criticas", "untucked", "veredicto", "lipsync", "fin"] as const;
 export type Fase = (typeof FASES)[number];
 
 export const episodeMachine = createMachine({
@@ -16,10 +16,12 @@ export const episodeMachine = createMachine({
     // En la Segunda Oportunidrag la inmune no compite: hace de maestra de ceremonias
     taller: { on: { reto: "reto", mc: "mc" } },
     // Retos sin pasarela aparte (Ball, Materiales, Makeover, Lalaparuza) van directos a la llamada
-    reto: { on: { pasarela: "pasarela", llamada: "llamada" } },
-    pasarela: { on: { llamada: "llamada" } },
+    reto: { on: { pasarela: "pasarela", llamada: "llamada", torneo: "torneo" } },
+    pasarela: { on: { llamada: "llamada", torneo: "torneo" } },
     mc: { on: { veredicto: "veredicto", lipsync: "lipsync", fin: "fin" } },
     llamada: { on: { criticas: "criticas" } },
+    // Lalaparuza: sin críticas ni Untucked. Del torneo, al último duelo (el que elimina)
+    torneo: { on: { veredicto: "veredicto" } },
     criticas: { on: { untucked: "untucked" } },
     untucked: { on: { veredicto: "veredicto" } },
     // All Stars / All Winners: tras el veredicto, lip sync por el poder o por la estrella

@@ -262,7 +262,7 @@
         const tgt = n > 8 ? i + (n - 8) : O.length - 1;
         const j = tgt > i && tgt < O.length ? tgt : Math.min(O.length - 1, i + 1);
         if (j !== i) [O[i], O[j]] = [O[j], O[i]];
-      } else if (p2 && li > i && O[i] !== "talento") [O[i], O[li]] = [O[li], O[i]];
+      } else if (p2 && li > i && S.ep > 1) [O[i], O[li]] = [O[li], O[i]];
       ord = O;
     }
     S.retoHist = S.retoHist || {};
@@ -723,7 +723,10 @@
 
   // Resultado de la semana: todo sale de las notas del día (nada predefinido)
   function results(myScore, titulo) {
-    flowGo("llamada");
+    const lalaFin = S.curTipo === "lalaparuza" && S.lalaRes && S.lalaRes.ep === S.ep && S.lalaRes.done;
+    // Lalaparuza: del torneo, al último duelo. La que pierde se va (sin críticas ni Untucked) (#44)
+    const ultimoDuelo = !!lalaFin && lalaDirecta();
+    flowGo(ultimoDuelo ? "torneo" : "llamada");
     setSet("panel");
     let sc = {};
     if (S.phase && S.phase.ep === S.ep && S.phase.sc) sc = { ...S.phase.sc };
@@ -750,7 +753,7 @@
     }
     if (sc.__me != null) myScore = sc.__me;
     // Lalaparuza: la clasificación sale del cuadro del torneo (sin dado ni bonus)
-    const LR = S.curTipo === "lalaparuza" && S.lalaRes && S.lalaRes.ep === S.ep && S.lalaRes.done ? S.lalaRes : null;
+    const LR = lalaFin ? S.lalaRes : null;
     if (LR) {
       S.rivals.forEach((q) => { if (LR.score[q.id] != null) sc[q.id] = LR.score[q.id]; });
       myScore = LR.score.me;
@@ -1093,8 +1096,8 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
         header();
         body().innerHTML = `
           <div class="story-card call">
-            <p class="eyebrow">Las decisiones del jurado</p>
-            <h3>${myLab === "TOP2" || myLab === "BTOP" ? "¡Estás en el top 2! 💄" : myLab === "WIN" ? (pj ? "¡Tu pareja gana el reto! 👑" : "¡Has ganado el reto! 👑") : /^BTM/.test(myLab) ? (tw === "winners" ? "Semana floja... pero sigues" : "Vas al lip sync...") : myLab === "SAFE" ? "Estabas a salvo" : "Te salvas esta semana"}</h3>
+            <p class="eyebrow">${ultimoDuelo ? "🏆 Lalaparuza · el torneo ha terminado" : "Las decisiones del jurado"}</p>
+            <h3>${ultimoDuelo && /^BTM/.test(myLab) ? "Te la juegas en el último duelo..." : myLab === "TOP2" || myLab === "BTOP" ? "¡Estás en el top 2! 💄" : myLab === "WIN" ? (pj ? "¡Tu pareja gana el reto! 👑" : "¡Has ganado el reto! 👑") : /^BTM/.test(myLab) ? (tw === "winners" ? "Semana floja... pero sigues" : "Vas al lip sync...") : myLab === "SAFE" ? "Estabas a salvo" : "Te salvas esta semana"}</h3>
             <div class="verdict">
               ${blocks ? `<div class="v-row win" style="--i:0"><b>🏆 ${blocks[0].name ? `Gana ${/^«/.test(blocks[0].name) ? "" : /^Pareja/.test(blocks[0].name) ? "la " : "el "}${esc(blocks[0].name)}` : "Grupo ganador"}</b>${faces(blocks[0].rows)}</div>` : teamLine}
               ${pj ? "" : `<div class="v-row win" style="--i:0"><b>${tw === "winners" ? `<img class="ll-ic" src="./images/legendary-star-sm.png?v=2" alt=""> Top 2: os jugáis la Legendary Legend Star` : tw === "allstars" ? "💄 Top 2: os jugáis el poder" : tw === "brackets" ? "🏆 Top 2: os jugáis la victoria y un punto extra" : n === 5 && S.flags.paseEp === S.ep ? "👑 Ganadora del reto y 🎟️ pase directo a la gran final" : n === 6 && tw !== "brackets" && S.flags.finalistaEp === S.ep ? "👑 Ganadora del reto y primera finalista" : "👑 Felicidrages, ganadora del reto"}</b>${tw === "winners" ? `<div class="call-faces">${wins.map((r, k) => `<span class="${r.me ? "me" : ""} ${labOf.get(r) === "TOP2" ? "ll-won" : ""}" style="--i:${k}"><i style="background-image:url('${photo(r.q)}')"></i>${nm(r)}${labOf.get(r) === "TOP2" ? `<img class="ll-badge" src="./images/legendary-star-sm.png?v=2" alt="Legendary Legend Star">` : ""}</span>`).join("")}</div>` : faces(wins)}</div>`}
@@ -1102,9 +1105,9 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
               ${safesC.length ? `<div class="v-row high" style="--i:1"><b>🙂 Estáis a salvo</b>${faces(safesC)}</div>` : ""}
               ${lows.length ? `<div class="v-row low" style="--i:2"><b>😬 A salvo... por los pelos</b>${faces(lows)}</div>` : ""}
               ${immuneNote ? `<p class="twist-note">${immuneNote}</p>` : ""}
-              ${btms.length ? `<div class="v-row btm" style="--i:3"><b>💔 ${pj ? "Lo siento: las dos parejas vais al lip sync" : `Lo siento: sois el bottom ${btms.length}`}</b>${faces(btms)}</div>` : ""}
+              ${btms.length ? `<div class="v-row btm" style="--i:3"><b>💔 ${ultimoDuelo ? "Último duelo: la que pierda se va a casa" : pj ? "Lo siento: las dos parejas vais al lip sync" : `Lo siento: sois el bottom ${btms.length}`}</b>${faces(btms)}</div>` : ""}
             </div>
-            <button class="btn btn-primary" id="story-next">Continuar</button>
+            <button class="btn btn-primary" id="story-next">${ultimoDuelo ? "💃 Al último duelo" : "Continuar"}</button>
           </div>`;
         $("#story-next").addEventListener("click", then);
       };
@@ -1115,6 +1118,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
           ),
         );
       const ut = (then) => untucked({ winner, bottomRows, savedBy: S.savedBy, labOf }, then);
+      if (ultimoDuelo) return verdict(() => (tw === "corazon" ? heartReveal(toLipSync) : toLipSync()));
       // Siempre Untucked → veredicto (en la temporada del corazón, después la grabación del corazón)
       $("#story-next").addEventListener("click", () =>
         critStep(() => confesionario(() =>

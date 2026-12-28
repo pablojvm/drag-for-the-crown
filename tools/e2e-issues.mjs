@@ -1,4 +1,4 @@
-// Regresión de los fallos que encontró el grupo agéntico y se arreglaron juntos: #7, #8, #17, #31, #34, #36, #39 y #45.
+// Regresión de los fallos que encontró el grupo agéntico y se arreglaron juntos: #7, #8, #17, #31, #34, #36, #39, #44 y #45.
 //   npm run build && npm run preview   (en otra terminal)
 //   node tools/e2e-issues.mjs [http://localhost:4173/]
 import { chromium } from "playwright";
@@ -147,6 +147,44 @@ for (const [w, h] of [[375, 667], [390, 844], [667, 375]]) {
   ok(await m.locator('[data-sh="mini"].on').count() === 1 && await m.evaluate(() => JSON.parse(localStorage.getItem("dftc-closet")).money) === dinero, `#31 ${w}x${h}: se vuelve con el diseño puesto y sin cobrar`);
   ok(!m.fallos.length, `${w}x${h} sin errores`, m.fallos.join(" | "));
   await m.context().close();
+}
+
+// ---- #44: Lalaparuza. Quien pierde el último duelo se va, sin críticas ni Untucked
+for (const meAbajo of [true, false]) {
+  const l = await nueva();
+  await empezar(l);
+  await hastaGuardar(l);
+  // La partida se deja justo al acabar el torneo, con ocho reinas
+  const [bajo, vivas] = await l.evaluate((meAbajo) => {
+    const d = JSON.parse(localStorage.getItem("dftc-story-save"));
+    d.out = [...(d.out || []), ...d.rivals.slice(7)]; d.rivals = d.rivals.slice(0, 7);
+    const todas = ["me", ...d.rivals], bajo = meAbajo ? ["me", d.rivals[0]] : [d.rivals[0], d.rivals[1]];
+    const score = Object.fromEntries(todas.map((k, i) => [k, bajo.includes(k) ? 20 + i : 90 - i * 3]));
+    d.curTipo = "lalaparuza"; d.curEpTipo = d.ep; d.team = null; d.cGroups = null;
+    d.lalaRes = { ep: d.ep, done: true, score, bottom: bajo };
+    d.phase = { ep: d.ep, stage: "results", tipo: "lalaparuza", titulo: "Lalaparuza", score: score.me, parts: {}, bonus: 0 };
+    localStorage.setItem("dftc-story-save", JSON.stringify(d));
+    return [bajo, d.rivals];
+  }, meAbajo);
+  await l.goto(CLASICO); await l.waitForTimeout(700);
+  await clic(l, "#btn-story"); await l.waitForTimeout(400); await clic(l, "#story-continue");
+  const visto = [];
+  let d = null;
+  for (const fin = Date.now() + 90000; Date.now() < fin; ) {
+    const t = await l.evaluate(() => document.querySelector("#story-body")?.innerText || "");
+    if (t && visto.at(-1) !== t) visto.push(t);
+    if (process.env.FOTO && /último duelo/i.test(t) && !l.foto) { l.foto = 1; await l.waitForTimeout(900); await l.screenshot({ path: `${process.env.FOTO}-${meAbajo}.png` }); }
+    d = await partida(l);
+    if (d && !d.phase && visto.length > 1) break;
+    await paso(l); await l.waitForTimeout(60);
+  }
+  const txt = visto.join("\n"), t = meAbajo ? "tú en el último duelo" : "dos rivales";
+  ok(/último duelo/i.test(txt), `#44 ${t}: el veredicto lleva al último duelo`, txt.slice(0, 300));
+  ok(!/valoración|deliberando|Untucked/i.test(txt), `#44 ${t}: sin críticas ni Untucked`, (txt.match(/.*(valoración|deliberando|Untucked).*/i) || [""])[0]);
+  const fuera = d ? [...(d.meOut ? ["me"] : []), ...vivas.filter((k) => !d.rivals.includes(k))] : [];
+  ok(fuera.length === 1 && bajo.includes(fuera[0]), `#44 ${t}: se va una de las dos`, JSON.stringify({ fuera, bajo, visto: visto.length }));
+  ok(!l.fallos.length, `#44 ${t}: sin errores`, l.fallos.join(" | "));
+  await l.context().close();
 }
 
 // ---- #36: el pie del perfil no tapa el camerino

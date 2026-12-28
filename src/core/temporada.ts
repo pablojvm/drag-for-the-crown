@@ -15,7 +15,7 @@ import { rescueFromBottom, coinResult, lipstickKind } from "./dinamicas";
 import { allWinnersCut } from "./finales";
 import { assignRoles, tallerScene, confesionario, fillText, nemesisBirth, nemesisUntucked, MINIS, miniRival, type Scene } from "./taller";
 import type { Outfit } from "./armario";
-import { lalaStart, lalaPending, lalaResolve, lalaScores, type Lala } from "./lala";
+import { lalaStart, lalaPending, lalaResolve, lalaScores, lalaElimina, type Lala } from "./lala";
 import { REENCUENTRO, NEMESIS } from "./historia";
 
 export const ME = "me";
@@ -216,12 +216,15 @@ const relOf = (s: Season, k: string) => s.rel[k] || 0;
 /** Semanas de All Winners antes de la final. */
 export const winnersWeeks = (s: Season) => clamp(s.cast.length - 1, 4, 8);
 
+/** Con qué probabilidad el talent show abre la temporada (lo decidió Pablo, #43). Si no sale, esa temporada no lo tiene. */
+export const TALENTO_ABRE = 0.6;
+
 export function newSeason(seasonId: string, queen: string, seed: number, rnd: () => number, castIds?: string[]): Season {
   const t = seasonById(seasonId)!;
   const rivals = (castIds || t.cast).filter((id) => id !== queen);
   const twist = twistOf(seasonId);
-  // Retos: la temporada abre con el talent show (como en el programa) y después, el resto al azar
-  const plan = ["talento", ...shuffle(Object.keys(MAXI).filter((k) => !MAXI[k].special), rnd)];
+  // Retos: muchas temporadas abren con el talent show, pero no todas; después, el resto al azar
+  const plan = [...(rnd() < TALENTO_ABRE ? ["talento"] : []), ...shuffle(Object.keys(MAXI).filter((k) => !MAXI[k].special), rnd)];
   const temas = shuffle(TEMAS_PASARELA.filter((x) => !x.rv).map((x) => x.n), rnd);
   const s: Season = {
     v: 2, seasonId, twist, queen, cast: [ME, ...rivals], seed, ep: 0, phase: "anuncio", alive: [ME, ...rivals], out: [], meOut: false,
@@ -640,7 +643,7 @@ export function lalaDuel(s: Season, a: string, b: string, winner: string): Seaso
 export function lalaFinish(s: Season, myLs: number, rnd: () => number): Season {
   const L = s.week!.lala!;
   const sc = lalaScores(L, s.alive, (k) => (k === ME ? myLs : rivalScore(s, k, rnd)) - 55);
-  const champ = `💔 ${(L.bottom || []).map((k) => nameOf(s, k)).join(" y ")} pierden todos sus duelos: al lip sync por quedarse.`;
+  const champ = `💔 ${(L.bottom || []).map((k) => nameOf(s, k)).join(" y ")} pierden todos sus duelos: ${lalaElimina(s.twist) ? "último duelo, y la que pierda se va" : "están en el bottom"}.`;
   return { ...scoreWeek(s, rnd, sc), news: [...s.news, champ] };
 }
 

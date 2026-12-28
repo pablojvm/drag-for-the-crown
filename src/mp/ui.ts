@@ -1,4 +1,5 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
+import { lalaElimina } from "../core/lala";
 import { corazonesTxt } from "../core/dinamicas";
 import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
@@ -7,7 +8,7 @@ import { attrsDeTipo } from "./engine-core";
 import { xpDeLabels } from "../core/nivel";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
+import { ultimoDuelo, mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -736,12 +737,16 @@ function render(s0: RoomState) {
     // All Stars por brackets: el top 2 del bracket se juega la victoria; nadie se va a casa
     if (brPhase(s)) return watch(s, "panel", () => [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, of("TOP2"))}: sois las dos mejores del bracket esta semana. Os lleváis 2 puntos... ¡y os jugáis la victoria en un lip sync! La que gane, 1 punto más.`], ...(of("HIGH").length ? [["host", `${names(s, of("HIGH"))}: buen trabajo, estáis a salvo.`] as [string, string]] : []), ["host", "Las demás, estáis a salvo. Aquí no se va nadie: después del lip sync, cada una dará su punto MVQ."]],
       () => `<p class="eyebrow">Las decisiones del jurado</p><div class="verdict">${grp(["TOP2"], "🏆 Top 2: lip sync por la victoria", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE", "LOW"], "🙂 A salvo", "high")}</div>`);
-    return watch(s, "panel", () => AW
+    // Lalaparuza: cómo ha quedado el torneo y, sin críticas, el último duelo
+    const ud = ultimoDuelo(s) && btm.length === 2;
+    return watch(s, "panel", () => ud
+      ? [["host", "Reinas, el torneo ha terminado."], ["@lala", ""], ["host", `${names(s, of("WIN"))}, ¡enhorabuena, el reto es tuyo!`], ...(s.paseEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡tienes el pase directo a la gran final!`] as [string, string]] : []), ...(s.finalistaEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡eres la primera finalista de la temporada!`] as [string, string]] : []), ["host", `${names(s, btm)}: habéis perdido todos vuestros duelos. Queda el último... y la que pierda se va a casa.`]]
+      : AW
       ? [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, [...of("TOP2"), ...of("BTOP")])}: sois las dos mejores de la semana. ¡Os jugáis la Legendary Legend Star en un lip sync!`], ...(of("BTOP").length ? [["host", `${names(s, of("BTOP"))}, estás bloqueada: esta semana no hay estrella para ti.`] as [string, string]] : []), ["host", "El resto, estáis a salvo. Aquí no se va nadie."]]
       : AS(s)
       ? [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, of("TOP2"))}: sois las dos mejores de la semana. ¡Os vais a jugar el poder en un lip sync!`], ["host", `${names(s, of("BTM2"))}: lo siento, estáis en el bottom. Una de vosotras se irá a casa.`]]
       : [["host", "Reinas, he tomado algunas decisiones."], ["host", of("WIN").length > 1 ? `${names(s, of("WIN"))}... ¡las dos habéis ganado el reto! Doble victoria esta semana.` : `${names(s, of("WIN"))}, ¡enhorabuena, has ganado el reto!`], ...(s.paseEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡tienes el pase directo a la gran final!`] as [string, string]] : []), ...(s.finalistaEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡eres la primera finalista de la temporada!`] as [string, string]] : []), ["host", triple ? (s.fmt === "moneda" ? `${names(s, btm)}: sois el bottom de tres... y esta es la temporada de la moneda.` : `${names(s, btm)}: vais al lip sync a tres bandas. Se salva una y se van dos.`) : `${names(s, btm)}: es la hora de que hagáis el lip sync for your life.`]],
-    () => `<p class="eyebrow">Las decisiones del jurado</p>${s.gcrit?.length ? `<p class="gold">🏆 Grupo ganador: <b>${esc(s.gcrit[0].name)}</b></p>` : ""}<div class="verdict">${AS(s) || AW ? grp(["TOP2", "BTOP"], AW ? `${LL} Top 2: lip sync por la estrella` : "💄 Top 2: lip sync por el poder", "win") : grp(["WIN"], "👑 Ganadora del reto", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE"], "🙂 A salvo", "high")}${grp(["LOW"], "😬 A salvo... por los pelos", "low")}${grp(["BTM2", "BTM3"], AS(s) ? "💔 Bottom: una se irá con el pintalabios" : triple ? (s.fmt === "moneda" ? "🪙 Bottom de tres: decide la moneda" : "💔 Lip sync a tres bandas") : "💔 Bottom: lip sync for your life", "btm")}</div>${block ? `<p class="muted">🚫 ${esc(keyName(s, block.id))} estaba bloqueada esta semana.</p>` : ""}${starsTable(s)}`);
+    () => `<p class="eyebrow">${ud ? "🏆 Lalaparuza · el torneo ha terminado" : "Las decisiones del jurado"}</p>${s.gcrit?.length ? `<p class="gold">🏆 Grupo ganador: <b>${esc(s.gcrit[0].name)}</b></p>` : ""}<div class="verdict">${AS(s) || AW ? grp(["TOP2", "BTOP"], AW ? `${LL} Top 2: lip sync por la estrella` : "💄 Top 2: lip sync por el poder", "win") : grp(["WIN"], "👑 Ganadora del reto", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE"], "🙂 A salvo", "high")}${grp(["LOW"], "😬 A salvo... por los pelos", "low")}${grp(["BTM2", "BTM3"], AS(s) ? "💔 Bottom: una se irá con el pintalabios" : triple ? (s.fmt === "moneda" ? "🪙 Bottom de tres: decide la moneda" : "💔 Lip sync a tres bandas") : ud ? "💔 Último duelo: la que pierda se va a casa" : "💔 Bottom: lip sync for your life", "btm")}</div>${block ? `<p class="muted">🚫 ${esc(keyName(s, block.id))} estaba bloqueada esta semana.</p>` : ""}${starsTable(s)}`);
   }
   if (s.phase === "reencuentro") return reencuentro(s);
   if (s.phase === "finalistas") return finalistas(s);
@@ -1361,14 +1366,14 @@ function lzBracket(s: RoomState) {
   const rounds = L.rounds.map((ms, r) => `<div class="lz-round ${r === L.round && !L.done ? "now" : ""}"><b class="lz-rn">${lzName(s, r)}</b>${ms.map((m: LzMatch) => `<div class="lz-duel">${f(m.a, m.w ? (m.w === m.a ? "win" : "lose") : "")}<em>vs</em>${f(m.b, m.w ? (m.w === m.b ? "win" : "lose") : "")}</div>`).join("")}${r === L.round && L.bye && !L.done ? `<div class="lz-duel bye">${f(L.bye)}<em>descansa</em></div>` : ""}</div>`).join("");
   const savedK = Object.keys(L.saved).sort((a, b) => L.saved[a] - L.saved[b]);
   const danger = L.done ? L.bottom || [] : L.pool.filter((k) => !L.saved[k]);
-  return `<div class="lz-rounds">${rounds}</div>${savedK.length ? `<div class="lz-pool safe"><b>💺 A salvo en el camerino</b>${savedK.map((k) => f(k)).join("")}</div>` : ""}<div class="lz-pool danger"><b>${L.done ? "💔 Al lip sync de eliminación" : "🔥 Siguen en peligro"}</b>${danger.map((k) => f(k)).join("")}</div>`;
+  return `<div class="lz-rounds">${rounds}</div>${savedK.length ? `<div class="lz-pool safe"><b>💺 A salvo en el camerino</b>${savedK.map((k) => f(k)).join("")}</div>` : ""}<div class="lz-pool danger"><b>${L.done ? (ultimoDuelo(s) ? "💔 Al último duelo" : "💔 En el bottom") : "🔥 Siguen en peligro"}</b>${danger.map((k) => f(k)).join("")}</div>`;
 }
 function lalaparuza(s: RoomState, myKey: string | null) {
   const L = s.lala!;
   const pairs = s.pairs || [];
   const mine = myKey ? pairs.find((p) => p.a === myKey || p.b === myKey) : null;
   const rn = lzName(s, L.round);
-  const intro0 = L.round === 0 ? `<p class="muted">Sin taller: duelos de lip sync con todo el reparto. <b>La que gana su duelo se salva</b> y se va al camerino; las que pierden siguen luchando entre ellas. Las dos que pierdan todos sus duelos irán al lip sync de eliminación.</p>` : "";
+  const intro0 = L.round === 0 ? `<p class="muted">Sin taller: duelos de lip sync con todo el reparto. <b>La que gana su duelo se salva</b> y se va al camerino; las que pierden siguen luchando entre ellas. ${lalaElimina(s.fmt) ? "Las dos que lo pierdan todo se la juegan en el último duelo: <b>la que pierda se va a casa</b>." : "Las dos que pierdan todos sus duelos quedan en el bottom."}</p>` : "";
   // Antes de cada ronda: cómo va y los cruces de esta ronda
   if (L.show) {
     return info(`<p class="eyebrow">🏆 Lalaparuza</p><h3>Ahora: ${esc(rn)}</h3>${intro0}<div class="lz-next">${pairs.map((p) => `<span class="${p.a === myKey || p.b === myKey ? "me" : ""}">${esc(keyName(s, p.a))} <b>vs</b> ${esc(keyName(s, p.b))}</span>`).join("")}</div>${mine ? `<p class="twist-note">Te toca: si ganas, te salvas.</p>` : myKey && L.saved[myKey] ? `<p class="twist-note">💺 Estás a salvo en el camerino.</p>` : ""}${lzBracket(s)}`);

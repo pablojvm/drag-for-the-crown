@@ -78,14 +78,18 @@ describe("motor del servidor (solo núcleo)", () => {
     expect(e.retos().length).toBeGreaterThan(3);
     expect(e.categorias().length).toBeGreaterThan(3);
   });
-  it("la temporada abre con el talent show y no lo repite; están el talk show y el branding", () => {
+  it("la temporada abre con el talent show unas 6 de cada 10 veces (si no, con costura) y no repite el primer reto; están el talk show y el branding", () => {
     const tipos = e.retos().map((r) => r.tipo);
     expect(tipos).toEqual(expect.arrayContaining(["talento", "talkshow", "branding"]));
-    for (let k = 0; k < 20; k++) {
-      const plan = makePlan(14, e);
-      expect(plan[0].tipo).toBe("talento");
-      expect(plan.filter((p) => p.tipo === "talento")).toHaveLength(1);
+    let abre = 0;
+    for (let k = 0; k < 1000; k++) {
+      const plan = makePlan(tipos.length - 1, e);
+      expect(["talento", "diseno"]).toContain(plan[0].tipo);
+      expect(plan.filter((p) => p.tipo === plan[0].tipo)).toHaveLength(1);
+      if (plan[0].tipo === "talento") abre++; else expect(plan.some((p) => p.tipo === "talento")).toBe(false);
     }
+    expect(abre).toBeGreaterThan(530);
+    expect(abre).toBeLessThan(670);
     for (let k = 0; k < 20; k++) expect(e.rivalScore("pupi", "talento")).toBeGreaterThan(0);
   });
   it("limpia lo que manda el cliente", () => {

@@ -5,11 +5,12 @@ import { ppe } from "../core/track";
 import { nivelNota } from "../core/dado";
 import { lookRival } from "../core/reinas";
 import { familiaPasarela } from "../core/temas";
+import { TALENTO_ABRE } from "../core/temporada";
 import { bottomSize, weekLabels, allCritiqued } from "../core/week";
 import { BANDAS, COLORES_GRUPO, grupoCritica, NOMBRE_JURADO } from "../core/criticas";
 import { opinionNota, opinionDe, anclaDe, desacuerdo, recordar, retomar, discusion, consejoDe, bonoSim, aQuienContestar, ORDEN_OP, type JuezId, type Opinion, type MemJueces, type Replica } from "../core/jueces";
 import { allWinnersCut, allWinnersBottom } from "../core/finales";
-import { lalaStart, lalaPending, lalaResolve, lalaScoreDe, type Lala } from "../core/lala";
+import { lalaStart, lalaPending, lalaResolve, lalaScoreDe, lalaElimina, type Lala } from "../core/lala";
 import { rescueFromBottom, coinResult, lipstickKind, addHalfHearts } from "../core/dinamicas";
 import { clasificacion, formarAlianzas, notaEnPareja, rompe, puntos, eligeMvq, votanMvq, BRACKET_NOMBRES, BRACKET_SEMANAS, BRACKETS_FINAL, nombrePareja, etiquetasParejas, coronaPareja, type Mvq } from "../core/alianzas";
 
@@ -119,7 +120,7 @@ export interface Decision { top: string[]; options: string[]; picks: Record<stri
 export interface Reveal { ep: number; by: string; go: string; went: string }
 export interface LzMatch { a: string | null; b: string | null; w?: string; slot?: number }
 /** Lalaparuza: sin taller ni pasarela, eliminatorias de lip sync con todo el reparto (como en el modo historia). */
-export const LALA: Reto = { tipo: "lalaparuza", titulo: "Lalaparuza: el torneo de lip syncs", desc: "Sin taller: duelos de lip sync con todo el reparto. La que gana su duelo se salva y se va al camerino; las que pierden siguen luchando entre ellas. Las dos que pierdan todos sus duelos van al lip sync de eliminación.", noRunway: true };
+export const LALA: Reto = { tipo: "lalaparuza", titulo: "Lalaparuza: el torneo de lip syncs", desc: "Sin taller: duelos de lip sync con todo el reparto. La que gana su duelo se salva y se va al camerino; las que pierden siguen luchando entre ellas. Las dos que lo pierdan todo se la juegan en el último duelo.", noRunway: true };
 export interface Reto { tipo: string; titulo: string; desc: string; noRunway: boolean; cat?: { n: string; d: string }; /** Reto por grupos: de cuántas (2 = parejas). */ groups?: number }
 export interface MiniDef { id: string; titulo: string; desc: string }
 /** Drag de un perfil en la partida personalizada (la de una jugadora o la de una amiga de rival). */
@@ -376,18 +377,19 @@ export function startSeason(s: RoomState, cast: string[], now: number, e: Engine
   if (s.fmt === "suerte") { const all = aliveKeys(base); base.luck = all[Math.floor(e.rnd() * all.length)]; }
   return base;
 }
-/** El reto que abre la temporada. */
-const TALENTO = "talento";
+/** Los retos que pueden abrir la temporada: el talent show o, si no toca, uno de costura. */
+const TALENTO = "talento", ESTRENO = "diseno";
 /** Reparto de retos (sin repetir hasta agotarlos) y una pasarela distinta para cada uno que la tenga. */
 export function makePlan(n: number, e: Pick<Engine, "retos" | "categorias" | "rnd">): PlanEp[] {
-  // El talent show abre la temporada (como en el programa) y no se repite
-  const abre = e.retos().find((r) => r.tipo === TALENTO);
+  // Muchas temporadas abren con el talent show (y no se repite); las demás, con un reto de look hecho en el taller
+  const conTalento = e.rnd() < TALENTO_ABRE;
+  const abre = e.retos().find((r) => r.tipo === (conTalento ? TALENTO : ESTRENO));
   const resto = e.retos().filter((r) => r.tipo !== TALENTO);
   const all = resto.length ? resto : e.retos();
   const cats = e.categorias().slice();
   const out: PlanEp[] = [];
   const fams = new Set<string>();
-  let pool: typeof all = [];
+  let pool = all.filter((r) => r.tipo !== abre?.tipo); // el que abre no se repite hasta que salgan todos
   for (let i = 0; i < n; i++) {
     if (!pool.length) pool = all.slice();
     const r = i === 0 && abre ? abre : pool.splice(Math.floor(e.rnd() * pool.length), 1)[0];
@@ -661,6 +663,8 @@ function pairPick(s: RoomState, by: string, pick: string, now: number, auto = fa
   return { ...s, rp: { ...s.rp, pairs }, draft: { ...d, pick, done: true }, deadline: now + VER_SORTEO, v: s.v + 1 };
 }
 
+/** Semana de la Lalaparuza en la que el último duelo del torneo ya elimina (#44). */
+export const ultimoDuelo = (s: Pick<RoomState, "reto" | "lala" | "fmt" | "finalRun">) => !s.finalRun && s.reto?.tipo === LALA.tipo && !!s.lala?.done && lalaElimina(s.fmt);
 /** Notas, etiquetas y críticas de la semana. */
 export function scoreWeek(s: RoomState, e: Engine): RoomState {
   const tipo = s.reto!.tipo;
@@ -1152,7 +1156,7 @@ function resolveTriple(s: RoomState, e: Engine): string {
 /** Siembra de la final por PPE (1 contra 4, 2 contra 3). */
 // ------------------------------ Lalaparuza ------------------------------
 // Como en el programa (src/core/lala.ts): la que gana su duelo se salva; las que pierden siguen luchando entre ellas
-// y las dos que lo pierden todo son el bottom (van al lip sync de eliminación de siempre). Cruces por la temporada (PPE).
+// y las dos que lo pierden todo se la juegan en el último duelo: la que pierde se va, sin críticas ni Untucked. Cruces por la temporada (PPE).
 function lzStart(s: RoomState, now: number, e: Engine): RoomState {
   const ranked = aliveKeys(s).sort((a, b) => ppeOf(s, b) - ppeOf(s, a) || winsOf(s, b) - winsOf(s, a) || e.rnd() - 0.5);
   return lzRound({ ...s, lala: { ...lalaStart(ranked), ls: {} } }, now);
@@ -1190,7 +1194,7 @@ function lzNext(s: RoomState, now: number, e: Engine): RoomState {
   });
   const best = Object.keys(score).sort((a, b) => score[b] - score[a]);
   t = { ...t, lala: { ...t.lala!, done: true, score, champ: best[0], top2: best.slice(0, 2) } };
-  // Sin pasarela: directas a las críticas
+  // Sin pasarela: directas al veredicto y al último duelo (o a las críticas, si ese no es el que elimina)
   return advanceRaw({ ...t, phase: "pasarela", finalStage: undefined, pairs: undefined }, now, e);
 }
 // ------------------------------ Gran final de All Winners ------------------------------
@@ -1552,6 +1556,7 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
         const topK = pase ? [pase, best] : (scored.rows || []).slice(0, 2).map((r) => r.key);
         scored = { ...scored, rows: (scored.rows || []).map((r) => ({ ...r, label: topK.includes(r.key) ? "TOP2" : "3ª" })) };
       }
+      if (ultimoDuelo(s)) return at("veredicto", D.veredicto, { ...scored, crit: [], gcrit: undefined, track: writeTrack(scored, scored.rows || []) });
       // Que dé tiempo a escuchar las críticas de todas
       const secs = D.resultados > 0 ? Math.max(D.resultados, 8 + (scored.crit || []).length * POR_CRITICA) + (s.ia ? 25 : 0) : 0; // con IA, los jueces tardan un poco en escribir
       return { ...scored, phase: "resultados", deadline: limite(now, secs), v: s.v + 1 };

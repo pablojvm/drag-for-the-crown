@@ -12,7 +12,7 @@
 // Pon true en foto/retrato/audio cuando hayas añadido el archivo. Mientras
 // tanto, la reina aparece con una silueta provisional.
 
-export interface Temporada { franchise: string; id: string; name: string; year: number; cast: string[]; enEmision?: boolean }
+export interface Temporada { franchise: string; id: string; name: string; year: number; cast: string[]; enEmision?: boolean; /** Reinas que comparten puesto (cayeron a la vez) */ empate?: string[][] }
 export interface FichaReina { name: string; foto: boolean; retrato: boolean; audio: boolean; frase: string; sprite?: string; portrait?: string }
 
 export const TEMPORADAS_ES: Temporada[] = [
@@ -120,7 +120,7 @@ export const TEMPORADAS_ES: Temporada[] = [
     "id": "es6",
     "name": "Temporada 6",
     "year": 2026,
-    // Orden de expulsión; Kim Miller y Buba Anorex, 3ª y 4ª; Alma Desoul, finalista; gana Sorny
+    // Orden de expulsión; Kim Miller y Buba Anorex comparten el 3º/4º; Alma Desoul, finalista; gana Sorny
     "cast": [
       "alex-marteen",
       "joan-chevalier",
@@ -134,7 +134,8 @@ export const TEMPORADAS_ES: Temporada[] = [
       "buba-anorex",
       "alma-desoul",
       "sorny"
-    ]
+    ],
+    "empate": [["kim-miller", "buba-anorex"]]
   },
   {
     "franchise": "esas",

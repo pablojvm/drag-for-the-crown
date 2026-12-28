@@ -1,4 +1,4 @@
-// Los retos del multijugador, uno a uno: la temporada abre con el talent show y cada reto de la sala se puede jugar
+// Los retos del multijugador, uno a uno: la temporada abre con el talent show (6 de cada 10) o con diseño, sin repetirlo, y cada reto de la sala se puede jugar
 // de principio a fin con la interfaz de siempre (sin servidor: BroadcastChannel).
 //   npm run build && npm run preview   (en otra terminal)
 //   node tools/e2e-mp-retos.mjs [http://localhost:4173/]
@@ -31,7 +31,7 @@ await p.waitForTimeout(800);
 await p.evaluate(() => window.__mpRoom.start());
 await p.waitForTimeout(1500);
 const st = await p.evaluate(() => ({ plan: (window.__mpRoom.state.plan || []).map((x) => x.tipo), retos: window.Story.mp.retos().map((r) => r.tipo) }));
-const abre = st.plan[0] === "talento" && st.plan.filter((t) => t === "talento").length === 1;
+const abre = ["talento", "diseno"].includes(st.plan[0]) && st.plan.filter((t) => t === st.plan[0]).length === 1;
 // Cada reto, jugado con clics hasta que devuelve la nota
 const notas = {};
 for (const tipo of SOLO) {
@@ -55,6 +55,6 @@ for (const tipo of SOLO) {
 }
 await browser.close();
 const faltan = ["talento", "talkshow", "branding"].filter((t) => !st.retos.includes(t));
-console.log(`Retos de la sala: ${st.retos.length} · abre con talent show: ${abre ? "sí" : "no"} (plan: ${st.plan.join(", ")}) · notas: ${SOLO.map((t) => `${t} ${notas[t] ?? "sin acabar"}`).join(", ")} · errores: ${errors.length}`);
+console.log(`Retos de la sala: ${st.retos.length} · estreno correcto: ${abre ? "sí" : "no"} (plan: ${st.plan.join(", ")}) · notas: ${SOLO.map((t) => `${t} ${notas[t] ?? "sin acabar"}`).join(", ")} · errores: ${errors.length}`);
 errors.forEach((e) => console.log("  ✖ " + e));
 process.exit(abre && !faltan.length && SOLO.every((t) => typeof notas[t] === "number") && !errors.length ? 0 : 1);

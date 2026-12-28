@@ -540,7 +540,7 @@
     runSteps(el, { title: "La repesca: makeover de familia drag", icon: "💄", steps, finish: (st, base) => base + (A("maquillaje") - 5) * 1.2 + (A("moda") - 5) * 0.8 }, (sc) => { if (sc >= 85) growAttr("maquillaje"); done(sc); });
   }
   // Lalaparuza, como en el programa (src/core/lala.ts): la que gana su duelo se salva y se va al camerino;
-  // las que pierden siguen luchando entre ellas. Las dos últimas son el bottom y van al lip sync de eliminación.
+  // las que pierden siguen luchando entre ellas. Las dos últimas se juegan la permanencia en el último duelo.
   function mxLalaparuza(el, done) {
     const SONGS = [["balada", "🎹 Balada emocional", "carisma"], ["pop", "🎵 Pop up-tempo", "lipsync"], ["dance", "🔊 Dance / urbano", "baile"]];
     const profile = (q) => { const a = attrsOf(q); return a.carisma > Math.max(a.baile, a.lipsync) ? "balada" : a.baile > a.lipsync + 1 ? "dance" : "pop"; };
@@ -562,7 +562,7 @@
       return L.rounds.map((ms, r) => `<div class="lz-round ${r === L.round && !L.done ? "now" : ""}"><b class="lz-rn">Ronda ${r + 1}</b>${ms.map((m) => `<div class="lz-duel">${face(m.a, m.w ? (m.w === m.a ? "win" : "lose") : "")}<em>vs</em>${face(m.b, m.w ? (m.w === m.b ? "win" : "lose") : "")}</div>`).join("")}${r === L.round && L.bye && !L.done ? `<div class="lz-duel bye">${face(L.bye)}<em>descansa</em></div>` : ""}</div>`).join("");
     }
     const savedHTML = () => { const ks = Object.keys(L.saved).sort((a, b) => L.saved[a] - L.saved[b]); return ks.length ? `<div class="lz-pool safe"><b>💺 A salvo en el camerino</b>${ks.map((k) => face(k)).join("")}</div>` : ""; };
-    const dangerHTML = () => `<div class="lz-pool danger"><b>${L.done ? "💔 Al lip sync de eliminación" : "🔥 Siguen en peligro"}</b>${(L.done ? L.bottom : L.pool.filter((k) => !L.saved[k])).map((k) => face(k)).join("")}</div>`;
+    const dangerHTML = () => `<div class="lz-pool danger"><b>${L.done ? (lalaDirecta() ? "💔 Al último duelo" : "💔 En el bottom") : "🔥 Siguen en peligro"}</b>${(L.done ? L.bottom : L.pool.filter((k) => !L.saved[k])).map((k) => face(k)).join("")}</div>`;
     const nextMatch = () => LZ.lalaPending(L)[0] || null;
     function board(note = "") {
       const nx = nextMatch();
@@ -570,11 +570,11 @@
       el.innerHTML = `
         <div class="story-card lz-card">
           <p class="eyebrow">🏆 Lalaparuza · ${L.done ? "resultado" : `ronda ${L.round + 1}`}</p>
-          <h3>${L.done ? `${L.bottom.map((k) => esc(nm(byKey.get(k)))).join(" y ")}: al lip sync por quedaros` : nx ? `${esc(nm(byKey.get(nx.a)))} vs ${esc(nm(byKey.get(nx.b)))}` : ""}</h3>
+          <h3>${L.done ? `${L.bottom.map((k) => esc(nm(byKey.get(k)))).join(" y ")}: ${lalaDirecta() ? "último duelo. La que pierda se va a casa" : "habéis perdido todos vuestros duelos"}` : nx ? `${esc(nm(byKey.get(nx.a)))} vs ${esc(nm(byKey.get(nx.b)))}` : ""}</h3>
           ${note ? `<p class="twist-note">${note}</p>` : ""}
           <div class="lz-rounds">${roundsHTML()}</div>
           ${savedHTML()}${dangerHTML()}
-          <div class="row"><button class="btn btn-primary" id="lz-go">${L.done ? "Ver resultados" : mine ? "💃 Mi lip sync" : "Ver el duelo"}</button>${meSaved() && !L.done ? `<button class="btn btn-ghost" id="lz-skip">⏩ Resolver el resto</button>` : ""}</div>
+          <div class="row"><button class="btn btn-primary" id="lz-go">${L.done ? "Continuar" : mine ? "💃 Mi lip sync" : "Ver el duelo"}</button>${meSaved() && !L.done ? `<button class="btn btn-ghost" id="lz-skip">⏩ Resolver el resto</button>` : ""}</div>
         </div>`;
       el.querySelector("#lz-go").addEventListener("click", () => (L.done ? finish() : play(nx)));
       const sk = el.querySelector("#lz-skip");
@@ -613,7 +613,7 @@
       logEv(`Lalaparuza: ${L.bottom.map((k) => byKey.get(k).name).join(" y ")} pierden todos sus duelos${L.saved.me ? `; ${S.queen.name} se salva en la ronda ${L.saved.me}` : ""}`);
       done(score.me);
     }
-    board(`Sin taller: duelos de lip sync con todo el reparto, la mejor del ${mini.length >= field.length - 1 ? "minirreto" : "track record"} contra la peor. <b>La que gana su duelo se salva</b> y se va al camerino; las que pierden siguen luchando entre ellas. Las dos que pierdan todos sus duelos irán al lip sync de eliminación.`);
+    board(`Sin taller: duelos de lip sync con todo el reparto, la mejor del ${mini.length >= field.length - 1 ? "minirreto" : "track record"} contra la peor. <b>La que gana su duelo se salva</b> y se va al camerino; las que pierden siguen luchando entre ellas. ${lalaDirecta() ? "Las dos que lo pierdan todo se la juegan en el último duelo: <b>la que pierda se va a casa</b>." : "Las dos que pierdan todos sus duelos quedan en el bottom."}`);
   }
   // Solo para pruebas automatizadas: lanza un reto concreto
   const _test = (tipo, cb) => {
