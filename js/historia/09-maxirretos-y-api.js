@@ -1,6 +1,7 @@
   // ------------------------------ Maxi retos ------------------------------
   function mxSnatch(el, done) {
     if (IA.ready() && !mxSnatch.classic) return aiOrClassic(el, "Snatch Game", "🎭", () => liveSnatch(el, done), () => { mxSnatch.classic = true; mxSnatch(el, (sc) => { mxSnatch.classic = false; done(sc); }); });
+    if (!jgCalm()) return jgSnatch(el, done);
     const chars = shuffle(SNATCH_PERSONAJES).slice(0, 3);
     const qs = shuffle(SNATCH_PREGUNTAS).slice(0, 5);
     // En el plató cada rival es su personaje: se la nombra así, nunca por su nombre drag
@@ -128,6 +129,7 @@
   function mxRusical(el, done) {
     const tema = pick1(["la revista de los 70", "la movida madrileña", "una diva de la copla", "el destape", "las verbenas de agosto"]);
     if (IA.ready() && !mxRusical.classic) return aiOrClassic(el, "El Rusical", "🎭", () => liveRusical(el, done, (S.curTitulo || "").split(": ")[1] || tema), () => { mxRusical.classic = true; mxRusical(el, (sc) => { mxRusical.classic = false; done(sc); }); });
+    if (!jgCalm()) return jgRusical(el, done, tema);
     const MOODS = [["dramatica", "🎭 Dramática"], ["alegre", "🌈 Alegre"], ["agresiva", "🔥 Agresiva"]];
     const STANZAS = [
       ["«Me dejaste en la estación con la maleta y el corazón…»", "dramatica"],
@@ -179,6 +181,7 @@
 
   function mxGirlGroups(el, done) {
     if (IA.ready() && !mxGirlGroups.classic) return aiOrClassic(el, "Girl Groups", "🎤", () => liveGirlGroups(el, done), () => { mxGirlGroups.classic = true; mxGirlGroups(el, (sc) => { mxGirlGroups.classic = false; done(sc); }); });
+    if (!jgCalm()) return jgGirl(el, done);
     ensureTeam();
     const mate = pick1(S.team) || pick1(S.rivals);
     const named = S.gg && S.gg.ep === S.ep && S.gg.band;
@@ -239,6 +242,7 @@
     const partner = pick1(S.team) || pick1(S.rivals);
     const INT = [["sobre", "🎭 Sobreactuado"], ["drama", "😢 Dramático"], ["absurdo", "🤪 Absurdo"]];
     const beats = gk === "teletienda" ? [`«¡Llame ya! Solo hoy: ${S.weekProd}!»`, GENEROS.teletienda[1][1], GENEROS.teletienda[1][2]] : GENEROS[gk][1];
+    if (!jgCalm()) return jgActing(el, done, { nombre: genero[0], emo: genero[1], frases: beats, mate: partner });
     const steps = beats.map((b, n) => () => ({
       q: `🎬 Escena ${n + 1}: ${b}`,
       sub: `Es ${/^(telenovela|parodia)/.test(genero[0]) ? "una" : "un"} ${genero[0]}. ¿Con qué intención lo dices?`,
@@ -256,6 +260,7 @@
 
   function mxRoast(el, done) {
     if (IA.ready() && !mxRoast.classic) return aiOrClassic(el, "El Roast", "🔥", () => liveRoast(el, done), () => { mxRoast.classic = true; mxRoast(el, (sc) => { mxRoast.classic = false; done(sc); }); });
+    if (!jgCalm()) return jgRoast(el, done);
     const T = { jurado: { t: "⚖️ Al jurado", d: "Alto riesgo, alta recompensa", diff: 62, cap: 100 }, comp: { t: "👯 A las compañeras", d: "Crea drama", diff: 55, cap: 96 }, auto: { t: "🪞 A ti misma", d: "Autohumor: seguro, con techo", diff: 42, cap: 82 } };
     const bank = shuffle([...ROAST, ...COMEDIA]).slice(0, 4);
     const steps = [
@@ -318,7 +323,9 @@
         ],
       }),
     ];
-    runSteps(el, { title: `Makeover: ${model.n}`, icon: "💄", steps, finish: (st, base) => base + (A("maquillaje") - 5) * 1.2 + (A("moda") - 5) * 0.8 }, (sc) => { S.lastLook = { cat: "makeover: el look de familia", best: "el look de familia", worst: "el look de familia" }; done(sc); });
+    const finMk = (sc) => { S.lastLook = { cat: "makeover: el look de familia", best: "el look de familia", worst: "el look de familia" }; done(sc); };
+    if (!jgCalm()) return jgMakeover(el, { n: model.n, comfort: model.comfort, ropa: steps[1]() }, finMk);
+    runSteps(el, { title: `Makeover: ${model.n}`, icon: "💄", steps, finish: (st, base) => base + (A("maquillaje") - 5) * 1.2 + (A("moda") - 5) * 0.8 }, finMk);
   }
 
   function mxImpro(el, done) {
@@ -330,6 +337,7 @@
       teletienda: ["El producto se rompe en directo.", "Entra una llamada en directo de una clienta muy enfadada."],
     };
     const prodC = nextProducto();
+    if (!jgCalm()) return jgImpro(el, done, prodC);
     const evFor = (s) => { if (!s.evs) { s.evs = shuffle([...(POR_SEC[s.sec] || []), ...COMUNES]).slice(0, 4); if (s.sec === "teletienda") logEv(`Teletienda: ${S.queen.name} vende ${prodC}`); } return s.evs; };
     const steps = [
       () => ({
@@ -381,6 +389,7 @@
         ],
       }),
     ];
+    if (!jgCalm()) return jgMarca(el, "Publicidad: el anuncio falso", "📺", steps.slice(0, 2), (st) => ({ perfume: "💎", aparato: "🔌", bebida: "🍹" })[st.prod] || "💎", ["interpretacion", "carisma"], (sc) => done(sc));
     runSteps(el, { title: "Publicidad: el anuncio falso", icon: "📺", steps }, (sc) => done(sc));
   }
 
@@ -389,6 +398,7 @@
   // tú bailas los tuyos y el resto se resuelve en el escenario. La clasificación sale del cuadro.
   // ------------------------- Talk show: tu propio programa -------------------------
   function mxTalkshow(el, done) {
+    if (!jgCalm()) return jgTalkshow(el, done);
     const F = {
       noche: { t: "🌙 Late night con banda en directo", d: "Comedia: chistes y ritmo", attr: "comedia" },
       tarde: { t: "☕ Magacín de tarde con sofá", d: "Carisma: cercanía con la invitada", attr: "carisma" },
@@ -454,14 +464,16 @@
     // Mismos pasos que el motor nuevo; los mensajes llevan salto de línea en HTML
     const br = (r) => (r && r.msg ? { ...r, msg: r.msg.replace(/\n/g, "<br>") } : r);
     const steps = M.steps.map((f) => (st) => { const x = f(st); return x && { ...x, opts: x.opts.map((o) => ({ ...o, go: (s) => br(o.go(s)) })) }; });
-    runSteps(el, { title: "Talent show", icon: "🌟", steps, finish: M.finish }, (sc, st) => {
+    const finT = (sc, st) => {
       const t = DFTC.talentoPorClave((st && st.tal) || DFTC.talentoDe(attrsOf(S.queen)).k);
       S.talento = { ep: S.ep, k: t.k };
       logEv(`En el talent show, ${S.queen.name} hace ${t.t.replace(/^\S+\s/, "").toLowerCase()}`);
       S.rivals.slice(0, 4).forEach((q) => logEv(`${q.name} enseña: ${DFTC.talentoDe(attrsOf(q)).t.replace(/^\S+\s/, "").toLowerCase()}`));
       if (sc >= 85) growAttr(t.attrs[0]);
       done(sc);
-    });
+    };
+    if (!jgCalm()) return jgTalento(el, finT);
+    runSteps(el, { title: "Talent show", icon: "🌟", steps, finish: M.finish }, finT);
   }
 
   // ------------------------- Branding: tu propia marca -------------------------
@@ -502,7 +514,9 @@
         ],
       }),
     ];
-    runSteps(el, { title: "Branding: tu propia marca", icon: "🛍️", steps, finish: (st, base) => base + (A(P[st.prod || "pintalabios"].attr) - 5) * 1.5 }, (sc, st) => { if (sc >= 85) growAttr(P[(st && st.prod) || "pintalabios"].attr); done(sc); });
+    const finB = (sc, st) => { if (sc >= 85) growAttr(P[(st && st.prod) || "pintalabios"].attr); done(sc); };
+    if (!jgCalm()) return jgMarca(el, "Branding: tu propia marca", "🛍️", steps.slice(0, 2), (st) => ({ pintalabios: "💄", perfume: "🌸", pelucas: "💇" })[st.prod] || "💄", ["carisma", "moda"], finB, (st) => (A(P[st.prod || "pintalabios"].attr) - 5) * 1.2);
+    runSteps(el, { title: "Branding: tu propia marca", icon: "🛍️", steps, finish: (st, base) => base + (A(P[st.prod || "pintalabios"].attr) - 5) * 1.5 }, finB);
   }
 
   function mkRepescaGame(el, done, P) {
@@ -537,6 +551,7 @@
         ],
       }),
     ];
+    if (!jgCalm()) return jgMakeover(el, { n: P.name, comfort: model.comfort, ropa: steps[1]() }, (sc) => { if (sc >= 85) growAttr("maquillaje"); done(sc); });
     runSteps(el, { title: "La repesca: makeover de familia drag", icon: "💄", steps, finish: (st, base) => base + (A("maquillaje") - 5) * 1.2 + (A("moda") - 5) * 0.8 }, (sc) => { if (sc >= 85) growAttr("maquillaje"); done(sc); });
   }
   // Lalaparuza, como en el programa (src/core/lala.ts): la que gana su duelo se salva y se va al camerino;
@@ -599,10 +614,11 @@
         finish: () => 0,
       }, (_, st) => {
         el.innerHTML = "";
-        runLipsync(el, rival, (won) => {
+        const duelo = !jgCalm() && !window.__dftcAwait ? (cb) => jgDuelo(el, rival, st.song, st.bonus || 0, cb) : (cb) => runLipsync(el, rival, cb, st.song, st.bonus || 0);
+        duelo((won) => {
           L = LZ.lalaResolve(L, m.a, m.b, won ? "me" : keyOf(rival));
           board(won ? `💃 ¡Ganas a ${esc(rival.name)}! Estás a salvo: al camerino.` : `💔 ${esc(rival.name)} te gana y se salva. Tú sigues en peligro: te toca otro duelo.`);
-        }, st.song, st.bonus || 0);
+        });
       });
     }
     function finish() {

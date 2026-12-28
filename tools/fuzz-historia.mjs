@@ -13,9 +13,11 @@ let bad = 0;
 for (const seed of SEEDS) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   await seeded(ctx, seed);
+  if (process.env.JUGAR) await ctx.addInitScript(() => { window.__jgCalma = false; window.__jgManual = true; });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  if (process.env.JUGAR) await page.exposeFunction("__retoJugado", (t) => console.log(`   se juega: ${t}`));
   const cons = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") { cons.push(m.text().slice(0, 200)); if (cons.length > 12) cons.shift(); } });
   await page.route(/supabase\.co|generativelanguage|groq\.com|openrouter|pollinations/, (r) => r.abort());
@@ -66,6 +68,8 @@ for (const seed of SEEDS) {
     await page.waitForTimeout(40);
     const st = await page.evaluate(() => {
       const q = (s) => document.querySelector(s);
+      // JUGAR=1: los maxirretos se juegan (sin tocar nada, con el reloj acelerado) en vez de ir en modo tranquilo
+      if (window.__jgManual && window.__jg && window.__jg.state === "play") { for (let i = 0; i < 400; i++) window.__jg.tic(1 / 60); return { sig: `jg ${window.__jg.g.t}` }; }
       const sig = (document.querySelector(".screen.active")?.id || "") + "|" + (document.querySelector(".screen.active")?.innerText || "").slice(0, 1500);
       if (q(".story-card.end #story-share")) return { end: true, sig };
       if (q("#story-skip")) { q("#story-skip").click(); return { sig }; }
