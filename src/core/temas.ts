@@ -60,8 +60,6 @@ export const TEMAS_PASARELA: readonly Tema[] = [
   {"id": "P05", "n": "Érase una vez… mi reveal", "tag": "Glamour", "d": "Llegas siendo una cosa y te vas siendo otra. Un look que se transforma en mitad de la pasarela y cuenta una historia: el antes y el después los eliges tú.", "kw": ["reveal"], "t": ["Look de gala", "Brilla, brilla"], "from": ["P05"], "rv": true},
 ];
 
-export const temaDe = (cat: string) => TEMAS_PASARELA.find((t) => t.n === cat) || null;
-
 /** Pasarelas que se parecen demasiado: en una temporada, solo una de cada familia. */
 export const FAMILIAS_PASARELA: Record<string, readonly string[]> = {
   rojo: ["Rojo pasión", "Pasión en Rojo", "Rojo", "Fuego"],

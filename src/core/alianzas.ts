@@ -23,16 +23,6 @@ export const BRACKETS_FINAL = 7;
 /** Diferencia de nota a partir de la cual una ha hundido a su pareja y se juzga por separado. */
 export const HUNDIDA = 15;
 
-/** Reparte en tres brackets (lo más iguales posible). La primera clave va siempre al primero. */
-export function repartirBrackets(keys: string[], rnd: () => number, primera?: string): string[][] {
-  const rest = keys.filter((k) => k !== primera).map((k) => [rnd(), k] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const all = primera ? [primera, ...rest] : rest;
-  const n = all.length, base = Math.floor(n / 3), extra = n % 3;
-  const out: string[][] = [];
-  let i = 0;
-  for (let g = 0; g < 3; g++) { const size = base + (g < extra ? 1 : 0); out.push(all.slice(i, i + size)); i += size; }
-  return out;
-}
 /** Puntos MVQ que ha recibido una reina en unas semanas. */
 export const mvqDe = (mvq: Mvq | undefined, k: string, eps: number[]) => eps.reduce((t, e) => t + Object.values((mvq || {})[e] || {}).filter((x) => x === k).length, 0);
 /** Puntos de una reina en unas semanas: los del jurado (su track record) y los votos MVQ de sus compañeras. */

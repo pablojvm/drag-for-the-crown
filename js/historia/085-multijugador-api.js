@@ -4,7 +4,6 @@
   // el lip sync, las notas, los diálogos y los textos del jurado. Mientras dura (S.mp) no se guarda la partida individual;
   // la IA solo se usa si la sala se creó con ella (S.mpIA).
   const MP_RETOS = ["talento", "snatch", "roast", "rusical", "actuacion", "diseno", "makeover", "impro", "equipos", "publicidad", "talkshow", "branding"];
-  const mpQ = (k) => (k === "me" ? S.queen : qById(k));
   const mpApi = {
     begin(queenId, seasonId, rivalIds, opts = {}) {
       runId++;

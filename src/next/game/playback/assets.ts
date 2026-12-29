@@ -2,7 +2,6 @@
 // Hoy cada reina tiene una sola imagen recortada (images/queens/<id>.png). Si un día hay más (otra cara u otra
 // peluca), basta con apuntarlas aquí y la escena las usa; mientras no estén, cada cara se imita con una pose.
 import type { Cara } from "../../../core/montaje";
-import { queenOf } from "../queens";
 
 /** Imágenes extra de cada cara, por reina. Ejemplo: "the-macarena": { grito: "images/queens/caras/the-macarena_grito.png" } */
 export const CARAS: Record<string, Partial<Record<Cara, string>>> = {};
@@ -28,4 +27,3 @@ export function loadPlayback(scene: { load: any; textures: any }, ids: string[])
   });
   JURADO.forEach((j) => add(j.key, j.src));
 }
-export const nombreDe = (id: string) => queenOf(id).name;

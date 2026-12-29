@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { parseMoments, parseVerdict, conceptScore, anaBonus, momentsPrompt, judgePrompt, MOMENT_DEFAULTS, REVEAL_OPT } from "../src/core/concepto";
 import { cleanLine, parseJSON } from "../src/core/guion";
-import { TEMAS_PASARELA, temaDe } from "../src/core/temas";
+import { TEMAS_PASARELA } from "../src/core/temas";
 import { TAGS } from "../src/core/runway";
 
 const id = <T,>(a: T[]) => a;
@@ -45,6 +45,5 @@ describe("pasarela con concepto (núcleo)", () => {
   it("temáticas con estilo válido y una de reveal", () => {
     expect(TEMAS_PASARELA.every((t) => (TAGS as readonly string[]).includes(t.tag))).toBe(true);
     expect(TEMAS_PASARELA.filter((t) => t.rv).map((t) => t.id).sort()).toEqual(["P05", "R08"]);
-    expect(temaDe("Sangre Azul")?.tag).toBe("Glamour");
   });
 });

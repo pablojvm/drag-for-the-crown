@@ -44,8 +44,6 @@ export function ask(msg: string, o: AskOpts = {}): Promise<boolean> {
     m.querySelector<HTMLElement>('[data-v="1"]')?.focus();
   });
 }
-/** Aviso con un solo botón. */
-export const notice = (msg: string, o: AskOpts = {}) => ask(msg, { ...o, cancel: null, ok: o.ok || "Vale" }).then(() => undefined);
 
 (window as any).DFTC_ASK = ask;
 

@@ -2357,7 +2357,6 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
   // Como el All Stars 10 y 11: tres brackets que compiten por separado (tres semanas cada uno). Nadie se va:
   // las dos ganadoras del reto se llevan 2 puntos y hacen lip sync por la victoria (+1 la que gana); las demás
   // dan su punto MVQ a una compañera. Al final del bracket pasan las de más puntos. Luego, las reglas de siempre.
-  const BR_NAMES = ["Rosa", "Naranja", "Morado"];
   const brQ = (k) => (k === "me" ? S.queen : qById(k));
   const brPts = (k, eps) => DFTC.alianzas.puntos(S.track[k], eps, S.br && S.br.mvq, k);
   // Lo que se aprecian dos reinas (tú cuentas con tu relación; entre ellas, si son del mismo grupo de amigas)
@@ -3036,26 +3035,6 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"..."}]}`,
       text: `Contra ${others.map((q) => esc(q.name)).join(" y ")}. Solo se queda una: las otras dos se van.${imm && imm !== S.queen && three.includes(imm) ? ` Ojo: ${esc(imm.name)} tiene la inmunidad.` : ""}`,
       curtain: "LIP SYNC A TRES BANDAS",
     }, (won) => finish(tripleVerdict(three, won)));
-  }
-  // Al final del episodio, por sorpresa, vuelve una de las eliminadas
-  function surpriseReturn(exclude, forced, then) {
-    S.flags.repesca = true;
-    const pool = S.out.filter((q) => !exclude.includes(q));
-    if (!pool.length) return then();
-    const back = forced && pool.includes(forced) ? forced : pool.slice().sort((a, b) => skillOf(b) + rnd(-12, 12) - skillOf(a))[0];
-    S.out = S.out.filter((q) => q !== back);
-    S.rivals.push(back);
-    logEv(`${back.name} vuelve a la competición con la Segunda Oportunidrag`);
-    header();
-    dialog(
-      [["host", "Un momento, reinas... que esto no ha terminado."], ["host", forced === back ? `${back.name}, tu pareja y tú habéis ganado las dos. Te has ganado tu SEGUNDA OPORTUNIDRAG... ¡y vuelves a la competición!` : "Las eliminadas se han batido en la SEGUNDA OPORTUNIDRAG. Y una de ellas... ¡vuelve a la competición!"], ...HISTORIA.regresoVuelve],
-      ctxWith(back),
-      then,
-      S.meOut || exclude.includes(S.queen) ? undefined : [
-        { txt: "¡Bienvenida de nuevo, {r1}!", rel: { r1: 1 }, reply: ["r1", "¡Gracias, reina! Esta vez voy a por todas."] },
-        { txt: "Pues ya somos una más para echar...", rel: { r1: -1 }, bonus: 80, reply: ["r1", "Tranquila, que empiezo por ti."] },
-      ],
-    );
   }
   // Tú eres la maestra de ceremonias: presentas el show, no compites y estás a salvo
   function mcEpisode() {

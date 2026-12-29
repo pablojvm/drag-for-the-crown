@@ -50,7 +50,6 @@ export function slotOf(id: string): Slot | null {
   for (const k of SLOTS) if ((ARMARIO[k] || []).some((x) => x.id === id)) return k;
   return null;
 }
-export const prendaById = (id: string) => SLOTS.map((k) => (ARMARIO[k] || []).find((x) => x.id === id)).find(Boolean) || null;
 export const priceOf = (it: Prenda) => PRICE[slotOf(it.id) || "acc"][statOf(it.id)[0]];
 export const prendaImg = (id: string) => `images/armario/${id}.webp`;
 
@@ -73,23 +72,6 @@ export function fitScore(k: Slot, it: Prenda, cat: string): number {
   return sc || 0.1;
 }
 export type Outfit = Partial<Record<Slot, string>>;
-/** Nota del estilismo (0 a 100): lo que encaja cada pieza (el look pesa el doble) y su impacto. Sin pieza, un básico prestado. */
-export function outfitScore(o: Outfit, cat: string): number {
-  const W: Record<Slot, number> = { look: 2, peluca: 1, zapatos: 0.6, acc: 0.8 };
-  let sum = 0, w = 0;
-  for (const k of SLOTS) {
-    const it = o[k] ? prendaById(o[k]!) : null;
-    const f = it ? fitScore(k, it, cat) : 0.3;
-    const imp = it ? statOf(it.id)[0] : 1;
-    sum += (f * 85 + imp * 3) * W[k];
-    w += W[k];
-  }
-  return Math.round(Math.min(100, sum / w));
-}
-/** Las prendas que más encajan con la temática (para la tienda), de cada hueco. */
-export function bestFor(k: Slot, cat: string, n = 6): Prenda[] {
-  return (ARMARIO[k] || []).filter((x) => k !== "look" || !x.rv).map((x) => [fitScore(k, x, cat), x] as const).sort((a, b) => b[0] - a[0] || priceOf(a[1]) - priceOf(b[1])).slice(0, n).map((x) => x[1]);
-}
 
 // ---------- Combinaciones: la historia de color del look ----------
 /** Colores que se reconocen en el nombre de una prenda (con sus variantes). */

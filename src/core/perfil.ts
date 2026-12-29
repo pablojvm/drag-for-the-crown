@@ -58,7 +58,6 @@ export function nombreDragValido(n: string): { ok: boolean; why?: string } {
 export const usuarioValido = (u: string) => /^[a-z0-9_.]{3,20}$/.test(u);
 /** El usuario sale del nombre de drag («Paca Garla» → paca_garla): es el mismo nombre, escrito para buscarlo. */
 export const usuarioDe = (n: string) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, "_").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
-export const limpiaUsuario = (u: string) => u.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
 
 /** Premio para tu amiga cuando juega de rival en tu temporada: por sus retos ganados y la corona. */
 export const PREMIO_WIN = 300;

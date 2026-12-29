@@ -43,7 +43,6 @@ export function sobresInfo(): { pendientes: number; falta: number } {
     return { pendientes: cola.length + (d.bienvenida ? 0 : 1) + (!gratisEnCola && !falta ? 1 : 0), falta };
   } catch { return { pendientes: 0, falta: 0 }; }
 }
-export const sobresPendientes = () => sobresInfo().pendientes;
 export function hasHistoria(): boolean {
   return !!historiaGuardada();
 }

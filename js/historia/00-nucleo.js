@@ -92,20 +92,12 @@ const Story = (() => {
       titulo: () => "Snatch Game",
       desc: "Elige un personaje e interprétalo en el plató. Cada respuesta tiene que sonar a TU personaje, y rápido: el público premia el ritmo.",
       ctrl: "Clic o teclas 1, 2 y 3",
-      run: runSnatchGame,
     },
-  };
-  RETOS.diseno = {
-    titulo: () => "Reto de diseño: materiales inesperados",
-    desc: "Recoge lentejuelas, telas, plumas y cristales para tu look. ¡Esquiva las tijeras rotas y la cinta aislante!",
-    ctrl: "Flechas ← → o A/D, arrastra el ratón o toca los lados",
-    run: runDiseno,
   };
   RETOS.rusical = {
     titulo: () => "El Rusical",
     desc: "Canta y baila a ritmo: pulsa cada nota justo cuando llegue a la línea.",
     ctrl: "Teclas D F J K (o flechas ← ↓ ↑ →) o toca los carriles",
-    run: runRusical,
   };
   RETOS.maquillaje = {
     titulo: () => "Reto de maquillaje: copia el look",
@@ -123,38 +115,12 @@ const Story = (() => {
     titulo: () => "Reto por equipos: girl groups",
     desc: "Formáis dos equipos. Elige tu papel en el grupo y dalo todo en la actuación: si tu equipo gana, sumas un extra.",
     ctrl: "Eliges papel y luego pulsas las notas (D F J K o toca los carriles)",
-    run: runEquipos,
   };
   RETOS.comedia = {
     titulo: () => "Stand-up: el monólogo",
     desc: "Sube al escenario y elige el remate más gracioso para cada parte de tu monólogo. Rápido, que el público no espera.",
     ctrl: "Clic o teclas 1, 2 y 3",
     run: (el, done) => runSnatch(el, done, COMEDIA, "🎙️ Tu monólogo", "Chiste"),
-  };
-  RETOS.roast = {
-    titulo: () => "El roast de Supremme",
-    desc: "Toca asar a las juezas y a tus compañeras. Elige el remate más afilado sin pasarte de la raya.",
-    ctrl: "Clic o teclas 1, 2 y 3",
-    run: (el, done) => runSnatch(el, done, ROAST, "🔥 El roast", "Remate"),
-  };
-  RETOS.actuacion = {
-    titulo: () => "Reto de actuación por equipos: la película",
-    desc: "Rodáis una película por equipos. Memoriza cada frase del guion y elige la palabra que falta cuando llegue tu toma.",
-    ctrl: "Clic o teclas 1, 2 y 3",
-    team: true,
-    run: (el, done) => runGuion(el, done),
-  };
-  RETOS.ball = {
-    titulo: () => "El Ball: tres looks, tres categorías",
-    desc: "Desfila tres looks seguidos. Cada categoría tiene tres poses: clávalas en la zona dorada.",
-    ctrl: "Espacio, clic o toca el botón ¡POSE!",
-    run: (el, done) => runBall(el, done),
-  };
-  RETOS.makeover = {
-    titulo: () => "El makeover: parecidas de familia",
-    desc: "Transforma a tu pareja en tu hermana drag. Encuentra las parejas de accesorios a juego antes de que acabe el tiempo.",
-    ctrl: "Clic o toca las cartas",
-    run: (el, done) => runMemoria(el, done),
   };
   RETOS.fotos = {
     titulo: () => "Sesión de fotos",
@@ -180,10 +146,6 @@ const Story = (() => {
     noRunway: true,
     run: (el, done) => mxMakeover(el, done),
   };
-  const MATERIALES_RAROS = {
-    good: [["🥔", 12], ["🧸", 10], ["🪴", 10], ["🔩", 14], ["🎈", 10], ["📰", 8], ["🧽", 10]],
-    bad: [["✂️", -15], ["🩹", -10], ["💧", -8]],
-  };
   // Catálogo del reto semanal (como en el programa)
   RETOS.snatch.titulo = () => "Snatch Game";
   RETOS.snatch.desc = "La prueba reina de la temporada. Imita a una celebridad y responde con humor e improvisación a las preguntas de Supremme. Cada respuesta tiene que sonar a TU personaje.";
@@ -191,19 +153,16 @@ const Story = (() => {
     titulo: () => pick1(["El Roast: el rapapolvos a Supremme", "El Roast: rapapolvos al jurado", "El Roast: homenaje con cuchillo"]),
     desc: "Monólogo de comedia afilado. Elige el remate más punzante (sin pasarte de la raya) para Supremme, el jurado y tus compañeras.",
     ctrl: "Clic o teclas 1, 2 y 3",
-    run: (el, done) => runSnatch(el, done, [...ROAST, ...COMEDIA], "🔥 El rapapolvos", "Remate", 6),
   };
   RETOS.ball = {
     titulo: () => "El Ball: el baile de trajes",
     desc: "Tres conceptos, tres looks. Dos los traes de casa y los desfilas; el tercero lo coses desde cero en el taller con materiales imposibles. Después, como siempre, la pasarela de la semana.",
     ctrl: "Pasarela: Espacio o ¡POSE! · Taller: flechas o arrastra",
-    run: (el, done) => runBall(el, done),
   };
   RETOS.diseno = {
     titulo: () => pick1(["Reto de materiales poco convencionales", "Reto de reciclaje: alta costura con lo que hay", "Reto de diseño: la caja sorpresa"]),
     desc: "Nada de tela: bolsas de patatas, juguetes, macetas, tornillos... Recoge lo que te sirva para un look de alta costura y esquiva las tijeras rotas y las goteras.",
     ctrl: "Flechas ← → o A/D, arrastra el ratón o toca los lados",
-    run: (el, done) => runDiseno(el, done, MATERIALES_RAROS, 25),
   };
   RETOS.rusical.titulo = () => pick1(["El Rusical: homenaje a la revista", "El Rusical: la movida", "El Rusical: una diva de la copla"]);
   RETOS.rusical.desc = "Un musical paródico completo. Canta (o haz playback) y baila a ritmo: pulsa cada nota justo cuando llegue a la línea.";
@@ -212,7 +171,6 @@ const Story = (() => {
     desc: "Grabáis una parodia por equipos. Memoriza el guion, clava tu frase en cada toma y exagera: aquí se premia lo camp.",
     ctrl: "Clic o teclas 1, 2 y 3",
     team: true,
-    run: (el, done) => runGuion(el, done),
   };
   RETOS.equipos.titulo = () => "Girl Groups: el himno de la temporada";
   RETOS.equipos.desc = "Por bandas: escribís vuestra estrofa, grabáis en el estudio, aprendéis la coreografía y lo presentáis en directo. Elige tu papel y dalo todo.";
@@ -220,13 +178,11 @@ const Story = (() => {
     titulo: () => pick1(["Makeover: tu madre drag", "Makeover: tu mejor amiga drag", "Makeover: tu hermana drag", "Makeover: el equipo de rugby", "Makeover: las barrenderas del barrio", "Makeover: la reina de mi pueblo"]),
     desc: "Transforma a alguien que nunca ha hecho drag en tu hermana drag. Copia tu propia carta de maquillaje en su cara: el jurado busca el parecido de familia.",
     ctrl: "Clic o toca los colores",
-    run: (el, done) => runMaquillaje(el, done),
   };
   RETOS.impro = {
     titulo: () => pick1(["Improvisación: el magazine matinal", "Improvisación: el pódcast en directo", "Improvisación: el programa del corazón", "Improvisación: las Campanadrags", "Improvisación: el concurso de la tele", "Improvisación: el programa de casas", "Improvisación: la línea de teléfono en directo"]),
     desc: "Presentas un programa en directo con tus compañeras. Pasa de todo: mantén el ritmo y elige la salida más graciosa sin cortar el directo.",
     ctrl: "Clic o teclas 1, 2 y 3",
-    run: (el, done) => runSnatch(el, done, IMPRO, "📺 En directo", "Momento", 6),
   };
   const DC = "Clic o teclas 1, 2, 3 y 4";
   Object.assign(RETOS.snatch, { run: (el, d) => mxSnatch(el, d), attrs: ["improvisacion", "comedia"], ctrl: DC,
@@ -295,7 +251,6 @@ const Story = (() => {
     { id: "cieloinfierno", n: "El Ball de los Pecados Capitales", c: [["Cielo", "Glamour", "Blanco, luz y alas"], ["Infierno", "Edgy", "Fuego, cuernos y rojo"], ["Eleganza de los Pecados Capitales", "Camp", "Cosida en el taller con espejos, monedas falsas y terciopelo"]] },
     { id: "cielo", n: "El Baile Celestial", c: [["Sol", "Glamour", "Luz, oro y calor"], ["Luna", "Edgy", "Plata, misterio y noche"], ["Eleganza de las Estrellas", "Futurista", "Cosida en el taller con papel de purpurina, linternas y tul"]] },
   ];
-  const ballById = (id) => BALLS.find((b) => b.id === id);
   // El Ball que toca: el siguiente del calendario (o uno al azar en partidas antiguas)
   function currentBall() {
     const cat = (S.ballPlan || [])[S.ballIdx || 0];
