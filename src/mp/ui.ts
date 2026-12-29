@@ -148,6 +148,23 @@ function tickTimer() {
   el.classList.toggle("hurry", left <= 15);
 }
 
+// Que la tarjeta quepa en la pantalla: si no cabe, se hace scroll dentro de ella
+function fitCard(card: HTMLElement) {
+  const fit = () => {
+    if (!card.isConnected) return removeEventListener("resize", fit);
+    card.style.removeProperty("max-height");
+    card.style.removeProperty("overflow-y");
+    const r = card.getBoundingClientRect(), k = r.height / (card.offsetHeight || r.height) || 1;
+    const room = (innerHeight - Math.max(0, r.top) - 12) / k;
+    if (card.offsetHeight > room) {
+      card.style.setProperty("max-height", `${Math.max(320, room)}px`, "important");
+      card.style.setProperty("overflow-y", "auto", "important");
+    }
+  };
+  addEventListener("resize", fit);
+  requestAnimationFrame(fit);
+}
+
 // ---------------------------------- Sin sala: crear o unirse ----------------------------------
 function entry() {
   shell(true);
@@ -187,6 +204,7 @@ function entry() {
       </div>
     </div>`;
   const nm = () => { const v = ($("#mp-name") as HTMLInputElement).value.trim().slice(0, 12) || "Reina"; W.store?.set("dftc-name", v); return v; };
+  fitCard($(".mp-entry") as HTMLElement);
   const car = carousel($("#mp-seasons")!, { storageKey: "dftc-mp-season", keys: () => !!$("#mp-seasons") });
   let ritmo: Ritmo = (W.store?.get("dftc-mp-ritmo", "normal") as Ritmo) || "normal";
   const pickRitmo = (r: Ritmo) => { ritmo = r; W.store?.set("dftc-mp-ritmo", r); document.querySelectorAll<HTMLElement>(".mp-ritmo [data-r]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.r === r))); };
@@ -310,19 +328,7 @@ function customSetup(name: string, ritmo: Ritmo, ia: boolean) {
       </div>`;
   const card = $(".mp-customset") as HTMLElement;
   // Que la tarjeta quepa en la pantalla: si no cabe, se hace scroll dentro (en portátiles con poca altura se salía)
-  const fit = () => {
-    if (!card.isConnected) return removeEventListener("resize", fit);
-    card.style.removeProperty("max-height");
-    card.style.removeProperty("overflow-y");
-    const r = card.getBoundingClientRect(), k = r.height / (card.offsetHeight || r.height) || 1;
-    const room = (innerHeight - Math.max(0, r.top) - 12) / k;
-    if (card.offsetHeight > room) {
-      card.style.setProperty("max-height", `${Math.max(320, room)}px`, "important");
-      card.style.setProperty("overflow-y", "auto", "important");
-    }
-  };
-  addEventListener("resize", fit);
-  requestAnimationFrame(fit);
+  fitCard(card);
   const hero = $(".mp-cs-hero") as HTMLElement;
   const calma = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let swap = 0;
