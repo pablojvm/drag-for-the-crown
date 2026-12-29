@@ -1,4 +1,5 @@
 // Tabla del track record (como la de la versión clásica): foto, colores por resultado, puesto y PPE.
+import { casilla, ppeTxt } from "../../core/track";
 import type { TrackSnap } from "../game/track";
 import { useGame } from "../store";
 import { closeTrack } from "../game/historia";
@@ -20,9 +21,9 @@ export function TrackTabla({ snap }: { snap: TrackSnap }) {
             <tr key={r.key} className={`${r.me ? "me" : ""} ${r.out ? "out" : ""}`} style={{ ["--i" as string]: i }}>
               <td className="rk">{r.place}</td>
               <td className={r.grp ? "qn grp" : "qn"} style={r.grp ? ({ ["--grp" as string]: r.grp } as React.CSSProperties) : undefined}><i style={{ backgroundImage: r.img ? `url('./${r.img}')` : undefined }} /><span>{r.name}{r.me && <b> (tú)</b>}</span></td>
-              {r.cells.map((c, e) => <td key={e} className={c.c}>{c.t}</td>)}
+              {r.cells.map((x, e) => ({ x: casilla(x, snap.epNames[e]), e })).map(({ x: c, e }) => <td key={e} className={c.c}>{c.t}</td>)}
               {snap.extra && <td className="ppe">{r.extra}</td>}
-              <td className="ppe">{r.ppe}</td>
+              <td className="ppe">{ppeTxt(r.ppe)}</td>
             </tr>
           ))}
         </tbody>

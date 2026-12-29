@@ -300,8 +300,11 @@
     Object.entries(S.epNames || {}).forEach(([e, nm]) => { if (+e !== S.ep) { const t = Object.keys(EP_SHORT).find((k) => EP_SHORT[k] === nm); if (t) hechos.add(t); } });
     // (y una semana sin plan, como las de los otros brackets, no se queda un reto que está planeado para más adelante)
     (S.schedule || []).forEach((x) => { if (typeof x.ep === "number" && x.ep > S.ep) hechos.add(x.tipo); });
-    if (hechos.has(tipo)) {
-      const alt = ord.find((t) => !hechos.has(t) && t !== "talento" && (t !== "lalaparuza" || p2 || twistOf() === "winners"));
+    // (ni el que está reservado para la final, ni uno que se juegue igual que otro ya hecho)
+    if (S.flags.finalTipo) hechos.add(S.flags.finalTipo);
+    if (hechos.has(tipo) || DFTC.gemeloDe(tipo, hechos)) {
+      const libres = ord.filter((t) => !hechos.has(t) && t !== "talento" && (t !== "lalaparuza" || p2 || twistOf() === "winners") && !(twistOf() === "parejas" && PJ_SIN.includes(t)));
+      const alt = libres.find((t) => !DFTC.gemeloDe(t, hechos)) || (hechos.has(tipo) ? libres[0] : null);
       if (alt) tipo = alt;
     }
     // All Stars por brackets: la Lalaparuza es la final (no un reto de la temporada)
@@ -991,25 +994,31 @@
       const judged = shuffle(allCrit ? rows.slice() : rows.filter((r) => labOf.get(r) !== "SAFE"));
       const meRow = rows.find((r) => r.me);
       const meSafe = !allCrit && labOf.get(meRow) === "SAFE";
-      const safeFirst = Math.random() < 0.5;
       // «Ya no hay salvadas» se explica solo la primera semana que pasa
       const firstAll = allCrit && !S.flags.noSafe;
       if (allCrit) S.flags.noSafe = 1;
-      const safeTxt = `<p>${safe.length ? `${safe.map(nm).join(", ")}: <b>estáis salvadas</b>. Podéis volver al backstage.` : allCrit ? (firstAll ? `Quedáis ${n}: a partir de ahora <b>todas recibís valoración</b>.` : "Todas recibís valoración.") : "Esta semana no se salva nadie de antemano."}</p>${safe.length ? faces(safe, "safe") : ""}`;
-      const judgedTxt = allCrit
-        ? `<p>${judged.map(nm).join(", ")}: esta semana <b>todas recibís la valoración del jurado</b>.</p>${faces(judged)}`
-        : tw === "winners" ? `<p>${judged.map(nm).join(", ")}: <b>esta semana recibís las críticas del jurado</b>.</p>${faces(judged)}` : `<p>${judged.map(nm).join(", ")}... <b>sois las mejores y las peores del programa de hoy</b>.</p>${faces(judged)}`;
-      header();
-      Music.play("tension");
-      body().innerHTML = `
-        <div class="story-card call">
-          <p class="eyebrow">${esc(titulo)} · la pasarela ha terminado</p>
-          <h3>Supremme tiene algo que deciros...</h3>
-          ${notes.map((t) => `<p class="twist-note">${t}</p>`).join("")}
-          ${allCrit ? (firstAll ? `<p>Quedáis ${n}: a partir de ahora ya no hay salvadas.</p>` : "") + judgedTxt : safeFirst && safe.length ? safeTxt + judgedTxt : judgedTxt + (safe.length ? `<p>Las demás, <b>estáis a salvo</b>.</p>${faces(safe, "safe")}` : "")}
-          <p class="call-me">${meSafe ? "✨ Estás a salvo esta semana." : "👀 Te toca escuchar al jurado."}</p>
-          <button class="btn btn-primary" id="story-next">Continuar</button>
-        </div>`;
+      // En el All Stars en parejas se nombra a cada pareja
+      const grupos = (list) => {
+        const una = (r) => ({ nombre: r.q.name, keys: [keyOf(r.q)] });
+        if (!pj) return list.map(una);
+        const ks = list.map((r) => keyOf(r.q)), P = pjPairs().filter((p) => p.some((k) => ks.includes(k)));
+        return [...shuffle(P).map((p) => ({ nombre: pjNameOf(p), keys: p })), ...list.filter((r) => !P.some((p) => p.includes(keyOf(r.q)))).map(una)];
+      };
+      const llamada = DFTC.llamadaJurado({ salvadas: grupos(safe), juzgadas: grupos(judged), llamaSalvadas: Math.random() < 0.5, quedan: firstAll ? n : 0, winners: tw === "winners", parejas: pj, torneo: lalaFin })
+        .map((x) => ["host", x.t, x.keys && x.keys.map((k) => (k === "me" ? S.queen : qById(k)))]);
+      // Después de la llamada, el resumen: quién se queda y quién se va
+      const llamadaCard = () => {
+        header();
+        body().innerHTML = `
+          <div class="story-card call">
+            <p class="eyebrow">${esc(titulo)} · la llamada del jurado</p>
+            ${notes.map((t) => `<p class="twist-note">${t}</p>`).join("")}
+            <p><b>${allCrit || !safe.length ? "Todas recibís valoración" : tw === "winners" ? "Reciben las críticas del jurado" : `Las mejores y las peores${pj ? " parejas" : ""} de hoy`}</b></p>${faces(judged)}
+            ${safe.length ? `<p><b>Salvadas</b></p>${faces(safe, "safe")}` : ""}
+            <p class="call-me">${meSafe ? "✨ Estás a salvo esta semana." : "👀 Te toca escuchar al jurado."}</p>
+            <button class="btn btn-primary" id="story-next">Continuar</button>
+          </div>`;
+      };
       // Valoraciones solo a las mejores y peores
       const RIVAL_TOP = ["{n}, hoy has estado a otro nivel.", "{n}, me ha encantado. Así, sí.", "{n}, eso es lo que quiero ver cada semana."];
       const RIVAL_LOW = ["{n}, hoy no te he reconocido.", "{n}, te ha faltado de todo esta semana.", "{n}, esperaba muchísimo más de ti."];
@@ -1017,10 +1026,15 @@
         const others = shuffle(judged.filter((r) => !r.me)).slice(0, 3);
         return others.map((r) => [pick1(["judge", "host", "ambrossi", "calvo"]), pick1(["WIN", "HIGH", "TOP2", "BTOP"].includes(labOf.get(r)) ? RIVAL_TOP : RIVAL_LOW).replace("{n}", r.q.name)]);
       };
+      // La jueza invitada comenta a cada reina en su turno, con el resto del jurado
+      const invK = INV && S.inv.ef ? `inv-${INV.id}` : null;
+      const invC = invK ? DFTC.criticasInvitada(INV, judged.map((r) => ({ key: keyOf(r.q), nombre: r.q.name, ef: S.inv.ef[keyOf(r.q)] || 0 })), S.ep * 7 + INV.n.length, tw === "winners") : {};
+      const invDice = (r) => (invK && invC[keyOf(r.q)] ? [[invK, invC[keyOf(r.q)]]] : []);
       // Cada reina que recibe valoración escucha su crítica: del reto y de la pasarela (sin notas ni posiciones)
       const rivalCrit = async () => {
         const others = shuffle(judged.filter((r) => !r.me));
         if (!others.length) return [];
+        const conInv = (r, L) => [...L, ...invDice(r)];
         const lvl = (r) => { const l = labOf.get(r); return l === "WIN" || l === "TOP2" || l === "BTOP" ? "muy buena" : l === "HIGH" ? "buena" : /^BTM/.test(l) ? "muy floja" : l === "LOW" ? "floja" : "correcta"; };
         const nivel = (r) => { const l = labOf.get(r); return twistOf() === "winners" || ["WIN", "TOP2", "BTOP", "HIGH"].includes(l) ? "top" : /^BTM|LOW/.test(l) ? "low" : "mid"; };
         const runwayCat = (RETOS[S.curTipo] || {}).noRunway ? null : S.lastLook && S.lastLook.cat;
@@ -1042,10 +1056,10 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
           const c = list.find((x) => x && str(x.reina) === r.q.name);
           const named = (t) => t;
           const intro = ["host", `Hablamos con ${r.q.name}.`];
-          if (c && str(c.reto) && str(c.pasarela)) return [intro, ["host", named(IA.clean(str(c.reto)))], ["judge", IA.clean(str(c.pasarela))], ...(str(c.javis) ? [[pick1(["ambrossi", "calvo"]), IA.clean(str(c.javis))]] : [])];
+          if (c && str(c.reto) && str(c.pasarela)) return conInv(r, [intro, ["host", named(IA.clean(str(c.reto)))], ["judge", IA.clean(str(c.pasarela))], ...(str(c.javis) ? [[pick1(["ambrossi", "calvo"]), IA.clean(str(c.javis))]] : [])]);
           const bank = DFTC.bancoReto(S.curTipo)[nivel(r)];
           const cap = (t) => t.replace(/\{yo\}/g, r.q.name).replace(/^./, (c) => c.toUpperCase());
-          return [intro, ["host", cap(pickFresh(bank))], ["judge", cap(pickFresh(JURADO.pasarela[twistOf() === "winners" ? "top" : DFTC.nivelNota(DFTC.lookRival(r.q.id, S.ep))]).replace(/^(y |por cierto, )/i, ""))], ...(Math.random() < 0.35 ? pickFresh(JAVIS.critica[nivel(r)]).map(([k, t]) => [k, t.replace(/\{yo\}/g, r.q.name)]) : [])];
+          return conInv(r, [intro, ["host", cap(pickFresh(bank))], ["judge", cap(pickFresh(JURADO.pasarela[twistOf() === "winners" ? "top" : DFTC.nivelNota(DFTC.lookRival(r.q.id, S.ep))]).replace(/^(y |por cierto, )/i, ""))], ...(Math.random() < 0.35 ? pickFresh(JAVIS.critica[nivel(r)]).map(([k, t]) => [k, t.replace(/\{yo\}/g, r.q.name)]) : [])]);
         });
       };
       // Reto en grupo: el jurado valora primero cada grupo en bloque
@@ -1067,20 +1081,15 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
       };
       // Como en el programa: «Hablamos con» a la primera reina y «Ahora hablamos con» a las siguientes
       const turnos = (ls) => { let n = 0; return ls.map(([k, t]) => (k === "host" && /^(Ahora h|H)ablamos con /.test(t) ? [k, t.replace(/^(Ahora h|H)ablamos con /, n++ ? "Ahora hablamos con " : "Hablamos con ")] : [k, t])); };
-      const critStep = (sigue) => {
+      const critStep = (then) => {
         flowGo("criticas");
-        // La invitada: Supremme la presenta antes de las críticas y, al final, le dice una frase a cada una
-        const invK = INV && S.inv.ef ? `inv-${INV.id}` : null;
+        // La invitada: Supremme la presenta antes de las críticas
         const invEntra = invK ? [["host", `Esta semana nos acompaña en el jurado... ¡${INV.n}!`], [invK, INV.entrada]] : [];
-        const then = !invK ? sigue : () => {
-          const L = judged.slice(0, 6).map((r) => ({ key: keyOf(r.q), nombre: r.q.name, ef: S.inv.ef[keyOf(r.q)] || 0 })), C = DFTC.criticasInvitada(INV, L, S.ep * 7 + INV.n.length, tw === "winners");
-          dialog([["host", `${INV.n}, ¿qué te han parecido?`], ...L.map((x) => [invK, C[x.key]])], ctxWith(pick1(S.rivals)), sigue);
-        };
         const ctx = { ...ctxWith(pick1(S.rivals)), tension: false };
         // Si algo falla al escribir las críticas, se sigue con las de siempre (nunca se queda en «deliberando»)
         rivalCrit().catch(() => []).then((rc) => {
           const bc = blockCrit();
-          if (meSafe) return dialog(turnos([["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."], ...invEntra, ...bc, ...rc.flat()]), ctx, then);
+          if (meSafe) return dialog(turnos([["host", "Jurado, es vuestro turno."], ...invEntra, ...bc, ...rc.flat()]), ctx, then);
           const lab = labOf.get(meRow) || "";
           // En grupo, tu crítica habla de lo que has hecho tú; el resultado lo pesa también el grupo
           let tier = /WIN|TOP2|HIGH/.test(lab) ? "top" : /BTM|LOW/.test(lab) ? "low" : "mid";
@@ -1113,7 +1122,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
           const k = Math.floor(rc.length / 2);
           // Tu crítica, tu réplica al juez y luego las demás reinas
           aiCritique(base, myScore, label, tier).catch(() => ({ lines: base, op: null })).then((cr) => {
-            const all = turnos([...invEntra, ...bc, ...rc.slice(0, k).flat(), ...cr.lines, ...extra, ...rc.slice(k).flat()]);
+            const all = turnos([...invEntra, ...bc, ...rc.slice(0, k).flat(), ...cr.lines, ...extra, ...invDice(meRow), ...rc.slice(k).flat()]);
             const cut = all.length - rc.slice(k).flat().length;
             const rest = all.slice(cut);
             const after = () => (rest.length ? dialog(rest, ctx, then) : then());
@@ -1160,12 +1169,17 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
         );
       const ut = (then) => untucked({ winner, bottomRows, savedBy: S.savedBy, labOf }, then);
       if (ultimoDuelo) return verdict(() => (tw === "corazon" ? heartReveal(toLipSync) : toLipSync()));
+      Music.play("tension");
+      header();
       // Siempre Untucked → veredicto (en la temporada del corazón, después la grabación del corazón)
-      $("#story-next").addEventListener("click", () =>
-        critStep(() => confesionario(() =>
-          tw === "corazon" ? ut(() => verdict(() => heartReveal(toLipSync))) : ut(() => verdict(toLipSync)),
-        )),
-      );
+      dialog(llamada, ctxWith(pick1(S.rivals)), () => {
+        llamadaCard();
+        $("#story-next").addEventListener("click", () =>
+          critStep(() => confesionario(() =>
+            tw === "corazon" ? ut(() => verdict(() => heartReveal(toLipSync))) : ut(() => verdict(toLipSync)),
+          )),
+        );
+      });
     };
 
     // Quién entraría en el bottom si se salva a alguien
@@ -1765,7 +1779,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
   const asPPE = (q) => DFTC.ppe(Object.values(S.track[keyOf(q)] || {}));
   const asStrength = (q) => { const v = Object.values(S.track[keyOf(q)] || {}); return asPPE(q) * 2 + v.filter((l) => l === "WIN" || l === "TOP2").length; };
   const asKind = (go, stay, sOf) => DFTC.lipstickKind(go, stay, sOf, asPPE);
-  const ppeTxt = (q) => asPPE(q).toFixed(2).replace(".", ",");
+  const ppeTxt = (q) => DFTC.ppeTxt(asPPE(q)).replace(".", ",");
   // Reacciones del taller a la decisión (con IA si está disponible)
   async function asReactions(dec, go, stay, kind) {
     const fair = kind !== "jugarreta";

@@ -33,7 +33,7 @@ export const LOGROS: Logro[] = [
   { id: "all-winners", cat: "especial", icon: "🌟", name: "Reina de reinas", desc: "Corónate en All Winners", reward: 800 },
   { id: "espana", cat: "historia", icon: "🇪🇸", name: "Leyenda de España", desc: "Corónate en todas las temporadas de España en historia", reward: 1000 },
   // ---------- Una temporada en concreto ----------
-  { id: "redonda", cat: "historia", icon: "💯", name: "Temporada redonda", desc: "Acaba una temporada con un PPE de 4,50 o más", reward: 500 },
+  { id: "redonda", cat: "historia", icon: "💯", name: "Temporada redonda", desc: "Acaba una temporada con un PPE de 9,00 o más", reward: 500 },
   { id: "dominio", cat: "historia", icon: "🦁", name: "La que manda", desc: "Gana 5 retos en una misma temporada", reward: 400 },
   { id: "discreta", cat: "historia", icon: "🤫", name: "Sin hacer ruido", desc: "Llévate la corona sin ganar ni un reto", reward: 500 },
   { id: "fenix", cat: "historia", icon: "🐦‍🔥", name: "Ave fénix", desc: "Llévate la corona después de pisar el bottom 3 veces", reward: 500 },

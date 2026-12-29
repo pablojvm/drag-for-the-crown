@@ -638,7 +638,7 @@ const UI = (() => {
     const q = queenById(e.queen), s = seasonById(e.season);
     const m = document.createElement("div");
     m.className = "track-modal";
-    m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${esc(s ? s.name : "")} · ${esc(e.name || "Anónima")} con ${esc(q ? q.name : e.queen)}</p><h3>Track record</h3>${e.track}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
+    m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${esc(s ? s.name : "")} · ${esc(e.name || "Anónima")} con ${esc(q ? q.name : e.queen)}</p><h3>Track record</h3>${DFTC.trackSobre10(e.track)}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
     document.body.append(m);
     const close = () => m.remove();
     m.querySelector("#tm-close").addEventListener("click", close);
@@ -679,7 +679,7 @@ const UI = (() => {
           <td>${esc(e.name || "Anónima")}</td>
           <td><span class="mini" style="background-image:url('${pic}')"></span>${esc(q ? q.name : e.queen)}</td>
           <td>${seasonTag(e.season)}${res}${story && e.track ? ' <span class="trk-ico">📊</span>' : ""}</td>
-          <td class="pts">${story ? (() => { const m = storyMetrics(e); return `<b>${m.ppe.toFixed(2)}</b> PPE · ${m.wins} ${m.wins === 1 ? "win" : "wins"}`; })() : fmt(e.score)}</td>
+          <td class="pts">${story ? (() => { const m = storyMetrics(e); return `<b>${DFTC.ppeTxt(m.ppe)}</b> PPE · ${m.wins} ${m.wins === 1 ? "win" : "wins"}`; })() : fmt(e.score)}</td>
           <td class="muted">${date}</td>
         </tr>`;
       })

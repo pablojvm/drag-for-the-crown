@@ -96,11 +96,29 @@ export function recordar(m: MemJueces, j: JuezId, r: Recuerdo): MemJueces {
 }
 export const ultimo = (m: MemJueces, j: JuezId, antesDe: number): Recuerdo | null => (m.mem[j] || []).filter((x) => x.ep < antesDe).slice(-1)[0] || null;
 
-/** Lo que recuerda un juez, para el prompt. */
+/**
+ * Lo que recuerda un juez, para el prompt. Sin citar sus críticas de otras semanas: si se le enseñan enteras, la IA las
+ * copia, la copia se guarda como recuerdo y la reina oye lo mismo toda la temporada. Basta con qué le pareció y qué le pidió.
+ */
 export function memoriaTxt(m: MemJueces, j: JuezId, antesDe: number): string {
   const L = (m.mem[j] || []).filter((x) => x.ep < antesDe);
   if (!L.length) return "Aún no le has dicho nada a esta reina.";
-  return L.map((x) => `Ep. ${x.ep} (${OPINION_TXT[x.op]}): «${x.t}»${x.consejo ? ` Le pediste: «${x.consejo}».` : ""}`).join(" ");
+  const u = L[L.length - 1], antes = L.slice(0, -1).map((x) => x.consejo).filter(Boolean);
+  // Un consejo que ya ha salido otras semanas no se vuelve a sacar
+  const pide = u.consejo && antesDe - u.ep <= 2 && !antes.some((c) => seRepite(c!, [u.consejo!])) ? ` La última vez le pediste: «${u.consejo}».` : "";
+  return `${L.map((x) => `en el ep. ${x.ep} ${OPINION_TXT[x.op]}`).join(", ")}.${pide}`;
+}
+/** Lo que un juez ya le ha dicho otras semanas. */
+export const yaDicho = (m: MemJueces, j: JuezId, antesDe: number): string[] => (m.mem[j] || []).filter((x) => x.ep < antesDe).map((x) => x.t);
+const palabras = (t: string) => new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9ñ]+/).filter((w) => w.length > 4));
+/** ¿Es otra vez la misma crítica? (comparten más de la mitad de las palabras con peso) */
+export function seRepite(t: string, antes: string[]): boolean {
+  const A = palabras(t);
+  return antes.some((x) => {
+    const B = palabras(x), n = Math.min(A.size, B.size);
+    if (n < 2) return t.trim().toLowerCase() === x.trim().toLowerCase();
+    return [...A].filter((w) => B.has(w)).length / n > 0.55;
+  });
 }
 
 // Consejos que da cada juez cuando algo no le convence (sin IA)

@@ -48,6 +48,8 @@
     const rest = shuffle(ORDEN_RETOS.filter((t) => t !== "pasarela" && t !== "snatch" && t !== "talento"));
     if (Math.random() < DFTC.temporada.TALENTO_ABRE) rest.unshift("talento");
     else { rest.splice(rest.indexOf("diseno"), 1); rest.unshift("diseno"); }
+    // Los que se juegan igual (Publicidad y Branding, Materiales y Ball...) no caen en la misma temporada si hay de sobra
+    rest.splice(0, rest.length, ...DFTC.separaGemelos(rest));
     rest.splice(1 + Math.floor(Math.random() * 3), 0, "snatch");
     // La Lalaparuza cae cuando quedan 8 (cuadro limpio, sin ronda previa). Si nunca quedan 8, se va al final del orden
     {
@@ -269,8 +271,9 @@
     const q = ctx.q[key] || S.rivals[0];
     return { name: q.name, role: (roleKnown(q) ? `${roleOf(q).icon} ${roleOf(q).name} · ` : "") + relLabel(q), img: sprite(q), side: key === "r2" || key === "r3" ? "left" : "right" };
   }
-  // lines: [[speaker, text]]; choices: opcional, se muestran al final
+  // lines: [[speaker, text, reinas?]] (reinas: las que dan un paso al frente mientras se las nombra); choices: opcional, se muestran al final
   const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const pasoHTML = (imgs) => `<div class="dlg-paso n${imgs.length}">${imgs.map((x) => `<img src="${x}" alt="">`).join("")}</div>`;
   function dialog(lines, ctx, then, choices) {
     let i = 0;
     const scene = document.createElement("div");
@@ -282,10 +285,11 @@
         if (choices) return showChoices();
         return finish();
       }
-      const [k, t] = lines[i];
+      const [k, t, paso] = lines[i];
       const w = who(k, ctx);
       scene.innerHTML = `
-        <img class="dlg-char ${w.side}" src="${w.img}" alt="">
+        <img class="dlg-char ${w.side}${paso ? " cede" : ""}" src="${w.img}" alt="">
+        ${paso ? pasoHTML(paso.map(sprite)) : ""}
         <div class="dlg-box">
           <p class="dlg-name">${esc(w.name)} <small>${esc(w.role)}</small></p>
           <p class="dlg-text"></p>
@@ -640,7 +644,7 @@
       e.stopPropagation();
       const m = document.createElement("div");
       m.className = "track-modal";
-      m.innerHTML = `<div class="story-card track-card"><h3>Track record</h3>${trackHTML()}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
+      m.innerHTML = `<div class="story-card track-card"><h3>Track record</h3>${DFTC.trackSobre10(trackHTML())}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
       document.body.append(m);
       const close = () => m.remove();
       m.querySelector("#tm-close").addEventListener("click", close);
@@ -910,6 +914,7 @@
     });
     return { eps, rows, rk, ppe };
   }
+  // (se guarda sobre 5, como todo; al enseñarla, DFTC.trackSobre10)
   function trackHTML() {
     const { eps, rows, rk, ppe } = trackRows();
     return `
@@ -952,7 +957,7 @@
         <p class="eyebrow">Fin del episodio ${S.ep}${S.epNames[S.ep] ? ` · ${esc(S.epNames[S.ep])}` : ""}</p>
         ${note ? `<p class="track-note">${note}</p>` : ""}
         <h3>Track record</h3>
-        ${trackHTML()}
+        ${DFTC.trackSobre10(trackHTML())}
         <button class="btn btn-primary" id="track-next">${label}</button>
       </div>`;
     $("#track-next").addEventListener("click", then, { once: true });

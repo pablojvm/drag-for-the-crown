@@ -290,7 +290,7 @@ const Perfil = (() => {
           <strong>${escP(nombre(g.q))}${g.d ? ` &amp; ${escP(nombre(g.d))}` : ""}</strong><small class="reign-season">${escP(temporadaN(g.s))}</small></div>`; }).join("")}</div>` : ""}
       ${M.length ? `<p class="pf-label">📈 Mejores track records <small>· pulsa una para ver la partida</small></p><div class="pf-tr">${M.map((g, i) => `<button class="pf-tr-f" data-tr="${i}" ${g.t ? "" : "disabled"}>
           <span class="pf-tr-n">${["🥇", "🥈", "🥉"][i] || i + 1}</span>${cara(g.q, g.s)}<span class="pf-tr-q"><b>${escP(nombre(g.q))}</b><small>${escP(temporadaN(g.s))} · ${g.won ? "👑 Ganadora" : g.p ? `Puesto ${escP(g.p)}` : ""}</small></span>
-          <span class="pf-tr-p"><b>${(+g.ppe || 0).toFixed(2)}</b> PPE<small>${+g.w || 0} ${+g.w === 1 ? "win" : "wins"}${g.f ? ` · ${escP(fecha(g.f))}` : ""}</small></span><span class="pf-tr-i" aria-hidden="true">${g.t ? "📊" : ""}</span></button>`).join("")}</div>` : ""}`;
+          <span class="pf-tr-p"><b>${DFTC.ppeTxt(+g.ppe)}</b> PPE<small>${+g.w || 0} ${+g.w === 1 ? "win" : "wins"}${g.f ? ` · ${escP(fecha(g.f))}` : ""}</small></span><span class="pf-tr-i" aria-hidden="true">${g.t ? "📊" : ""}</span></button>`).join("")}</div>` : ""}`;
   }
   function enlazaTracks(el, pub, p) {
     const M = (pub.mejores || []).filter((g) => g && g.s && g.q);
@@ -305,9 +305,9 @@ const Perfil = (() => {
     m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${escP(temporadaN(g.s))} · ${escP(p.drag_name)}${PF.esDrag(g.q) ? "" : ` con ${escP(mia)}`}</p><h3>Track record</h3>
       <div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${Array.from({ length: n }, (_, i) => `<th>Ep. ${i + 1}<small>${escP(t.e[i] || "")}</small></th>`).join("")}<th>PPE</th></tr></thead>
       <tbody>${t.r.map((r, i) => {
-        const me = r.k === "me", id = me ? g.q : r.k, l = PF.esDrag(id) ? null : lookDe(id, g.s), c = PF.celdasTrack(r), grp = /^#[0-9a-f]{3,8}$/i.test(r.g || "") ? r.g : "";
+        const me = r.k === "me", id = me ? g.q : r.k, l = PF.esDrag(id) ? null : lookDe(id, g.s), c = PF.celdasTrack(r).map((x, k) => DFTC.casilla(x, t.e[k])), grp = /^#[0-9a-f]{3,8}$/i.test(r.g || "") ? r.g : "";
         const foto = me && PF.esDrag(id) ? fotoDe(p) : `src="${escP((l && l.portrait) || (reinaDe(id) || {}).portrait || "")}"`;
-        return `<tr class="${me ? "me" : ""} ${r.o ? "out" : ""}" style="--i:${i}"><td class="rk">${escP(r.p)}</td><td class="qn${grp ? " grp" : ""}"${grp ? ` style="--grp:${grp}"` : ""}><img class="pf-mini" ${foto} alt="" onerror="this.style.visibility='hidden'"><span>${escP(r.n)}${me ? ` <b>(${p.user_id === NET()?.yo ? "tú" : "ella"})</b>` : ""}</span></td>${Array.from({ length: n }, (_, k) => `<td class="${c[k] ? c[k].c : "t-none"}">${escP(c[k] ? c[k].t : "")}</td>`).join("")}<td class="ppe">${escP(r.v)}</td></tr>`;
+        return `<tr class="${me ? "me" : ""} ${r.o ? "out" : ""}" style="--i:${i}"><td class="rk">${escP(r.p)}</td><td class="qn${grp ? " grp" : ""}"${grp ? ` style="--grp:${grp}"` : ""}><img class="pf-mini" ${foto} alt="" onerror="this.style.visibility='hidden'"><span>${escP(r.n)}${me ? ` <b>(${p.user_id === NET()?.yo ? "tú" : "ella"})</b>` : ""}</span></td>${Array.from({ length: n }, (_, k) => `<td class="${c[k] ? c[k].c : "t-none"}">${escP(c[k] ? c[k].t : "")}</td>`).join("")}<td class="ppe">${escP(DFTC.ppeTxt(r.v))}</td></tr>`;
       }).join("")}</tbody></table></div><button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
     document.body.append(m);
     hidrata(m);

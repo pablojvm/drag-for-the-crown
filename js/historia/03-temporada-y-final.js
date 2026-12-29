@@ -511,7 +511,7 @@
             <p class="eyebrow">👑 Gran final All Winners</p>
             <h3>Empate en el corte: decides tú</h3>
             <p>Tienes más estrellas que nadie. ${tied.map((q) => esc(q.name)).join(", ")} empatan con ${stars4} ⭐: elige ${need === 1 ? "quién pasa" : `a las ${need} que pasan`} a la final por la corona.</p>
-            <div class="hub-grid">${tied.map((q, i) => `<button class="hub-q" style="--i:${i}" data-t="${q.id}"><i style="background-image:url('${photo(q)}')"></i><span>${esc(q.name)}</span><small>PPE ${ppeOf(q).toFixed(2).replace(".", ",")}</small></button>`).join("")}</div>
+            <div class="hub-grid">${tied.map((q, i) => `<button class="hub-q" style="--i:${i}" data-t="${q.id}"><i style="background-image:url('${photo(q)}')"></i><span>${esc(q.name)}</span><small>PPE ${DFTC.ppeTxt(ppeOf(q)).replace(".", ",")}</small></button>`).join("")}</div>
           </div>`;
         const chosen = [];
         body().querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
@@ -780,7 +780,7 @@
     const words = d.queen.split(" "); let line = "", y = 380;
     for (const w of words) { if (c.measureText(line + w).width > 500 && line) { c.fillText(line.trim(), x, y); y += 66; line = ""; } line += w + " "; }
     c.fillText(line.trim(), x, y);
-    c.font = '700 40px "Poppins", sans-serif'; c.fillText(`${d.ppe.toFixed(2).replace(".", ",")} PPE`, x, y + 100);
+    c.font = '700 40px "Poppins", sans-serif'; c.fillText(`${DFTC.ppeTxt(d.ppe).replace(".", ",")} PPE`, x, y + 100);
     c.font = '400 32px "Poppins", sans-serif'; c.fillText(`${d.wins} ${d.wins === 1 ? "reto ganado" : "retos ganados"}`, x, y + 150);
     // El track record
     c.textAlign = "center"; c.font = '800 30px "Poppins", sans-serif'; c.fillStyle = "#fff"; c.fillText("TRACK RECORD", W / 2, 900);
@@ -934,7 +934,7 @@
           <p class="eyebrow">${esc(S.season.name)} · resultado final</p>
           <h3>${won && S.flags.pjDuo ? "¡Sois las ganadoras! 👑👑" : won ? `¡${esc(S.queen.name)}, eres la ganadora! 👑` : `Sashay away... puesto ${placeTxt(place)}`}</h3>
           <p>${won && S.flags.pjDuo ? `Corona doble: una para ti y otra para ${esc(S.flags.pjDuo)}. Felicidrages.` : won ? "La corona es tuya. Felicidrages." : reason || `${esc(rival.name)} te ha ganado el lip sync.`}</p>
-          <p class="story-pts">Track record: ${(entry.ppe || 0).toFixed(2).replace(".", ",")} PPE · 💵 +${euros(prize + earned)} para tu armario</p>
+          <p class="story-pts">Track record: ${DFTC.ppeTxt(entry.ppe).replace(".", ",")} PPE · 💵 +${euros(prize + earned)} para tu armario</p>
           <p class="muted">Retos ganados: ${S.wins} · Veces en el bottom: ${S.bottoms} · Lip syncs ganados: ${S.lipsyncs} · Aliadas: ${allies().length}</p>
           ${pos >= 0 ? `<label class="name-entry active story-name">Puesto ${pos + 1} del Top 10 de historia. Tu nombre:
             <input id="story-name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Tu nombre" value="${esc(entry.name)}"></label>` : ""}

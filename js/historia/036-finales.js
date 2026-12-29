@@ -17,8 +17,8 @@
       // El reto final: uno que no salga en la temporada
       const temporada = (S.order || []).slice(0, seasonEpisodes());
       const pool = FINAL_RETOS.filter((t) => RETOS[t] && RETOS[t].run);
-      const libres = pool.filter((t) => !temporada.includes(t));
-      S.flags.finalTipo = pick1(libres.length ? libres : pool);
+      const libres = pool.filter((t) => !temporada.includes(t)), distintos = libres.filter((t) => !DFTC.gemeloDe(t, temporada));
+      S.flags.finalTipo = pick1(distintos.length ? distintos : libres.length ? libres : pool);
     }
   }
   function finalFmtOf() {
@@ -38,7 +38,7 @@
   const paseOf = (list) => (S.flags.pase ? list.find((q) => keyOf(q) === S.flags.pase) || null : null);
   // Nota de lip sync de una rival (lip sync a cuatro): su temporada y un poco de suerte
   const lsNota = (q) => clamp(55 + ppeQ(q) * 6 + rnd(-17, 17) + (traitsOf(q).fort === "lipsync" ? 6 : 0), 0, 100);
-  const seedsHTML = (list) => `<div class="lala-table"><b>Temporada (PPE)</b>${seedsOf(list).map((q) => `<span class="${q === S.queen ? "me" : ""}"><i style="background-image:url('${photo(q)}')"></i>${esc(nmQ(q))}<em>${ppeQ(q).toFixed(2).replace(".", ",")}</em></span>`).join("")}</div>`;
+  const seedsHTML = (list) => `<div class="lala-table"><b>Temporada (PPE)</b>${seedsOf(list).map((q) => `<span class="${q === S.queen ? "me" : ""}"><i style="background-image:url('${photo(q)}')"></i>${esc(nmQ(q))}<em>${DFTC.ppeTxt(ppeQ(q)).replace(".", ",")}</em></span>`).join("")}</div>`;
   function finalCard(eyebrow, title, html, btn, then) {
     header();
     body().innerHTML = `<div class="story-card"><p class="eyebrow">👑 ${eyebrow}</p><h3>${title}</h3>${html}${trackBtn()}<button class="btn btn-primary" id="story-next">${btn}</button></div>`;
@@ -264,14 +264,21 @@
         const ranked = four.slice().sort((a, b) => sc.get(b) - sc.get(a));
         const top = pase ? [ranked.find((q) => q !== pase), pase] : ranked.slice(0, 2);
         const rest = four.filter((q) => !top.includes(q));
-        finalCard("🎤 Reto final · las decisiones del jurado", `${esc(fName(top[0]))} y ${esc(fName(top[1]))} se juegan la corona`,
-          `${rest.length ? `<p>${esc(fNames(rest))}: habéis llegado hasta la final, y eso ya es historia. Pero esta noche la corona no es para vosotras.</p>` : ""}`,
+        const caras = (list) => `<div class="call-faces">${list.map((q, k) => `<span class="${q === S.queen ? "me" : ""}" style="--i:${k}"><i style="background-image:url('${photo(q)}')"></i>${esc(q === S.queen ? "Tú" : q.name)}</span>`).join("")}</div>`;
+        // Antes del lip sync: valoraciones (siempre buenas) a cada finalista, y luego quién gana el reto y quién pasa
+        const valora = async (then) => {
+          setSet("panel");
+          const L = await criticasFinal(shuffle(four), tipo, titulo, !R.noRunway);
+          dialog([...DFTC.APERTURA_FINAL, ...L, ...DFTC.decisionFinal({ ganadora: fName(ranked[0]), pasan: top.map(fName), pase: pase ? fName(pase) : null, fuera: rest.map(fName) })], ctxWith(S.rivals[0]), then);
+        };
+        valora(() => finalCard("🎤 Reto final · las decisiones del jurado", `${esc(fName(top[0]))} y ${esc(fName(top[1]))} se juegan la corona`,
+          `<div class="verdict"><div class="v-row win"><b>👑 Gana el último reto</b>${caras([ranked[0]])}</div><div class="v-row high"><b>💋 Lip sync por la corona</b>${caras(top)}</div>${rest.length ? `<div class="v-row btm"><b>💔 Hasta aquí</b>${caras(rest)}</div>` : ""}</div>`,
           btnFor(top, "👑 Lip sync por la corona", "Ver el lip sync"),
           () => lsVs(top[0], top[1], edge, "Lip sync por la corona", "LIP SYNC POR LA CORONA", (w) => {
             const labels = new Map(rest.map((q) => [q, { l: "3ª", p: 3 }]));
             labels.set(w === top[0] ? top[1] : top[0], { l: "RUNNER-UP", p: 2 });
             closeFinal(labels, w, four);
-          }));
+          })));
       };
       if (!four.includes(S.queen)) return finalCard("🎤 Reto final", esc(titulo), `<p>${esc(desc)}</p><p class="muted">Lo ves desde el público.</p>`, "Ver el resultado", () => decide(0));
       finalCard("🎤 Reto final", esc(titulo), `<p>${esc(desc)}</p>${R.noRunway ? "" : "<p class=\"muted\">Después, la última pasarela.</p>"}`, "¡A por la corona!", () => {
@@ -289,6 +296,28 @@
       });
     },
   };
+
+  // Lo que oye cada finalista en la final por reto. Con IA lo escribe el jurado; si no contesta, los textos de siempre
+  async function criticasFinal(list, tipo, titulo, conPasarela) {
+    const usadas = new Set(), etiquetas = (q) => Object.entries(S.track[keyOf(q)] || {}).filter(([e]) => +e < S.ep).map(([, l]) => l);
+    const base = list.map((q, i) => DFTC.criticaFinal({ nombre: q.name, tipo, labels: etiquetas(q), pasarela: conPasarela, primera: !i, usadas }));
+    let ai = null;
+    if (IA.ready()) {
+      aiWait("El jurado está deliberando...");
+      const lk = S.lastLook, mio = list.includes(S.queen) ? ` De ${S.queen.name}: ${weekTxt()}${lk && conPasarela ? ` Desfiló «${lk.cat}»${lk.piezas && lk.piezas.length ? ` con ${lk.piezas.join(", ")}` : ""}${lk.concepto ? `; su concepto: «${lk.concepto}»` : ""}.` : ""}` : "";
+      ai = await IA.chat(
+        `Escribes las valoraciones del jurado en la GRAN FINAL de ${S.season.name}, de Drag Race España. TODAS son positivas, con emoción y sin peros. Supremme de Luxe (teatral, cariñosa) habla del reto, Ana Locking (moda, técnica) del look y los Javis del camino de cada reina en la temporada. No digas quién gana, ni quién pasa, ni notas.`,
+        `Último reto: ${titulo}.${mio}\nFinalistas y sus resultados de la temporada, en orden: ${list.map((q) => `${q.name} (${etiquetas(q).filter((l) => /^(B?WIN|TOP2|BTOP|HIGH|SAFE|LOW|BTM\d)$/.test(l)).join(", ")})`).join("; ")}.\nPara cada una: "reto" (qué bien ha hecho el último reto, máximo 24 palabras), ${conPasarela ? `"pasarela" (qué bien iba, máximo 22 palabras), ` : ""}"camino" (su trayectoria, con datos de sus resultados, sin decir las siglas; máximo 26 palabras). Háblale de tú y por su nombre. Que cada una sea distinta.\nDevuelve JSON {"criticas":[{"reina":"nombre","reto":"...",${conPasarela ? `"pasarela":"...",` : ""}"camino":"..."}]}`,
+        { json: true, max: 1100, temp: 0.85, timeout: 30000 },
+      ).catch(() => null);
+    }
+    const C = ai && Array.isArray(ai.criticas) ? ai.criticas : [];
+    return list.flatMap((q, i) => {
+      const c = C.find((x) => x && str(x.reina) === q.name);
+      if (!c || !str(c.reto) || !str(c.camino)) return base[i];
+      return [base[i][0], ["host", IA.clean(str(c.reto))], ...(conPasarela && str(c.pasarela) ? [["judge", IA.clean(str(c.pasarela))]] : []), [pick1(["ambrossi", "calvo"]), IA.clean(str(c.camino))]];
+    });
+  }
 
   // Votan las eliminadas: las de antes de la final y las que han caído en las semifinales (tú también, si estás entre ellas)
   function voteFinal(a, b, losers, four) {

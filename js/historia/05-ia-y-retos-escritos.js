@@ -93,7 +93,7 @@
         S.lastOutfit = finalSpec;
         S.lookTags = [...(S.lookTags || []), st.lookTag || "Glamour"].slice(-6);
         S.revealImg = null;
-        S.lastLook = { cat, combo: st.combo || null, best: st.pieces[0] ? st.pieces[0].n : "look", worst: st.pieces.slice(-1)[0] ? st.pieces.slice(-1)[0].n : "look", atascado: flags.atascado, voiceGood: flags.voiceGood, concepto: flags.concepto || null, critica: flags.critica || null };
+        S.lastLook = { cat, combo: st.combo || null, best: st.pieces[0] ? st.pieces[0].n : "look", worst: st.pieces.slice(-1)[0] ? st.pieces.slice(-1)[0].n : "look", atascado: flags.atascado, voiceGood: flags.voiceGood, concepto: flags.concepto || null, critica: flags.critica || null, piezas: st.pieces.map((x) => x.n) };
         // Con concepto, la temática es abierta: manda la interpretación (jurado) y la espectacularidad de las piezas
         if (flags.concepto) return done(walk * 0.75 + (st.impact || 50) * 0.25);
         const prep = st.aiFit != null ? st.prep * 0.5 + st.aiFit * 0.5 : st.prep;
@@ -397,14 +397,18 @@ Devuelve JSON {"lineas":[{"reina":"nombre","t":"lo que dice (máximo 28 palabras
     const ficha = (j) => `- ${J.fichaTxt(j)} Su opinión de esta semana: ${J.OPINION_TXT[op[j]]}. Lo que recuerda de ${S.queen.name}: ${J.memoriaTxt(mem, j, S.ep)}${(mem.sim[j] || 0) > 0 ? " Le cae bien por cómo le ha contestado otras veces." : (mem.sim[j] || 0) < 0 ? " Le molestó cómo le contestó otras veces." : ""}`;
     const r = await IA.chat(
       `Escribes las críticas del jurado de Drag Race España. Cada juez es un personaje distinto y tiene que sonar como él:\n${["host", "judge", javi].map(ficha).join("\n")}\n${J.LIMITES} ${aiSeason()} ${(() => { const f = fame(); return f ? `En el taller, ${S.queen.name} tiene fama de ser ${FAMA[f].n}.` : ""; })()}`,
-      `Reto de esta semana: ${S.curTitulo || S.epNames[S.ep] || "reto"}. ${weekTxt()} Nota de ${S.queen.name} en el reto: ${S.lastParts ? S.lastParts.reto : score}/100${S.lastParts && S.lastParts.pasarela != null ? `, pasarela: ${S.lastParts.pasarela}/100` : ""}. ${lk ? `Categoría de pasarela: ${lk.cat}. Su mejor pieza: ${lk.best}. Su peor pieza: ${lk.worst}.${lk.concepto ? ` Concepto que defendió: «${lk.concepto}».` : ""}${lk.critica ? ` Lo que pensó el jurado al verla: ${lk.critica}` : ""}` : ""}${juryTxt() ? ` Lo que pensó el jurado durante el reto (todavía no se lo ha dicho; díselo ahora, con otras palabras): ${juryTxt()}` : ""} Su valoración global es ${label}.
-Devuelve JSON con "supreme", "ana" y "javi": cada uno un objeto con "t" (su crítica a ${S.queen.name}, en segunda persona, máximo 32 palabras, coherente con SU opinión) y "consejo" (lo que quiere verle la próxima semana, máximo 8 palabras; vacío si no tiene nada que pedir). "javi" es ${jn(javi)}. Si un juez le pidió algo en episodios anteriores, que diga si le ha hecho caso o no. ${pelea ? `Además "discusion": una lista de 2 frases cortas (objetos con "juez": "${AI_KEY[pelea[0]] || "javi"}" o "${AI_KEY[pelea[1]] || "javi"}", y "t") en las que ${jn(pelea[0])} y ${jn(pelea[1])} no se ponen de acuerdo sobre ${S.queen.name}, con cariño y sin decidir nada.` : ""}
+      `Reto de esta semana: ${S.curTitulo || S.epNames[S.ep] || "reto"}. ${weekTxt()} Nota de ${S.queen.name} en el reto: ${S.lastParts ? S.lastParts.reto : score}/100${S.lastParts && S.lastParts.pasarela != null ? `, pasarela: ${S.lastParts.pasarela}/100` : ""}. ${lk ? `Categoría de pasarela: ${lk.cat}.${lk.piezas && lk.piezas.length ? ` Lleva puesto: ${lk.piezas.join(", ")}.` : ""} Su mejor pieza: ${lk.best}. Su peor pieza: ${lk.worst}.${lk.concepto ? ` Concepto que defendió: «${lk.concepto}».` : ""}${lk.critica ? ` Lo que pensó el jurado al verla: ${lk.critica}` : ""}` : ""}${juryTxt() ? ` Lo que pensó el jurado durante el reto (todavía no se lo ha dicho; díselo ahora, con otras palabras): ${juryTxt()}` : ""} Su valoración global es ${label}.
+Devuelve JSON con "supreme", "ana" y "javi": cada uno un objeto con "t" (su crítica a ${S.queen.name}, en segunda persona, máximo 32 palabras, coherente con SU opinión) y "consejo" (lo que quiere verle la próxima semana, máximo 8 palabras; vacío si no tiene nada que pedir). "javi" es ${jn(javi)}. Hablad SOLO del reto y del look de esta semana: nada de retos, materiales ni looks de otras semanas. Como mucho UN juez puede mencionar, en media frase, si le ha hecho caso en lo que le pidió la última vez. ${pelea ? `Además "discusion": una lista de 2 frases cortas (objetos con "juez": "${AI_KEY[pelea[0]] || "javi"}" o "${AI_KEY[pelea[1]] || "javi"}", y "t") en las que ${jn(pelea[0])} y ${jn(pelea[1])} no se ponen de acuerdo sobre ${S.queen.name}, con cariño y sin decidir nada.` : ""}
 Son SOLO valoraciones: nunca digas posiciones ni resultados (ni ganadora, ni mejores, ni peores, ni bottom, ni lip sync, ni a salvo, ni en peligro); eso se anuncia después del Untucked. Tampoco menciones notas ni números.`,
       { json: true, max: 520, temp: 0.85 },
     );
     const T = (x) => IA.clean(str(x && typeof x === "object" ? x.t : x));
     if (!r || !T(r.supreme) || !T(r.ana)) return sinIA();
     const txt = { host: T(r.supreme), judge: T(r.ana), [javi]: T(r.javi) };
+    // Si aun así un juez vuelve con lo de otra semana, dice una de sus frases de siempre sobre lo de hoy
+    const otra = (j) => { const l = lines.find(([k], i) => i > 0 && k === j); return l ? fill(l[1], { yo: S.queen.name }) : ""; };
+    ["host", "judge", javi].forEach((j) => { if (txt[j] && J.seRepite(txt[j], J.yaDicho(mem, j, S.ep))) txt[j] = otra(j); });
+    if (!txt.host || !txt.judge) return sinIA();
     const cons = { host: str(r.supreme && r.supreme.consejo), judge: str(r.ana && r.ana.consejo), [javi]: str(r.javi && r.javi.consejo) };
     const KEY = { supreme: "host", ana: "judge", javi };
     const disc = pelea && Array.isArray(r.discusion) ? r.discusion.map((x) => [KEY[str(x && x.juez)], T(x)]).filter(([k, t]) => k && t).slice(0, 3) : [];

@@ -34,6 +34,9 @@ describe("juezas invitadas (#52)", () => {
       const L = ["a", "b", "c"].map((key) => ({ key, nombre: key.toUpperCase(), ef: 3 })), C = criticasInvitada(inv, L, 5);
       expect(new Set(Object.values(C).map((t) => t.replace(/\b[ABC]\b/g, ""))).size).toBe(3);
       Object.values(C).forEach((t) => expect(t).not.toContain("{n}"));
+      // Una semana entera de notas medias (seis reinas) tampoco repite frase
+      const M = ["a", "b", "c", "d", "e", "f"].map((key) => ({ key, nombre: "Pepa", ef: 0 }));
+      expect(new Set(Object.values(criticasInvitada(inv, M, 9))).size).toBe(6);
       expect(existsSync(`public/images/invitadas/${inv.id}.svg`)).toBe(true);
       expect(invitadaPorId(inv.id)).toBe(inv);
     });
