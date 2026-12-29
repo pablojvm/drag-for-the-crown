@@ -17,6 +17,7 @@
     "e2e:smoke": "node tools/smoke-test.mjs http://localhost:4173/",
     "e2e:invitadas": "node tools/e2e-invitadas.mjs http://localhost:4173/ ws://localhost:2599",
     "e2e:mp-jugar": "node tools/e2e-mp-jugar.mjs http://localhost:4173/",
+    "e2e:destello": "node tools/e2e-destello.mjs http://localhost:4173/",
     "e2e:jugar": "node tools/e2e-jugar.mjs http://localhost:4173/",
     "e2e:werkroom": "node tools/e2e-werkroom.mjs http://localhost:4173/",
     "e2e:sonido": "node tools/e2e-sonido.mjs http://localhost:4173/",

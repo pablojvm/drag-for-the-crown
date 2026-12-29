@@ -3508,7 +3508,7 @@ body.portrait #screen-cartas { padding-top: 96px; }
 #screen-story .story-card:not(.werkroom), #screen-story .mg { background: rgba(255, 255, 255, .93) !important; }
 .sched-ep b { color: var(--pink-ink) !important; }
 .sched-ep > span { color: var(--ink) !important; }
-.dlg-choices .btn-ghost { height: auto !important; overflow: visible !important; line-height: 1.25; }
+.dlg-choices .btn-ghost { height: auto !important; line-height: 1.25; } /* sin overflow visible: el destello del ratón se salía del botón */
 /* Centro de mejoras: «Volver» arriba a la izquierda como en las demás pantallas (y se queda a la vista al bajar) */
 #btn-cartas-back, #btn-perfil-back {
   position: sticky !important; top: 0; align-self: flex-start; z-index: 6; margin: 0 0 -52px 40px !important; flex-shrink: 0;
