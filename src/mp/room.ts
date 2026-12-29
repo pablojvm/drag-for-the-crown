@@ -25,6 +25,8 @@ const secretOf = (id: string) => {
 };
 /** Tiempo máximo esperando respuesta de una sala sin servidor antes de darla por inexistente. */
 export const JOIN_WAIT_MS = 8000;
+/** Si el servidor ya ha dicho que esa sala no existe, basta con un momento por si la abrió alguien sin servidor (#60). */
+export const JOIN_WAIT_NO_MS = 3500;
 const newCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
 
 /** Servidores de salas posibles: ?mpserver=... (pruebas), VITE_MP_URL o los de siempre (Render y Fly.io). Vacío = sin servidor. */
@@ -269,11 +271,17 @@ export class Room {
       return code;
     });
   }
+  private intento = 0;
+  /** Deja de intentar entrar en una sala (botón «Cancelar»). */
+  cancelar() { this.intento++; this.leave(); }
   join(code: string, name: string): Promise<void> {
+    const n = ++this.intento, anulado = () => n !== this.intento;
     code = code.toUpperCase();
     return serverUp(this.onWait).then(async (up) => {
+      if (anulado()) return;
       if (up) {
-        try { await this.serverJoin({ name }, code); return; } catch (e) {
+        try { await this.serverJoin({ name }, code); if (anulado()) this.leave(); return; } catch (e) {
+          if (anulado()) return;
           // Puede ser una sala sin servidor (la creó alguien cuando el servidor no respondía): se prueba también así
           if (!/not found|no rooms|not exist/i.test(String((e as Error)?.message))) return this.fail(e);
         }
@@ -286,8 +294,8 @@ export class Room {
       // Si nadie responde con la sala en un rato, no existe: se avisa en vez de quedarse esperando
       const t0 = Date.now();
       const t = window.setInterval(() => {
-        if (this.state || !this.bus) return clearInterval(t);
-        if (Date.now() - t0 > JOIN_WAIT_MS) { clearInterval(t); this.fail(new Error("not found")); return; }
+        if (this.state || !this.bus || anulado()) return clearInterval(t);
+        if (Date.now() - t0 > (up ? JOIN_WAIT_NO_MS : JOIN_WAIT_MS)) { clearInterval(t); this.fail(new Error("not found")); return; }
         hello();
       }, 1500);
     });

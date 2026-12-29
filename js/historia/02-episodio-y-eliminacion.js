@@ -4,7 +4,7 @@
     let lines;
     const wscene = (then) => {
       const r = Math.random();
-      if (r < 0.12) { const c = pickFresh(JAVIS.consejo); return dialog(c.lines, ctxWith(pick1(S.rivals)), then, c.choices); }
+      if (r < 0.12 && !S.flags.javisTaller) { S.flags.javisTaller = S.ep; const c = pickFresh(JAVIS.consejo); return dialog(c.lines, ctxWith(pick1(S.rivals)), then, c.choices); }
       if (S.groups && r < 0.4) return groupEvent(then);
       return (r < 0.72 ? roleScene : maybeEvent)(then);
     };
@@ -20,11 +20,32 @@
     flowGo("taller");
     const wscene = (then) => {
       const r = Math.random();
-      if (r < 0.12) { const c = pickFresh(JAVIS.consejo); return dialog(c.lines, ctxWith(pick1(S.rivals)), then, c.choices); }
+      if (r < 0.12 && !S.flags.javisTaller) { S.flags.javisTaller = S.ep; const c = pickFresh(JAVIS.consejo); return dialog(c.lines, ctxWith(pick1(S.rivals)), then, c.choices); }
       if (S.groups && r < 0.4) return groupEvent(then);
       return (r < 0.72 ? roleScene : maybeEvent)(then);
     };
-    pactScene(() => nemesisScene(() => fameScene(() => rolePassives(() => (S.ep >= 2 && !S.flags.groups && S.rivals.length >= 5 ? formGroups : wscene)(() => directorScene(() => hub(() => beginChallenge())))))));
+    pactScene(() => nemesisScene(() => fameScene(() => rolePassives(() => (S.ep >= 2 && !S.flags.groups && S.rivals.length >= 5 ? formGroups : invitadaSemana() ? (f) => f() : wscene)(() => invitadaRumor(() => directorScene(() => hub(() => beginChallenge()))))))));
+  }
+  // ---- Jueza invitada (#52): quién viene esta semana, el rumor en el taller y sus críticas ----
+  function invitadaSemana() {
+    if (!S.inv || S.inv.ep !== S.ep) {
+      const tipo = S.curTipo, id = tipo && !S.meOut ? DFTC.tocaInvitada({ ep: S.ep, tipo, pasarela: !(RETOS[tipo] || {}).noRunway, usadas: S.invs || [], rnd: Math.random }) : null;
+      S.inv = { ep: S.ep, id, foco: 1 };
+      if (id) S.invs = [...(S.invs || []), { ep: S.ep, id }];
+    }
+    return DFTC.invitadaPorId(S.inv.id);
+  }
+  function invitadaRumor(then) {
+    const inv = invitadaSemana();
+    if (!inv || S.inv.rumor || S.rivals.length < 2) return then();
+    S.inv.rumor = true;
+    const [a, b] = shuffle(S.rivals);
+    logEv(`Corre el rumor de que ${inv.n} viene al jurado`);
+    dialog([["r1", inv.rumor], ["r2", inv.pista]], { ...ctxWith(a, { r2: b }), q: { r1: a, r2: b, r3: b }, r1: a.name, r2: b.name }, then, [
+      { txt: "Pues voy a por todas con eso.", fx: () => (S.inv.foco = 1.5), reply: ["r1", "Arriesgas. Si te sale, te la llevas de calle. Y si no..."] },
+      { txt: "Lo tendré en cuenta, sin volverme loca.", reply: ["r2", "Muy sensata. Yo ya estoy sudando."] },
+      { txt: "Yo hago lo mío, venga quien venga.", fx: () => (S.inv.foco = 0.5), reply: ["r1", "Esa tranquilidad la quiero yo."] },
+    ]);
   }
   // Evento aleatorio del taller: varias reinas y tú eliges bando
   function maybeEvent(then) {
@@ -315,8 +336,8 @@
     // Premios que tengan sentido con el maxirreto anunciado
     const okV = VENTAJAS.filter((v) => (v.id !== "pasarela" || !RETOS[maxi].noRunway) && (v.id !== "eleccion" || RETO_CAT[maxi] === "costura"));
     const premio = team ? { id: "capitana", txt: "ser capitana y elegir equipo para el reto de esta semana" } : okV[(S.ep + S.season.cast.length) % okV.length];
-    const javis = Math.random() < 0.35;
-    const intro = javis ? [...pickFresh(JAVIS.mini), ["calvo", `Hoy: ${titulo.replace("Minirreto: ", "")}. La ganadora se lleva ${premio.txt}.`]] : [["host", pick1(["Pero antes del maxirreto... ¡minirreto!", "Antes de poneros con el reto... ¡minirreto!", "Y para calentar... ¡minirreto!"])], ["host", `Hoy: ${titulo.replace("Minirreto: ", "")}. La ganadora se lleva ${premio.txt}.`]];
+    // El minirreto lo presenta siempre Supremme (#53)
+    const intro = [["host", pick1(["Pero antes del maxirreto... ¡minirreto!", "Antes de poneros con el reto... ¡minirreto!", "Y para calentar... ¡minirreto!"])], ["host", `Hoy: ${titulo.replace("Minirreto: ", "")}. La ganadora se lleva ${premio.txt}.`]];
     dialog(intro, ctxWith(pick1(S.rivals)), () => {
       body().innerHTML = `
         <div class="story-card intro">
@@ -575,11 +596,11 @@
           ${S.rivals.length + 1 === 5 && !asLike(twistOf()) ? `<p class="twist-note">🎟️ Último reto antes de la final: la ganadora se lleva un pase directo a la gran final y no tendrá que pasar por la Súper Lalaparuza.</p>` : ""}
           <p class="muted">🎮 ${jug ? jug[1] : reto.ctrl}</p>
           ${reto.attrs ? `<p class="attr-row">Cuentan: ${attrChips(reto.attrs)}${reto.attrsNote ? ` ${reto.attrsNote}` : ""}</p>` : ""}
-          ${JG_TXT[tipo] ? `<div class="jg-modo" role="group" aria-label="Cómo jugar los retos"><button data-jg="0" class="${calma ? "" : "on"}">🎮 Jugar</button><button data-jg="1" class="${calma ? "on" : ""}">🧘 Modo tranquilo</button><small>${calma ? "Con opciones, sin reflejos ni tiempo." : "Con las manos: ritmo, pulso y puntería."}</small></div>` : ""}
+          ${JG_TXT[tipo] ? jgModoHTML() : ""}
           <button class="btn btn-primary" id="story-go">¡Empezar!</button>
         </div>
       </div>`;
-    body().querySelectorAll("[data-jg]").forEach((b) => b.addEventListener("click", () => { jgSetCalm(b.dataset.jg === "1"); challengeIntro(reto, titulo, tipo, onScore); }));
+    jgModoBind(body(), () => challengeIntro(reto, titulo, tipo, onScore));
     $("#story-go").addEventListener("click", () => {
       body().innerHTML = `<div id="story-play"></div>`;
       if (reto.noRunway) S.lastLook = null; // el look del reto es el de esta semana
@@ -753,6 +774,15 @@
       S.rivals.forEach((q) => { const o = S.rp.pairs[q.id]; if (o && S.rp.ps[o] != null) sc[q.id] = Math.round(sc[q.id] * 0.6 + S.rp.ps[o] * 0.4); });
       const mo = S.rp.pairs.me;
       if (mo && S.rp.ps[mo] != null) sc.__me = Math.round(myScore * 0.65 + (typeof window.__forceScore === "number" ? window.__forceScore : S.rp.ps[mo]) * 0.35);
+    }
+    // Jueza invitada: mueve la nota según cómo haya salido lo suyo (el reto o la pasarela), a ti y a las demás
+    const INV = S.inv && S.inv.ep === S.ep && !lalaFin && S.curTipo !== "repescaStand" ? DFTC.invitadaPorId(S.inv.id) : null;
+    if (INV && !sc.__inv) {
+      sc.__inv = 1;
+      const pas = INV.area === "pasarela", P = S.lastParts || {}, mia = typeof window.__forceScore === "number" ? window.__forceScore : pas && P.pasarela != null ? P.pasarela : P.reto != null ? P.reto : myScore;
+      S.inv.ef = { me: DFTC.efectoInvitada(mia, S.inv.foco || 1) };
+      S.rivals.forEach((q) => { const ef = (S.inv.ef[q.id] = DFTC.efectoInvitada(pas ? DFTC.lookRival(q.id, S.ep) : sc[q.id])); sc[q.id] = clamp(sc[q.id] + ef, 0, 99); });
+      sc.__me = clamp(myScore + S.inv.ef.me, 0, 100);
     }
     if (sc.__me != null) myScore = sc.__me;
     // Lalaparuza: la clasificación sale del cuadro del torneo (sin dado ni bonus)
@@ -1037,13 +1067,20 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
       };
       // Como en el programa: «Hablamos con» a la primera reina y «Ahora hablamos con» a las siguientes
       const turnos = (ls) => { let n = 0; return ls.map(([k, t]) => (k === "host" && /^(Ahora h|H)ablamos con /.test(t) ? [k, t.replace(/^(Ahora h|H)ablamos con /, n++ ? "Ahora hablamos con " : "Hablamos con ")] : [k, t])); };
-      const critStep = (then) => {
+      const critStep = (sigue) => {
         flowGo("criticas");
+        // La invitada: Supremme la presenta antes de las críticas y, al final, le dice una frase a cada una
+        const invK = INV && S.inv.ef ? `inv-${INV.id}` : null;
+        const invEntra = invK ? [["host", `Esta semana nos acompaña en el jurado... ¡${INV.n}!`], [invK, INV.entrada]] : [];
+        const then = !invK ? sigue : () => {
+          const L = judged.slice(0, 6).map((r) => ({ key: keyOf(r.q), nombre: r.q.name, ef: S.inv.ef[keyOf(r.q)] || 0 })), C = DFTC.criticasInvitada(INV, L, S.ep * 7 + INV.n.length, tw === "winners");
+          dialog([["host", `${INV.n}, ¿qué te han parecido?`], ...L.map((x) => [invK, C[x.key]])], ctxWith(pick1(S.rivals)), sigue);
+        };
         const ctx = { ...ctxWith(pick1(S.rivals)), tension: false };
         // Si algo falla al escribir las críticas, se sigue con las de siempre (nunca se queda en «deliberando»)
         rivalCrit().catch(() => []).then((rc) => {
           const bc = blockCrit();
-          if (meSafe) return dialog(turnos([["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."], ...bc, ...rc.flat()]), ctx, then);
+          if (meSafe) return dialog(turnos([["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."], ...invEntra, ...bc, ...rc.flat()]), ctx, then);
           const lab = labOf.get(meRow) || "";
           // En grupo, tu crítica habla de lo que has hecho tú; el resultado lo pesa también el grupo
           let tier = /WIN|TOP2|HIGH/.test(lab) ? "top" : /BTM|LOW/.test(lab) ? "low" : "mid";
@@ -1076,7 +1113,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
           const k = Math.floor(rc.length / 2);
           // Tu crítica, tu réplica al juez y luego las demás reinas
           aiCritique(base, myScore, label, tier).catch(() => ({ lines: base, op: null })).then((cr) => {
-            const all = turnos([...bc, ...rc.slice(0, k).flat(), ...cr.lines, ...extra, ...rc.slice(k).flat()]);
+            const all = turnos([...invEntra, ...bc, ...rc.slice(0, k).flat(), ...cr.lines, ...extra, ...rc.slice(k).flat()]);
             const cut = all.length - rc.slice(k).flat().length;
             const rest = all.slice(cut);
             const after = () => (rest.length ? dialog(rest, ctx, then) : then());
@@ -1108,6 +1145,7 @@ Devuelve JSON {"criticas":[{"reina":"nombre","reto":"...","pasarela":"...","javi
               ${safesC.length ? `<div class="v-row high" style="--i:1"><b>🙂 Estáis a salvo</b>${faces(safesC)}</div>` : ""}
               ${lows.length ? `<div class="v-row low" style="--i:2"><b>😬 A salvo... por los pelos</b>${faces(lows)}</div>` : ""}
               ${immuneNote ? `<p class="twist-note">${immuneNote}</p>` : ""}
+              ${INV && S.inv.ef ? `<p class="twist-note">${INV.e} <b>${esc(INV.n)}</b> se ha fijado en ${esc(INV.mira)}: ${S.inv.ef.me > 0 ? `te da <b>+${S.inv.ef.me}</b>` : S.inv.ef.me < 0 ? `te quita <b>${-S.inv.ef.me}</b>` : "a ti te deja como estabas"}.</p>` : ""}
               ${btms.length ? `<div class="v-row btm" style="--i:3"><b>💔 ${ultimoDuelo ? "Último duelo: la que pierda se va a casa" : pj ? "Lo siento: las dos parejas vais al lip sync" : `Lo siento: sois el bottom ${btms.length}`}</b>${faces(btms)}</div>` : ""}
             </div>
             <button class="btn btn-primary" id="story-next">${ultimoDuelo ? "💃 Al último duelo" : "Continuar"}</button>

@@ -25,6 +25,7 @@ export * from "./armario";
 export * from "./logros";
 export * from "./charla";
 export * from "./criticas";
+export * from "./invitadas";
 export * as lala from "./lala";
 export * as alianzas from "./alianzas";
 export * as cartas from "./cartas";

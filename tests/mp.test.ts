@@ -596,6 +596,19 @@ describe("temporada en directo", () => {
       expect(Object.values(s.epNames)).toContain("Lalaparuza: el torneo de lip syncs");
     }
   });
+  it("juezas invitadas: vienen algunas semanas, mueven la nota hasta 4 puntos y no salen en la Lalaparuza ni en la final (#52)", () => {
+    let veces = 0;
+    for (const f of ["normal", "allstars", "winners"] as const) for (const seed of [1, 4, 9]) {
+      const e = engine(seed); let { s } = fmtRoom(f, seed, 10); let guard = 0; const eps = new Set<number>();
+      while (s.phase !== "corona" && guard++ < 3000) {
+        if (s.inv && s.inv.ep === s.ep) { expect(s.ep).toBeGreaterThan(1); expect(s.reto?.tipo).not.toBe("lalaparuza"); expect(s.finalRun).toBeFalsy(); }
+        if (s.phase === "resultados" && s.inv?.ep === s.ep) { eps.add(s.ep); expect(Object.keys(s.inv.ef!)).toHaveLength(s.rows!.length); Object.values(s.inv.ef!).forEach((x) => expect(Math.abs(x)).toBeLessThanOrEqual(4)); }
+        s = advance(s, guard * 1000, e);
+      }
+      expect(eps.size).toBeLessThanOrEqual(4); veces += eps.size;
+    }
+    expect(veces).toBeGreaterThan(9);
+  });
   it("Lalaparuza en All Stars: las dos finalistas son el top 2", () => {
     const e = engine(2);
     let { s } = fmtRoom("allstars", 2, 10);

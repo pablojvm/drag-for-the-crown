@@ -10,6 +10,8 @@ const PRESENTADORAS = {
   ambrossi: { name: "Javier Ambrossi", role: "Jurado · Los Javis", img: "./images/hosts/javier-ambrossi.png" },
   calvo: { name: "Javier Calvo", role: "Jurado · Los Javis", img: "./images/hosts/javier-calvo.png", side: "right" },
 };
+// Juezas y jueces invitados (src/core/invitadas.ts): hablan con la clave inv-<id>
+DFTC.INVITADAS.forEach((i) => (PRESENTADORAS[`inv-${i.id}`] = { name: i.n, role: `Jurado invitado · ${i.rol}`, img: `./images/invitadas/${i.id}.svg`, side: "right" }));
 
 const DIALOGOS = {
   bienvenida: [
@@ -302,7 +304,7 @@ const IMPRO = [
 ];
 
 // ===========================================================================
-// LOS JAVIS: visitan el taller, anuncian minirretos y opinan en el jurado.
+// LOS JAVIS: opinan en el jurado y, una vez por temporada como mucho, pasan por el taller (#53).
 // Hablan como jurado del juego (frases inventadas, no citas reales).
 // ===========================================================================
 const JAVIS = {
@@ -325,10 +327,6 @@ const JAVIS = {
         { txt: "Anotado. Menos hablar, más brillar.", adv: 3, reply: ["ambrossi", "Nos vamos a acordar de esta frase."] },
         { txt: "¿Y si no me sale?", reply: ["calvo", "Pues que te salga otra cosa, pero que sea tuya."] },
       ] },
-  ],
-  mini: [
-    [["calvo", "Hoy el minirreto lo presentamos nosotros. ¡Qué ilusión!"], ["ambrossi", "Y el premio también lo damos nosotros, así que portaos bien."]],
-    [["ambrossi", "¿Preparadas para el minirreto? Nosotros no, pero vosotras sí."]],
   ],
   critica: DFTC.JAVIS_CRITICA,
 

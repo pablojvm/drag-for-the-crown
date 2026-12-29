@@ -3,6 +3,8 @@
 
 import { ppe } from "../core/track";
 import { nivelNota } from "../core/dado";
+import { makeRng } from "../core/rng";
+import { tocaInvitada, invitadaPorId, efectoInvitada } from "../core/invitadas";
 import { lookRival } from "../core/reinas";
 import { familiaPasarela } from "../core/temas";
 import { TALENTO_ABRE } from "../core/temporada";
@@ -147,6 +149,9 @@ export interface RoomState {
   crit?: { key: string; lines: [string, string][]; rep?: JuezId; op?: Opinion; javi?: JuezId; ops?: Partial<Record<JuezId, Opinion>>; pelea?: [JuezId, JuezId] | null; partes?: { reto: number; pasarela: number | null }; nivel?: "top" | "mid" | "low" }[];
   /** Con IA: episodio cuyas críticas ya ha escrito el jurado (los agentes de cada juez, desde la anfitriona). */
   critIA?: number;
+  /** Jueza invitada de la semana (#52) y cuánto le mueve la nota a cada una; invs: las que ya han venido. */
+  inv?: { ep: number; id: string; ef?: Record<string, number> };
+  invs?: { ep: number; id: string }[];
   /** Lo que recuerda cada juez de cada jugadora (y lo que le cae bien por sus réplicas). */
   jueces?: Record<string, MemJueces>;
   /** La réplica de cada jugadora al juez en las críticas de la semana. */
@@ -411,6 +416,12 @@ export function makePlan(n: number, e: Pick<Engine, "retos" | "categorias" | "rn
 export const planCats = (s: Pick<RoomState, "plan" | "finalReto">) => [...(s.plan || []).map((p) => p.cat?.n), s.finalReto?.cat?.n].filter(Boolean) as string[];
 
 function nextEpisode(s0: RoomState, now: number, e: Engine): RoomState {
+  const t = episodioNuevo(s0, now, e);
+  // ¿Viene alguien invitado al jurado esta semana? (las mismas reglas que en la historia)
+  const id = t.reto && !t.finalRun && t.phase === "anuncio" ? tocaInvitada({ ep: t.ep, tipo: t.reto.tipo, pasarela: !t.reto.noRunway, usadas: t.invs || [], rnd: makeRng([...`${t.code}${t.ep}${t.cast?.join() || t.season}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)) }) : null;
+  return id ? { ...t, inv: { ep: t.ep, id }, invs: [...(t.invs || []), { ep: t.ep, id }] } : { ...t, inv: undefined };
+}
+function episodioNuevo(s0: RoomState, now: number, e: Engine): RoomState {
   // Salas de la temporada de los corazones empezadas antes del medio corazón inicial: se reparte ahora, una vez
   if (s0.fmt === "corazon" && !s0.medioInicial && s0.ep > 0) {
     const h = { ...(s0.hearts || {}) };
@@ -679,6 +690,18 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
   const miniRank = !G && s.mini && s.mini.ep === s.ep ? s.mini.rank || [] : [];
   const miniWins = new Set<string>(brPhase(s) ? s.br!.groups.map((g) => miniRank.find((k) => g.includes(k))).filter((k): k is string => !!k) : miniRank.slice(0, 1));
   let rows: Row[] = aliveKeys(s).filter((k) => k !== mcOf(s)).map((k) => { const pr = pairOf(k); const sc = Math.min(100, own(k) + (miniWins.has(k) ? MINI_VENTAJA : 0) + (isP(k) && !lz ? bonoSim(s.jueces?.[k]) : 0)); return { key: k, score: pr && pr.o ? Math.round(sc * 0.6 + own(pr.o) * 0.4) : sc, label: "" }; });
+  // Jueza invitada: hasta 4 puntos arriba o abajo según cómo haya salido lo suyo (el reto o la pasarela)
+  const inv = s.inv && s.inv.ep === s.ep && !lz && !s.finalRun ? invitadaPorId(s.inv.id) : null;
+  let invEf: Record<string, number> | undefined;
+  if (inv) {
+    invEf = {};
+    rows.forEach((r) => {
+      const sub = isP(r.key) ? s.subs[idOf(r.key)] || {} : null;
+      const nota = inv.area === "pasarela" ? (sub ? sub.walk ?? NO_PRESENTO : lookRival(idOf(r.key), s.ep)) : sub ? sub.reto ?? r.score : r.score;
+      invEf![r.key] = efectoInvitada(nota);
+      r.score = Math.max(0, Math.min(100, r.score + invEf![r.key]));
+    });
+  }
   // All Stars por brackets: las aliadas se valoran en pareja (salvo que una haya hundido a la otra)
   if (brPhase(s) && s.al && s.al.ep === s.ep) s.al.pairs.forEach(([a, b]) => {
     const ra = rows.find((r) => r.key === a), rb = rows.find((r) => r.key === b);
@@ -697,7 +720,8 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
     const avg = Math.round(R.reduce((t, r) => t + r.score, 0) / R.length);
     R.forEach((r) => (r.score = avg));
   });
-  rows.sort((a, b) => b.score - a.score || (e.rnd() < 0.5 ? -1 : 1));
+  // (en la Lalaparuza un empate no se sortea: manda el mismo orden que el cuadro)
+  rows.sort((a, b) => b.score - a.score || (lz ? 0 : e.rnd() < 0.5 ? -1 : 1));
   // Por grupos: se ordenan los grupos por su media y, dentro de cada uno, por la nota de cada una (como en la historia)
   let groupOf: Record<string, number> | null = null;
   let order: number[] = [];
@@ -799,7 +823,7 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
     .map((c, i) => (c.lines[0] && /^(Ahora h|H)ablamos con /.test(c.lines[0][1]) ? { ...c, lines: [[c.lines[0][0], c.lines[0][1].replace(/^(Ahora h|H)ablamos con /, i ? "Ahora hablamos con " : "Hablamos con ")] as [string, string], ...c.lines.slice(1)] } : c));
   // Por grupos: antes de las críticas una a una, el jurado valora cada grupo por su nombre
   const gcrit = G ? (isAW(s) ? order.slice(0, 1) : order).map((gi, pos) => ({ name: G.names[gi], keys: G.members[gi], lines: grupoCritica(G.names[gi], pos === 0 ? "top" : pos === order.length - 1 || (pjPhase(s) && order.length >= 3 && pos === order.length - 2) ? "low" : "mid", e.rnd).map(([k, t]) => [NOMBRE_JURADO[k], t] as [string, string]) })) : undefined;
-  return { ...s, rows, crit, gcrit, brTop, pjTray, jueces };
+  return { ...s, ...(invEf ? { inv: { ...s.inv!, ef: invEf } } : {}), rows, crit, gcrit, brTop, pjTray, jueces };
 }
 
 const writeTrack = (s: RoomState, rows: Row[]) => {

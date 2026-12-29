@@ -3895,3 +3895,8 @@ body.portrait .jg-modo small { font-size: 18px; flex-basis: 100%; }
 .wi-meta ellipse { fill: rgba(255, 216, 77, .35); stroke: #ffb800; stroke-width: 3; animation: wi-meta .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
 @keyframes wi-meta { from { transform: scale(.7); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wi-meta ellipse { animation: none; } }
+
+/* Multijugador: aviso del código de sala */
+.mp-code-av { min-height: 1.3em; margin: 4px 0 0; color: #b0123f; font: 700 14px/1.3 Poppins, sans-serif; }
+body.portrait .mp-code-av { font-size: 21px; }
+#mp-code[aria-invalid] { border-color: #d6204f; }
