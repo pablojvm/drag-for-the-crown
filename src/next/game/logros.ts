@@ -32,7 +32,6 @@ export function unlock(ids: string[]) {
   if (nuevos) ganarNivel(kv, nuevos * XP_LOGRO);
   touch();
 }
-export const logrosDone = () => read<Record<string, string>>("dftc-achievements", {});
 /** Lipsticks: la moneda del multijugador. */
 export const sequins = () => read<number>("dftc-sequins", 0);
 /** Rudollars: la moneda del modo normal. */

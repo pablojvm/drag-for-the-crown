@@ -10,67 +10,8 @@ const PRESENTADORAS = {
   ambrossi: { name: "Javier Ambrossi", role: "Jurado · Los Javis", img: "./images/hosts/javier-ambrossi.png" },
   calvo: { name: "Javier Calvo", role: "Jurado · Los Javis", img: "./images/hosts/javier-calvo.png", side: "right" },
 };
-
-const DIALOGOS = {
-  bienvenida: [
-    ["host", "¡Bienvenidas, reinas, a {temporada}! Aquí solo una se lleva la corona."],
-    ["judge", "Queremos ver talento, carisma y mucha personalidad. Nada de medias tintas."],
-  ],
-  tallerTrasExpulsion: [
-    ["r1", "Qué raro se hace el taller sin {fuera}... dejó su espejo lleno de purpurina."],
-    ["r2", "Pues ya sabéis lo que toca: o espabilamos, o la siguiente es una de nosotras."],
-    ["r1", "{yo}, ¿cómo lo llevas? Te vi muy tranquila en la pasarela."],
-  ],
-  tallerPrimerDia: [
-    ["r1", "Madre mía, cuánta reina junta. ¿Tú de dónde vienes, {yo}?"],
-    ["r2", "Da igual de dónde venga: aquí todas empezamos de cero."],
-  ],
-  // rel: cómo cambia tu relación con cada compañera (+ aliada, - rival)
-  respuestas: [
-    { txt: "He venido a por la corona.", reply: ["r2", "Uy, qué segura se la ve. Ya veremos en la pasarela."], bonus: 150, rel: { r2: -1 } },
-    { txt: "Estoy nerviosa, pero con muchas ganas.", reply: ["r1", "Normal, reina. Los nervios se quitan con la primera pose."], bonus: 100, rel: { r1: 1 } },
-    { txt: "Yo he venido a pasármelo bien.", reply: ["r2", "Eso es lo más importante... aunque ganar tampoco está mal."], bonus: 80, rel: { r1: 1, r2: 1 } },
-  ],
-  regreso: [
-    ["host", "Reinas, antes de empezar... tengo una sorpresa."],
-    ["host", "¡Os presento a una vieja conocida que vuelve a la competición!"],
-    ["r1", "¡He vuelto, y esta vez vengo con todo! Preparaos, chicas."],
-  ],
-  // Untucked: charla tras la crítica. El tono depende de vuestra relación
-  untucked: {
-    tenso: {
-      lines: [["r1", "{yo}, no me ha gustado nada lo que has dicho hoy en el taller."], ["r1", "Aquí todas nos jugamos lo mismo, ¿sabes?"]],
-      choices: [
-        { txt: "Tienes razón, lo siento. No iba a malas.", reply: ["r1", "Vale... te lo acepto. Pero que no se repita."], rel: { r1: 2 } },
-        { txt: "Pues lo digo y lo mantengo, reina.", reply: ["r1", "Muy bien. Nos vemos en la pasarela."], rel: { r1: -1 }, bonus: 120 },
-        { txt: "No voy a entrar en dramas hoy.", reply: ["r1", "Como quieras. Tú misma."], rel: {} },
-      ],
-    },
-    amiga: {
-      lines: [["r1", "¡{yo}! Qué bien has estado hoy, de verdad."], ["r1", "Si seguimos así, nos vemos las dos en la final."]],
-      choices: [
-        { txt: "¡Tú también! Somos un equipazo.", reply: ["r1", "Pues pacto de hermanas: nos cuidamos hasta el final."], rel: { r1: 1 } },
-        { txt: "Gracias... pero aquí solo gana una.", reply: ["r1", "Ya... bueno, también es verdad."], rel: { r1: -1 }, bonus: 80 },
-      ],
-    },
-    neutral: {
-      lines: [["r1", "Oye, {yo}, ¿qué te han parecido las críticas de hoy?"]],
-      choices: [
-        { txt: "Justas. Hay que escuchar al jurado.", reply: ["r1", "Qué madura. Me caes bien."], rel: { r1: 1 } },
-        { txt: "Algunas se han librado de milagro...", reply: ["r1", "¿Lo dices por mí? Ya hablaremos."], rel: { r1: -1 }, bonus: 60 },
-        { txt: "Estoy agotada, mañana hablamos.", reply: ["r1", "Descansa, reina."], rel: {} },
-      ],
-    },
-  },
-  anuncio: [
-    ["host", "Reinas, atención: el reto de esta semana es... ¡{reto}!"],
-    ["host", "Quiero ver ideas claras y buena ejecución. Sorprendedme."],
-  ],
-  final: [
-    ["host", "Hemos llegado a la gran final. Tres reinas, una corona."],
-    ["judge", "Ha sido un camino largo. Ahora demostrad por qué estáis aquí."],
-  ],
-};
+// Juezas y jueces invitados (src/core/invitadas.ts): hablan con la clave inv-<id>
+DFTC.INVITADAS.forEach((i) => (PRESENTADORAS[`inv-${i.id}`] = { name: i.n, role: `Jurado invitado · ${i.rol}`, img: `./images/invitadas/${i.id}.svg`, side: "right" }));
 
 // ===========================================================================
 // HISTORIA RAMIFICADA
@@ -211,13 +152,6 @@ const REENCUENTRO = DFTC.REENCUENTRO;
 const FINAL_SORTEO = DFTC.FINAL_SORTEO;
 
 // ------------------------------- Capitanas ----------------------------------
-const CAPITANAS = {
-  intro: [
-    [["host", "Reinas, esta semana trabajaréis en equipos. Pero antes... ¡minirreto!"], ["host", "Las dos ganadoras serán las capitanas y elegirán a su equipo."]],
-    [["host", "¡Minirreto! Las dos mejores serán capitanas."], ["r1", "Por favor, que no me toque elegir, que lo paso fatal."]],
-  ],
-  miniTitulos: ["¡Posa con el flash!", "¡Pelucas al aire!", "¡Selfie de lujo!", "¡Rápidas como el rayo!"],
-};
 
 // ------------------------------- Nuevos retos -------------------------------
 const COMEDIA = DFTC.COMEDIA;
@@ -289,20 +223,8 @@ const CORAZON_VIDEO = {
   ],
 };
 
-// Improvisación: presentar un programa en directo sin cortar el ritmo
-const IMPRO = [
-  ["Tu compañera se queda en blanco en directo", ["¡Y aquí vemos a mi compañera haciendo un minuto de silencio por su guion!", "Eh... ¿seguimos?", "(Quedarte callada tú también)"]],
-  ["Se cae un foco en mitad del plató", ["¡Señoras y señores, eso es lo que llamamos un momento estelar!", "Uy, qué susto", "¿Paramos la grabación?"]],
-  ["Entra una llamada de una espectadora enfadada", ["Cariño, si llamas para quejarte de mi peluca, ponte a la cola", "Hola, ¿qué tal?", "No sé qué decirle, señora"]],
-  ["Toca la sección de cocina y no hay ingredientes", ["Hoy cocinamos aire con sal. Plato de temporada", "Pues no hay nada", "Nos saltamos la sección"]],
-  ["La invitada no habla español", ["Traduzco yo: dice que soy la más guapa del plató", "¿Alguien traduce?", "Sorry, no English"]],
-  ["Hay que dar paso a publicidad sin avisar", ["Y ahora, publicidad... que las pelucas no se pagan solas", "Vamos a publicidad", "¿Ya?"]],
-  ["El horóscopo en directo", ["Aries: hoy el universo te dice que te compres unos tacones. Todos los signos, en realidad", "Aries tendrá un buen día", "No creo en el horóscopo"]],
-  ["Tu compañera te pisa una frase", ["Qué bien, un dúo. Cantadlo conmigo en casa", "Perdona, hablaba yo", "(Mirarla mal)"]],
-];
-
 // ===========================================================================
-// LOS JAVIS: visitan el taller, anuncian minirretos y opinan en el jurado.
+// LOS JAVIS: opinan en el jurado y, una vez por temporada como mucho, pasan por el taller (#53).
 // Hablan como jurado del juego (frases inventadas, no citas reales).
 // ===========================================================================
 const JAVIS = {
@@ -325,10 +247,6 @@ const JAVIS = {
         { txt: "Anotado. Menos hablar, más brillar.", adv: 3, reply: ["ambrossi", "Nos vamos a acordar de esta frase."] },
         { txt: "¿Y si no me sale?", reply: ["calvo", "Pues que te salga otra cosa, pero que sea tuya."] },
       ] },
-  ],
-  mini: [
-    [["calvo", "Hoy el minirreto lo presentamos nosotros. ¡Qué ilusión!"], ["ambrossi", "Y el premio también lo damos nosotros, así que portaos bien."]],
-    [["ambrossi", "¿Preparadas para el minirreto? Nosotros no, pero vosotras sí."]],
   ],
   critica: DFTC.JAVIS_CRITICA,
 
@@ -523,6 +441,5 @@ const RADIO = {
   pelea: ["Tensión máxima entre {a} y {b} esta semana.", "{a} y {b} han discutido en los espejos. Nadie sabe por qué."],
   corona: ["{a} viene con corona puesta de {s}. Todas la miran de reojo.", "Ojo: {a} ya ganó en {s} y quiere repetir."],
 };
-
 
 // ---- Ampliación: tacones y looks drag (cuadrículas de Gemini)

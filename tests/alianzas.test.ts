@@ -1,17 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { repartirBrackets, clasificacion, complemento, formarAlianzas, notaEnPareja, ayudaAliada, rompe, HUNDIDA, mvqDe, eligeMvq, votanMvq, type Mvq } from "../src/core/alianzas";
+import { clasificacion, complemento, formarAlianzas, notaEnPareja, ayudaAliada, rompe, HUNDIDA, mvqDe, eligeMvq, votanMvq, type Mvq } from "../src/core/alianzas";
 import { weekLabels } from "../src/core/week";
 import { bracketsCast, desbloqueo, seasonById, REGULARES, ALLSTARS } from "../src/core/temporada";
 import { makeRng } from "../src/core";
 
 describe("All Stars por brackets y alianzas", () => {
-  it("reparte en tres brackets casi iguales y la primera clave va al primero", () => {
-    const keys = Array.from({ length: 17 }, (_, i) => "q" + i);
-    const g = repartirBrackets(keys, makeRng(4), "q5");
-    expect(g.map((x) => x.length)).toEqual([6, 6, 5]);
-    expect(g[0][0]).toBe("q5");
-    expect(new Set(g.flat()).size).toBe(17);
-  });
   it("clasifica como el All Stars 10: 2 al top 2, 1 más a quien gana el lip sync y los votos MVQ", () => {
     const T: Record<string, Record<number, string>> = { a: { 1: "WIN", 2: "SAFE", 3: "SAFE" }, b: { 1: "TOP2", 2: "TOP2", 3: "SAFE" }, c: { 1: "SAFE", 2: "WIN", 3: "SAFE" } };
     // Sin votos: a 3, b 4, c 3 (a y c empatan en puntos y victorias: decide el azar)

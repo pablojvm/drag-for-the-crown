@@ -6,7 +6,7 @@ import { useGame, setMuted } from "../store";
 import { signIn, signOut, refreshAcct, localBoard, worldTop, playerName, setPlayerName, storyWins, type TopRow } from "../game/cuenta";
 import type { TrackSnap } from "../game/track";
 import { TrackTabla } from "./Track";
-import { logrosDone, sequins, rudollars, nivelInfo, recogerNivel, revisaMenu } from "../game/logros";
+import { sequins, rudollars, nivelInfo, recogerNivel, revisaMenu } from "../game/logros";
 import { isMusicOn, setMusic } from "../game/music";
 import { premioNivel, sobreTxt } from "../../core/nivel";
 import { SOBRES } from "../../core/cartas";

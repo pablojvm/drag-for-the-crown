@@ -124,8 +124,6 @@ export const SOBRES: Record<Sobre, { n: string; icon: string; cartas: number; mi
   corona: { n: "Sobre corona", icon: "👑", cartas: 10, minimo: "legendaria", color: "#a23dff", color2: "#ffd84d", d: "Diez cartas, con una legendaria asegurada." },
   gigante: { n: "Pelucón gigante", icon: "💇", cartas: 15, minimo: "rara", color: "#ff3d9a", color2: "#ff9ad0", d: "Quince cartas, todas de la misma temporada." },
 };
-/** Orden de valor (para enseñarlos). */
-export const ORDEN_SOBRE: Sobre[] = ["plata", "oro", "diamante", "corona", "gigante", "bienvenida"];
 /** Horas entre sobres gratis. */
 export const GRATIS_H = 8;
 export type Origen = "gratis" | "minirreto" | "reto" | "temporada";

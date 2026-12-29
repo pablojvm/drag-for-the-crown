@@ -9,14 +9,6 @@
   CATEGORIAS.push("Camp absoluto", "Comida basura de lujo", "Cuero y tachuelas", "Galaxia lejana", "Verbena de pueblo");
   BALLS.forEach((b) => b.c.forEach(([n, tag]) => (CAT_TAG[n] = CAT_TAG[n] || tag)));
   const WALK_OF_TAG = { Glamour: "flotado", Camp: "comico", Edgy: "fuerte", Futurista: "fuerte", Folclórico: "provocador" };
-  const MAQUILLAJES = [
-    { n: "Maquillaje dorado de gala", c: "#d4a93a", s: "glam", t: ["Look de gala", "Brilla, brilla"] },
-    { n: "Ojo gráfico en blanco y negro", c: "#222", s: "street", t: ["Blanco y negro"] },
-    { n: "Cara de payaso glam", c: "#ff5fa2", s: "retro", t: ["Camp absoluto"] },
-    { n: "Pestañas de neón y cromo", c: "#6ee7ff", s: "futur", t: ["Futurista", "Galaxia lejana"] },
-    { n: "Lunar y labio rojo racial", c: "#b3122a", s: "folk", t: ["Folclore reinventado", "Verbena de pueblo"] },
-    { n: "Piercings falsos y ojo ahumado", c: "#333", s: "street", t: ["Cuero y tachuelas", "Animal print"] },
-  ];
   const VOICEOVERS = {
     Glamour: ["«Nací brillando y pienso morir brillando»", "«No es un vestido, es una declaración de intenciones»"],
     Camp: ["«Si no te ríes, es que no lo has entendido»", "«Más es más, y hoy es muchísimo más»"],
@@ -26,35 +18,6 @@
   };
   const VOICE_OFF = ["«Hola, soy yo y esto es un vestido»", "«Pues nada, aquí estamos»", "«Me lo he puesto porque estaba limpio»", "«¿Esto ya está grabando?»"];
 
-  // Fase 1 (de casa): sinergia de etiquetas con 3 piezas
-  function prepHome(cat) {
-    const main = CAT_TAG[cat] || "Glamour";
-    const slots = [
-      { k: "look", n: "Outfit", icon: "👗", items: ESTILO_PIEZAS.look.items },
-      { k: "peluca", n: "Peluca / pelo", icon: "💇", items: ESTILO_PIEZAS.peluca.items },
-      { k: "acc", n: "Accesorios / maquillaje", icon: "💄", items: [...ESTILO_PIEZAS.accesorio.items, ...MAQUILLAJES] },
-    ];
-    const tagOf = (it) => TAG_OF_STYLE[it.s];
-    const fit = (it) => (tagOf(it) === main || it.t.includes(cat) ? 22 : 9);
-    return slots.map((sl) => (st) => {
-      const all = sl.items;
-      const a = shuffle(all.filter((x) => tagOf(x) === main || x.t.includes(cat)));
-      const b = shuffle(all.filter((x) => !(tagOf(x) === main || x.t.includes(cat))));
-      const opts = shuffle([a[0] || b[2], b[0], b[1]].filter(Boolean));
-      return {
-        q: `${sl.icon} Elige ${sl.n.toLowerCase()}`,
-        sub: `Categoría: <b>«${esc(cat)}»</b>. Las etiquetas de cada pieza están ocultas: lee bien el nombre.`,
-        opts: opts.map((it) => ({
-          t: `<i class="dc-sw" style="--c:${it.c}"></i>${esc(it.n)}`,
-          go: (s) => {
-            (s.pieces = s.pieces || []).push(it);
-            s.prepRaw = (s.prepRaw || 0) + fit(it);
-            return {};
-          },
-        })),
-      };
-    });
-  }
   // Cierra la preparación de casa: multiplicador por cohesión
   function closeHome(st) {
     const tags = (st.pieces || []).map((it) => TAG_OF_STYLE[it.s]);
@@ -116,51 +79,6 @@
     }
     draw();
   }
-  // Fase 2: el desfile en 3 decisiones
-  function walkSteps(cat, getLookTag) {
-    return [
-      (st) => {
-        const tag = getLookTag(st);
-        const best = WALK_OF_TAG[tag] || "fuerte";
-        const W = [["fuerte", "💥 Paso fuerte", "Editorial, con autoridad"], ["flotado", "🕊️ Flotado", "Elegante, como sin tocar el suelo"], ["comico", "🤪 Cómico", "Con gracia y exageración"], ["provocador", "🔥 Provocador", "Cadera y mirada"]];
-        return {
-          q: "👠 ¿Cómo caminas?",
-          sub: `Tu look es <b>${esc(tag)}</b>. El paso tiene que ir con la ropa.`,
-          opts: W.map(([k, t, d]) => ({ t, d, go: () => (k === best ? { pts: 92, msg: "¡El paso y el look van de la mano!" } : { pts: 52, msg: "Bien caminado, pero no pega mucho con lo que llevas." }) })),
-        };
-      },
-      (st) => ({
-        q: "📸 Final de pasarela: ¿qué haces?",
-        opts: [
-          { t: "🖼️ Pose editorial", d: "Segura y elegante", go: () => ({ pts: ["Glamour", "Edgy"].includes(getLookTag(st)) ? 82 : 68, msg: "Pose limpia. El fotógrafo, contento." }) },
-          { t: "🤡 Gesto de comedia", d: "Arriesgado si el look no es Camp", go: () => (getLookTag(st) === "Camp" ? { pts: 94, msg: "¡Carcajada en el jurado!" } : { pts: 48, msg: "El gesto no casaba con el look." }) },
-          {
-            t: "🎁 Revelación (reveal)",
-            d: "Costura + Carisma. Si sale, puntuación máxima",
-            go: () => {
-              const c = check(["costura", "carisma"], 60 - Math.round(((S.walkMov || 3) - 3) * 5));
-              if (!c.ok) st.atascado = true;
-              return res(c, 100, 15, "¡REVEAL! El público se viene arriba.", "¡Traje atascado! El reveal no se abre...");
-            },
-          },
-        ],
-      }),
-      (st) => {
-        const tag = getLookTag(st);
-        const good = pick1(VOICEOVERS[CAT_TAG[cat] || tag] || VOICEOVERS.Glamour);
-        const other = pick1(VOICEOVERS[pick1(TAGS.filter((t) => t !== (CAT_TAG[cat] || tag)))]);
-        return {
-          q: "🎙️ Frase de cierre (voz en off)",
-          sub: `Categoría: «${esc(cat)}»`,
-          opts: shuffle([
-            { t: good, go: () => { st.voiceGood = true; return { pts: 96, msg: "El jurado asiente: esa frase lo resume todo." }; } },
-            { t: other, go: () => ({ pts: 55, msg: "Bonita frase... para otra categoría." }) },
-            { t: pick1(VOICE_OFF), go: () => ({ pts: 25, msg: "Silencio en la mesa del jurado." }) },
-          ]),
-        };
-      },
-    ];
-  }
   // Pasarela completa (de casa): probador + desfile
   function runRunwayNew(el, cat, done, prefix = "") {
     const preset = (S.prepLooks || {})[cat] || null;
@@ -183,7 +101,6 @@
       });
     }, prefix, { preset });
   }
-
 
   // ------------------------------ Director de escenas (IA) ------------------------------
   // Identidad propia de cada reina (se crea una vez y se recuerda entre temporadas)
@@ -1029,7 +946,6 @@ Devuelve JSON {"ambrossi":"comentario a ${S.queen.name} (máximo 30 palabras)","
       liveRounds(el, { title: "Improvisación", icon: "📺", kind: "improvisación televisiva", attr: "improvisacion", rounds, ph: "Lo que dices en directo..." }, (sc) => { if (sc >= 80) growAttr(sc > 90 ? "improvisacion" : "comedia"); done(sc); });
     }));
   }
-
 
   // ------------------------------ Maxiretos escritos con IA ------------------------------
   // Formulario con caja de texto grande

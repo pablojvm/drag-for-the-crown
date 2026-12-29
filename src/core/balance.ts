@@ -24,4 +24,3 @@ export const BALANCE = {
   // Con 8, jugando bien (80 en el monólogo) vuelves más o menos una de cada dos veces; sin ella, una de cada seis
   repescaDesdeCasa: 8,
 };
-export type Balance = typeof BALANCE;

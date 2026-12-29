@@ -72,6 +72,3 @@ export function lalaScoreDe(saved: number | undefined, tweak: number): number {
   const base = saved ? 92 - (saved - 1) * 12 : 30;
   return Math.round(Math.max(0, Math.min(99, base + t)));
 }
-export function lalaScores(L: Lala, keys: string[], tweak: (k: string) => number): Record<string, number> {
-  return Object.fromEntries(keys.map((k) => [k, lalaScoreDe(L.saved[k], tweak(k))]));
-}

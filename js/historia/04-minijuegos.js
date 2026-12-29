@@ -160,84 +160,6 @@
   }
 
   // ------------------ Minijuego: Snatch Game (con personaje) ----------------
-  function runSnatchGame(el, done) {
-    const N = 6;
-    el.innerHTML = `
-      <div class="mg snatch">
-        <p class="mg-info">🎭 Elige tu personaje para el Snatch Game</p>
-        <div class="sg-chars">${shuffle(SNATCH_PERSONAJES).slice(0, 4)
-          .map((c) => `<button class="btn btn-ghost role sg-char" data-id="${c.id}"><b>${c.icon} ${esc(c.name)}</b><small>Tono ${esc(c.tono)}</small></button>`)
-          .join("")}</div>
-      </div>`;
-    el.querySelectorAll(".sg-char").forEach((b) => b.addEventListener("click", () => play(SNATCH_PERSONAJES.find((c) => c.id === b.dataset.id))));
-    function play(me) {
-      const others = SNATCH_PERSONAJES.filter((c) => c !== me);
-      const mine = shuffle(me.frases);
-      const qs = shuffle(SNATCH_PREGUNTAS).slice(0, N);
-      let i = 0, total = 0, streak = 0, t0 = 0, raf = 0, answered = false, opts = [], laugh = 0;
-      const TIME = 8;
-      el.innerHTML = `
-        <div class="mg snatch">
-          <p class="mg-info">${me.icon} Eres <b>${esc(me.name)}</b> · Pregunta <b id="sg-n">1</b>/${N} · Racha <b id="sg-st">0</b></p>
-          <div class="sg-host"><span>🎤 Supremme pregunta</span><p id="sg-q"></p></div>
-          <div class="sg-bar"><div id="sg-time"></div></div>
-          <div class="sg-opts" id="sg-opts"></div>
-          <div class="sg-laugh"><span>😂 Risas del público</span><div><i id="sg-lg"></i></div></div>
-          <p class="mg-info" id="sg-msg">Responde como ${esc(me.name)}: ¡que se note el personaje!</p>
-        </div>`;
-      function ask() {
-        answered = false;
-        const other = pick1(others);
-        opts = shuffle([
-          { t: mine[i % mine.length], v: "in", },
-          { t: pick1(other.frases), v: "out", from: other },
-          { t: pick1(SNATCH_PLANAS), v: "flat" },
-        ]);
-        $("#sg-n").textContent = i + 1;
-        $("#sg-q").textContent = qs[i];
-        $("#sg-opts").innerHTML = opts.map((o, k) => `<button class="btn btn-ghost sg-opt" data-k="${k}"><b>${k + 1}</b> ${esc(o.t)}</button>`).join("");
-        el.querySelectorAll(".sg-opt").forEach((b) => b.addEventListener("click", () => choose(+b.dataset.k)));
-        t0 = performance.now();
-      }
-      function choose(k) {
-        if (answered) return;
-        answered = true;
-        const o = opts[k];
-        const left = Math.max(0, 1 - (performance.now() - t0) / 1000 / TIME);
-        let pts = 0, msg;
-        if (!o) { msg = "Te has quedado en blanco. Silencio incómodo... 😶"; streak = 0; }
-        else if (o.v === "in") { streak++; pts = 70 + left * 30 + Math.min(20, (streak - 1) * 7); msg = streak >= 3 ? `¡Estás on fire! El plató se cae de risa 🔥 (racha x${streak})` : "¡Carcajada! Eso es puro personaje 😂"; }
-        else if (o.v === "out") { streak = 0; pts = 35; msg = `Tiene gracia... pero eso lo diría ${o.from.name}, no tú. 😬`; }
-        else { streak = 0; pts = 8; msg = "Uf. Se te ha ido el personaje. Grillos. 🦗"; }
-        pts = Math.min(100, pts);
-        total += pts;
-        laugh = Math.min(100, laugh * 0.5 + pts * 0.7);
-        $("#sg-lg").style.width = laugh + "%";
-        $("#sg-st").textContent = streak;
-        $("#sg-msg").textContent = msg;
-        el.querySelectorAll(".sg-opt").forEach((b, j) => b.classList.add(opts[j].v === "in" ? "best" : "dim"));
-        pts >= 70 ? Sound.powerup && Sound.powerup() : Sound.impact();
-        setTimeout(() => {
-          i++;
-          if (i >= N) { stop(); return done(Math.min(100, total / N)); }
-          ask();
-        }, 1400);
-      }
-      function tick(t) {
-        const left = Math.max(0, 1 - (t - t0) / 1000 / TIME);
-        const bar = $("#sg-time");
-        if (bar && !answered) bar.style.width = left * 100 + "%";
-        if (left <= 0 && !answered) choose(-1);
-        raf = requestAnimationFrame(tick);
-      }
-      const onKey = (e) => { const k = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code]; if (k !== undefined) choose(k); };
-      function stop() { cancelAnimationFrame(raf); docOff("keydown", onKey); }
-      docOn("keydown", onKey);
-      cleanup = stop;
-      ask();
-      raf = requestAnimationFrame(tick);
-    }
-  }
 
   // ------------------------- Minijuego: Snatch Game ------------------------
   const PREGUNTAS = [
@@ -719,25 +641,6 @@
   }
 
   // ------------------------- Minijuego: el Ball -----------------------------
-  function runBall(el, done) {
-    const cats = shuffle(CATEGORIAS).slice(0, 3), scores = [];
-    let timer = 0;
-    function next() {
-      const k = scores.length;
-      if (k >= 3) return done(scores[0] * 0.3 + scores[1] * 0.3 + scores[2] * 0.4);
-      const made = k === 2;
-      el.innerHTML = `<div class="mg"><p class="eyebrow">Look ${k + 1} de 3 · ${made ? "hecho en el taller" : "traído de casa"}</p><h3 class="ball-cat">«${esc(cats[k])}»</h3>${made ? `<p class="muted">Primero cóselo con lo que caiga del cielo... y luego a desfilarlo.</p>` : ""}</div>`;
-      cleanup = () => clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!made) return runEstilismo(el, cats[k], (sc) => { scores.push(sc); next(); }, 2, `Look ${k + 1}/3 · `);
-        runDiseno(el, (build) => {
-          el.innerHTML = "";
-          runPasarela(el, (walk) => { scores.push(build * 0.6 + walk * 0.4); next(); }, 3, `Look 3/3 · ${cats[k]} (hecho aquí)`);
-        }, MATERIALES_RAROS, 15);
-      }, 1300);
-    }
-    next();
-  }
 
   // ------------------------- Minijuego: guion (actuación) -------------------
   function runGuion(el, done) {

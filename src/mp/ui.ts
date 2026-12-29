@@ -1,5 +1,6 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
 import { lalaElimina } from "../core/lala";
+import { INVITADAS, invitadaPorId, criticasInvitada, resumenInvitada } from "../core/invitadas";
 import { corazonesTxt } from "../core/dinamicas";
 import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
 import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
@@ -180,7 +181,7 @@ function entry() {
         <label class="mp-field">Tu nombre <input id="mp-name" maxlength="12" value="${esc(myName())}"></label>
         <div class="mp-join">
           <span class="mp-lbl">¿Tienes un código?</span>
-          <div class="mp-join-row"><input id="mp-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" aria-label="Código de la sala"><button class="btn btn-primary" id="mp-join">Unirse</button></div>
+          <div class="mp-join-row"><input id="mp-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" aria-label="Código de la sala"><button class="btn btn-primary" id="mp-join">Unirse</button></div><p class="mp-code-av" id="mp-code-av" role="alert"></p>
         </div>
       </div>
       ${liveHTML()}${savedHTML()}
@@ -221,7 +222,15 @@ function entry() {
     body().innerHTML = `<div class="story-card"><h3>Abriendo la sala...</h3></div>`;
     room.create(name, id, ritmo, { fmt: api().formato(id), ia });
   };
-  $("#mp-join")!.onclick = () => { const c = ($("#mp-code") as HTMLInputElement).value.trim().toUpperCase(); if (c.length === 5) { const name = nm(); room.join(c, name); body().innerHTML = `<div class="story-card"><h3>Entrando en la sala ${esc(c)}...</h3></div>`; } };
+  $("#mp-join")!.onclick = () => {
+    const inp = $("#mp-code") as HTMLInputElement, c = inp.value.trim().toUpperCase(), av = $("#mp-code-av")!;
+    // Código a medias: se dice, en vez de no hacer nada (#61)
+    if (!/^[A-Z]{5}$/.test(c)) { av.textContent = c ? "El código tiene 5 letras." : "Escribe el código de la sala: son 5 letras."; inp.setAttribute("aria-invalid", "true"); inp.focus(); return; }
+    room.join(c, nm());
+    body().innerHTML = `<div class="story-card"><h3>Entrando en la sala ${esc(c)}...</h3><button class="btn btn-ghost" id="mp-join-no">Cancelar</button></div>`;
+    $("#mp-join-no")!.onclick = () => { room.cancelar(); entry(); };
+  };
+  ($("#mp-code") as HTMLInputElement).oninput = (ev) => { $("#mp-code-av")!.textContent = ""; (ev.target as HTMLElement).removeAttribute("aria-invalid"); };
   const back = $("#mp-back"); if (back) back.onclick = exit;
   // Partidas pausadas: un solo botón. Primero intenta entrar en la sala por si otra ya la ha reabierto; si no existe, la reabre ella.
   document.querySelectorAll<HTMLElement>("[data-resume]").forEach((b) => (b.onclick = () => {
@@ -426,7 +435,11 @@ const pjNames = (s: RoomState, ks: string[]) => {
 };
 const pjList = (s: RoomState, ks: string[]) => pjNames(s, ks).join(", ").replace(/, ([^,]*)$/, " y $1");
 const names = (s: RoomState, ks: string[]) => ks.map((k) => keyName(s, k)).join(", ").replace(/, ([^,]*)$/, " y $1");
-const SPEAKER: Record<string, string> = { Supremme: "host", "Supremme de Luxe": "host", "Ana Locking": "judge", "Javier Ambrossi": "ambrossi", "Javier Calvo": "calvo" };
+const SPEAKER: Record<string, string> = { Supremme: "host", "Supremme de Luxe": "host", "Ana Locking": "judge", "Javier Ambrossi": "ambrossi", "Javier Calvo": "calvo", ...Object.fromEntries(INVITADAS.map((i) => [i.n, `inv-${i.id}`])) };
+/** La jueza invitada de esta semana (si la hay). */
+const invDe = (s: RoomState) => (s.inv && s.inv.ep === s.ep ? invitadaPorId(s.inv.id) : null);
+/** Veredicto: lo que la invitada ha movido la nota de cada jugadora. */
+const invNota = (s: RoomState) => { const inv = s.inv?.ef ? invDe(s) : null; if (!inv) return ""; const t = resumenInvitada((s.rows || []).filter((r) => isP(r.key)).map((r) => ({ nombre: keyName(s, r.key), ef: s.inv!.ef![r.key] || 0 }))); return `<p class="muted">${inv.e} <b>${esc(inv.n)}</b> se ha fijado en ${esc(inv.mira)}: ${t ? esc(t) : "os deja a todas como estabais"}.</p>`; };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const hostName = (s: RoomState) => s.players.find((p) => p.id === s.host)?.name || "la anfitriona";
 /** Rellena los huecos de los textos de siempre ({reto}, {temporada}...) para que todas lean lo mismo. */
@@ -629,6 +642,9 @@ function render(s0: RoomState) {
       // Como en la historia: suena la sirena, entra Supremme y, en All Stars, pregunta por el pintalabios que no se vio
       const base: [string, string][] = api().announceLines(s.ep, s.season);
       const lines: [string, string][] = [["@siren", ""], ...base.slice(0, 1), ...(rv ? [["host", `Antes de nada... ${keyName(s, rv.by)}, la semana pasada no llegamos a verlo. ¿A quién habías elegido tú?`], ["@reveal", ""]] as [string, string][] : []), ...base.slice(1)];
+      // El rumor: lo suelta una reina del juego y otra da la pista de en qué se fija
+      const inv = invDe(s), cot = aliveKeys(s).filter((k) => !isP(k));
+      if (inv) { const a = cot.length ? pick(cot) : null, b = cot.filter((k) => k !== a); const rumor: [string, string][] = a ? [[`q:${idOf(a)}`, inv.rumor], [`q:${idOf(b.length ? pick(b) : a)}`, inv.pista]] : [["host", `Ya habréis oído el rumor: esta semana viene ${inv.n}. Se fija en ${inv.mira}.`]]; lines.unshift(...rumor); }
       // La pasarela no se dice aquí: la anuncia Supremme después del reto («La categoría es...»)
       // Giros de final de temporada
       if (s.immune && s.immune.ep === s.ep) lines.push(["host", `${keyName(s, s.immune.key)}, tú eres la primera finalista: esta semana no puedes caer al bottom. Eso sí, ganar... también puedes ganar.`]);
@@ -703,13 +719,17 @@ function render(s0: RoomState) {
       const lz: [string, string][] = s.lala?.done ? [["host", `${names(s, s.lala.bottom || [])}: habéis perdido todos vuestros duelos.`], ["@lala", ""]] : [];
       const lines: [string, string][] = [...lz, ["host", s.lala?.done ? "Reinas, el torneo ha terminado. Tengo algo que deciros..." : "Reinas, la pasarela ha terminado. Tengo algo que deciros..."], ...(Math.random() < 0.5 ? [...safeL, ...judgedL] : [...judgedL, ...(safe.length ? [["host", `Las demás, ${nmL(sh(safe))}: estáis a salvo.`] as [string, string]] : [])]), ["@call", ""]];
       if (safe.length) lines.push(["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."]);
+      const inv = s.inv?.ef ? invDe(s) : null, invK = inv ? `inv-${inv.id}` : "";
+      if (inv) lines.push(["host", `Esta semana nos acompaña en el jurado... ¡${inv.n}!`], [invK, inv.entrada]);
+      // Y al final, una frase para cada una (la misma en todas las pantallas)
+      const despide = (): [string, string][] => { if (!inv) return []; const L = judged.slice(0, 6).map((k) => ({ key: k, nombre: keyName(s, k), ef: s.inv!.ef![k] || 0 })), C = criticasInvitada(inv, L, s.ep * 7 + inv.n.length, s.fmt === "winners"); return [["host", `${inv.n}, ¿qué te han parecido?`], ...L.map((x) => [invK, C[x.key]] as [string, string])]; };
       // Por grupos: primero cada grupo, por su nombre
       // En parejas, el jurado valora a cada pareja (no una a una)
       // (solo las parejas que reciben valoración: las salvadas ya se han ido al backstage)
-      if (pjW) { s.gcrit!.filter((g) => g.keys.some((k) => judged.includes(k))).forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); return lines; }
+      if (pjW) { s.gcrit!.filter((g) => g.keys.some((k) => judged.includes(k))).forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); return [...lines, ...despide()]; }
       if (s.gcrit?.length) { lines.push(["host", "Vamos a empezar por los grupos."]); s.gcrit.forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); lines.push(["host", "Y ahora, una a una."]); }
       (s.crit || []).forEach((c) => c.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])));
-      return lines;
+      return [...lines, ...despide()];
     }, () => `<p class="eyebrow">Las críticas del jurado</p>${replicasHTML(s, pjPhase(s) && !!s.gcrit?.length)}${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`, () =>
       document.querySelectorAll<HTMLElement>("[data-rep]").forEach((b) => (b.onclick = () => room.replica(b.dataset.rep!))));
   }
@@ -752,7 +772,7 @@ function render(s0: RoomState) {
       : AS(s)
       ? [["host", "Reinas, he tomado algunas decisiones."], ["host", `${names(s, of("TOP2"))}: sois las dos mejores de la semana. ¡Os vais a jugar el poder en un lip sync!`], ["host", `${names(s, of("BTM2"))}: lo siento, estáis en el bottom. Una de vosotras se irá a casa.`]]
       : [["host", "Reinas, he tomado algunas decisiones."], ["host", of("WIN").length > 1 ? `${names(s, of("WIN"))}... ¡las dos habéis ganado el reto! Doble victoria esta semana.` : `${names(s, of("WIN"))}, ¡enhorabuena, has ganado el reto!`], ...(s.paseEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡tienes el pase directo a la gran final!`] as [string, string]] : []), ...(s.finalistaEp === s.ep && of("WIN").length ? [["host", `${keyName(s, of("WIN")[0])}, ¡eres la primera finalista de la temporada!`] as [string, string]] : []), ["host", triple ? (s.fmt === "moneda" ? `${names(s, btm)}: sois el bottom de tres... y esta es la temporada de la moneda.` : `${names(s, btm)}: vais al lip sync a tres bandas. Se salva una y se van dos.`) : `${names(s, btm)}: es la hora de que hagáis el lip sync for your life.`]],
-    () => `<p class="eyebrow">${ud ? "🏆 Lalaparuza · el torneo ha terminado" : "Las decisiones del jurado"}</p>${s.gcrit?.length ? `<p class="gold">🏆 Grupo ganador: <b>${esc(s.gcrit[0].name)}</b></p>` : ""}<div class="verdict">${AS(s) || AW ? grp(["TOP2", "BTOP"], AW ? `${LL} Top 2: lip sync por la estrella` : "💄 Top 2: lip sync por el poder", "win") : grp(["WIN"], "👑 Ganadora del reto", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE"], "🙂 A salvo", "high")}${grp(["LOW"], "😬 A salvo... por los pelos", "low")}${grp(["BTM2", "BTM3"], AS(s) ? "💔 Bottom: una se irá con el pintalabios" : triple ? (s.fmt === "moneda" ? "🪙 Bottom de tres: decide la moneda" : "💔 Lip sync a tres bandas") : ud ? "💔 Último duelo: la que pierda se va a casa" : "💔 Bottom: lip sync for your life", "btm")}</div>${block ? `<p class="muted">🚫 ${esc(keyName(s, block.id))} estaba bloqueada esta semana.</p>` : ""}${starsTable(s)}`);
+    () => `<p class="eyebrow">${ud ? "🏆 Lalaparuza · el torneo ha terminado" : "Las decisiones del jurado"}</p>${s.gcrit?.length ? `<p class="gold">🏆 Grupo ganador: <b>${esc(s.gcrit[0].name)}</b></p>` : ""}<div class="verdict">${AS(s) || AW ? grp(["TOP2", "BTOP"], AW ? `${LL} Top 2: lip sync por la estrella` : "💄 Top 2: lip sync por el poder", "win") : grp(["WIN"], "👑 Ganadora del reto", "win")}${grp(["HIGH"], "✨ Buen trabajo, estáis a salvo", "high")}${grp(["SAFE"], "🙂 A salvo", "high")}${grp(["LOW"], "😬 A salvo... por los pelos", "low")}${grp(["BTM2", "BTM3"], AS(s) ? "💔 Bottom: una se irá con el pintalabios" : triple ? (s.fmt === "moneda" ? "🪙 Bottom de tres: decide la moneda" : "💔 Lip sync a tres bandas") : ud ? "💔 Último duelo: la que pierda se va a casa" : "💔 Bottom: lip sync for your life", "btm")}</div>${invNota(s)}${block ? `<p class="muted">🚫 ${esc(keyName(s, block.id))} estaba bloqueada esta semana.</p>` : ""}${starsTable(s)}`);
   }
   if (s.phase === "reencuentro") return reencuentro(s);
   if (s.phase === "finalistas") return finalistas(s);

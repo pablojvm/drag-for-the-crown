@@ -4,7 +4,6 @@
   // el lip sync, las notas, los diálogos y los textos del jurado. Mientras dura (S.mp) no se guarda la partida individual;
   // la IA solo se usa si la sala se creó con ella (S.mpIA).
   const MP_RETOS = ["talento", "snatch", "roast", "rusical", "actuacion", "diseno", "makeover", "impro", "equipos", "publicidad", "talkshow", "branding"];
-  const mpQ = (k) => (k === "me" ? S.queen : qById(k));
   const mpApi = {
     begin(queenId, seasonId, rivalIds, opts = {}) {
       runId++;
@@ -231,7 +230,8 @@ Devuelve JSON {"discusiones":[{"n":1,"lineas":[{"juez":"host|judge|ambrossi|calv
       S.miniWin = extra.giver || null;
       S.juryNotes = null; S.liveEp = 0;
       // Si se hizo en directo, lo que pensó el jurado viaja con la nota para las críticas
-      RETOS[tipo].run(el, (raw) => { cleanup = null; cb(Math.round(raw), S.liveEp === S.ep ? juryTxt() : ""); });
+      const id = runId;
+      jgEntrada(el, tipo, titulo, () => id === runId && RETOS[tipo].run(el, (raw) => { cleanup = null; cb(Math.round(raw), S.liveEp === S.ep ? juryTxt() : ""); }));
     },
     runway(el, cat, cb) { const id = runId; catAnnounce(cat, () => { if (id !== runId) return; el = body(); el.innerHTML = `<div id="story-play"></div>`; runRunwayNew(el.querySelector("#story-play"), cat, (walk) => { cleanup = null; cb(Math.round(walk)); }); }); },
     lipsync(el, rivalId, cb) { runLipsync(el, qById(rivalId), (won, score) => { cleanup = null; cb(!!won, Math.round(score || 0)); }); },

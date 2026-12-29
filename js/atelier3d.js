@@ -202,7 +202,6 @@ const Atelier3D = (() => {
     return { g, legs };
   }
 
-
   // ================= Cuerpo real (models/cuerpo.glb con formas Bajita y Grande) =================
   let REAL = null;
   // Lector mínimo de GLB: posiciones, normales, UV, índices y formas clave
@@ -383,7 +382,6 @@ const Atelier3D = (() => {
     return rows;
   }
   const legRow = (s) => s.split ? { rx: s.leg.rx, zf: s.leg.zf, zb: s.leg.zb, cx: s.leg.cx } : null;
-  const armRow = (s) => s.arm ? { rx: s.arm.rx, zf: s.arm.rz, zb: s.arm.rz, cx: s.arm.cx, cz: s.arm.cz } : null;
   const mirror = (rows) => rows.map((r) => ({ ...r, cx: -(r.cx || 0) }));
 
   function realGarment(B, spec) {

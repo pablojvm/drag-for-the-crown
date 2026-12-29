@@ -483,7 +483,6 @@
       q: { r1, r2, r3 },
     };
   }
-  const ctxFor = (titulo) => ctxWith(pick1(S.rivals), { reto: titulo });
 
   const isFinal = () => !S.meOut && S.rivals.length <= 3 && twistOf() !== "winners";
 

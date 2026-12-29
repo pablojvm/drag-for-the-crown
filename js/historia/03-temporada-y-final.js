@@ -1,50 +1,4 @@
   // ------------------------- Capitanas y equipos ---------------------------
-  // Minirreto previo: las dos mejores son capitanas y eligen equipo por turnos
-  function captains(then) {
-    // Desde el segundo capítulo, las capitanas son las dos mejores del capítulo anterior
-    const prev = prevRank([S.queen, ...S.rivals]);
-    if (prev) {
-      const caps = prev.slice(0, 2), nm = (q) => (q === S.queen ? "tú" : q.name);
-      return dialog([["host", "Reinas, esta semana trabajaréis en equipos."], ["host", `Las capitanas serán las mejores de la semana pasada: ${caps.map((q) => (q === S.queen ? S.queen.name : q.name)).join(" y ")}.`]], ctxWith(pick1(S.rivals)), () => {
-        body().innerHTML = `
-          <div class="story-card">
-            <p class="eyebrow">Capitanas</p>
-            <h3>${caps.includes(S.queen) ? "¡Eres capitana! 👑" : `Capitanas: ${esc(caps[0].name)} y ${esc(caps[1].name)}`}</h3>
-            <p class="muted">Por cómo quedasteis el capítulo anterior. Elige primero ${esc(nm(caps[0]))}.</p>
-            <ol class="ranking">${caps.map((q, k) => `<li style="--i:${k}" class="${q === S.queen ? "me" : ""}"><i style="background-image:url('${photo(q)}')"></i><span>${esc(q.name)}</span><b class="tag win">Capitana</b></li>`).join("")}</ol>
-            <button class="btn btn-primary" id="story-next">Elegir equipos</button>
-          </div>`;
-        $("#story-next").addEventListener("click", () => draft(caps[0], caps[1], then));
-      });
-    }
-    dialog(pickFresh(CAPITANAS.intro), ctxWith(pick1(S.rivals)), () => {
-      body().innerHTML = `<div id="story-play"></div>`;
-      Music.play("reto");
-      runMiniFlash($("#story-play"), pick1(CAPITANAS.miniTitulos), (raw) => {
-        cleanup = null;
-        if (typeof window.__forceScore === "number") raw = window.__forceScore;
-        Music.stop();
-        const sc = [{ q: S.queen, s: Math.round(raw), me: true }, ...S.rivals.map((q) => ({ q, s: Math.round(clamp(rivalScore(q) + rnd(-12, 8), 0, 99)) }))].sort((a, b) => b.s - a.s);
-        const caps = [sc[0].q, sc[1].q];
-        if (sc[0].me) {
-          S.advice += 3;
-          S.points += 300;
-        }
-        header();
-        body().innerHTML = `
-          <div class="story-card">
-            <p class="eyebrow">Minirreto · resultados</p>
-            <h3>${caps.includes(S.queen) ? "¡Eres capitana! 👑" : `Capitanas: ${esc(caps[0].name)} y ${esc(caps[1].name)}`}</h3>
-            ${sc[0].me ? `<p class="gold">Ganas el minirreto: +3 en el reto y eliges primero.</p>` : ""}
-            <ol class="ranking">${sc
-              .map((r, k) => `<li style="--i:${k}" class="${r.me ? "me" : ""}"><i style="background-image:url('${photo(r.q)}')"></i><span>${esc(r.q.name)}</span>${k < 2 ? `<b class="tag win">Capitana</b>` : ""}</li>`)
-              .join("")}</ol>
-            <button class="btn btn-primary" id="story-next">Elegir equipos</button>
-          </div>`;
-        $("#story-next").addEventListener("click", () => draft(caps[0], caps[1], then));
-      });
-    });
-  }
   function draft(capA, capB, then) {
     const teams = new Map([[capA, [capA]], [capB, [capB]]]);
     let pool = [S.queen, ...S.rivals].filter((q) => q !== capA && q !== capB);
@@ -1028,30 +982,6 @@
   }
 
   // ------------------------- Reto por equipos ------------------------------
-  function runEquipos(el, done) {
-    // Tu equipo: la mitad del reparto, con preferencia por tus aliadas.
-    // La que se va esta semana (rivals[0]) y la otra del bottom van al equipo Oro.
-    ensureTeam();
-    const ROLES = [
-      { id: "solista", name: "🎤 Solista", desc: "Más riesgo, más premio: x1.2 si lo haces bien (60+), -10 si no.", f: (s) => (s >= 60 ? s * 1.2 : s - 10) },
-      { id: "coros", name: "🎶 Coros", desc: "Equilibrada: tu nota tal cual.", f: (s) => s },
-      { id: "fondo", name: "💃 Bailarina de fondo", desc: "Segura pero discreta: x0.9 con un mínimo de 45.", f: (s) => Math.max(45, s * 0.9) },
-    ];
-    el.innerHTML = `
-      <div class="story-card">
-        <p class="eyebrow">Equipo Rosa (el tuyo)</p>
-        <div class="team-row">${[S.queen, ...S.team].map((q) => `<span><i style="background-image:url('${photo(q)}')"></i>${esc(q.name)}</span>`).join("")}</div>
-        <h3>¿Qué papel quieres en el grupo?</h3>
-        <div class="role-list">${ROLES.map((r, k) => `<button class="btn btn-ghost role" data-k="${k}"><b>${r.name}</b><small>${r.desc}</small></button>`).join("")}</div>
-      </div>`;
-    el.querySelectorAll(".role").forEach((b) =>
-      b.addEventListener("click", () => {
-        const role = ROLES[+b.dataset.k];
-        el.innerHTML = "";
-        runRusical(el, (s) => done(Math.max(0, Math.min(100, role.f(s)))));
-      }),
-    );
-  }
 
   // Si no hubo elección de capitanas (p. ej. en pruebas), equipo por afinidad
   function ensureTeam() {

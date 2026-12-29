@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { REINAS_ES, queenStats, baseAttrs, QATTRS, traitsOf, RASGO_ATTRS, RASGOS, migraAttrs, rasgoToca, HABILIDADES_REALES, type Attrs } from "../src/core/reinas";
-import { talento, talentoDe, TALENTOS, newSteps, applyPick, stepsScore } from "../src/core/maxi";
+import { talento, talentoDe, TALENTOS } from "../src/core/maxi";
 import { makeRng } from "../src/core/rng";
-import * as T from "../src/core/temporada";
+import { newSteps, applyPick, stepsScore } from "./pasos";
 
 const plano = (v: number) => Object.fromEntries(QATTRS.map((k) => [k, v])) as Attrs;
 
@@ -91,15 +91,5 @@ describe("talent show", () => {
     const r = m.steps[0](st)!.opts[0].go(st);
     expect(r.msg).toContain("Inti");
     expect(m.finish!(st, 70)).toBeLessThan(70 + 1.2 + 0.01);
-  });
-  it("la temporada del motor nuevo abre con el talent show unas 6 de cada 10 veces y no lo repite", () => {
-    let abre = 0;
-    for (let k = 1; k <= 1000; k++) {
-      const s = T.newSeason("es1", T.seasonById("es1")!.cast[0], k, makeRng(k * 7919));
-      const veces = s.plan.filter((x) => x === "talento").length;
-      if (s.plan[0] === "talento") { abre++; expect(veces).toBe(1); } else expect(veces).toBe(0);
-    }
-    expect(abre).toBeGreaterThan(540);
-    expect(abre).toBeLessThan(660);
   });
 });

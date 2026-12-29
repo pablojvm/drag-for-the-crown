@@ -1,13 +1,10 @@
 // Lip sync del motor nuevo: las reglas son las del núcleo (src/core/lipsync.ts); aquí solo se lleva la partida.
 import { lsMove, rivalStrength, LS_STEPS, EMOTES, type LsKind, type LsAttrs } from "../../core/lipsync";
-import { ARCADE_QUEENS, type ArcadeQueen } from "./data";
+import { ARCADE_QUEENS } from "./data";
 import { queenOf } from "./queens";
 import { verdictSound } from "./music";
 import "./beat"; // la música del lip sync sigue a la partida sola
 import { get, set } from "../store";
-
-/** Atributos de lip sync (1 a 10) a partir de las estadísticas del arcade (1 a 5). */
-export const lsAttrs = (q: ArcadeQueen): LsAttrs => ({ lipsync: q.stats.speed * 2, baile: q.stats.speed * 2, carisma: Math.min(10, q.stats.lives * 2), costura: q.stats.power * 2, moda: q.stats.power * 2 });
 
 const RIVAL_LINES = [
   ["{r} arranca muy segura, mirando a cámara.", "{r} empieza con calma, guardándose algo."],

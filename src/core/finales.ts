@@ -19,16 +19,6 @@ export const allWinnersTier = (top: number, bottom: number) => (bottom > 1 ? `${
 /** Puestos de las que no llegan a la final de All Winners: la QoSDADHH queda justo detrás (5ª con top 4) y el resto empatadas (6ª/9ª). */
 export const allWinnersBottom = (top: number, bottom: number) => ({ qosd: `${top + 1}º`, rest: allWinnersTier(top + 1, bottom - 1) });
 
-/**
- * Lalaparuza: nota según hasta dónde llega cada una en el cuadro (la campeona arriba, las que caen pronto abajo).
- * `reached`: 0 = cae en la ronda previa, r = cae en esa ronda, R + 1 = gana. `tweak` matiza entre -4 y 4.
- */
-export function lalaScore(o: { reached: number; R: number; champ: boolean; top2: boolean; tweak?: number }): number {
-  const base = o.champ ? 95 : o.top2 ? 93 : 42 + (o.reached / o.R) * 46;
-  const t = Math.max(-4, Math.min(4, o.tweak || 0));
-  return Math.round(Math.max(0, Math.min(99, base + t)));
-}
-
 /** Formas de la gran final (se sortea una en el reencuentro). All Winners tiene la suya. */
 export type FinalFmt = "torneo" | "reto" | "track" | "votan" | "cuatro" | "cadena" | "parejas";
 export const FINALES: Record<FinalFmt, { n: string; icon: string; d: string }> = {

@@ -24,7 +24,6 @@ export interface MaxiCtx {
   giver?: (Mate & { rel: number }) | null;
 }
 
-export const newSteps = (): StepsState => ({ total: 0, wsum: 0, focus: 50 });
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Chequeo de atributos: la probabilidad sube con la media de los atributos frente a la dificultad. */
@@ -34,18 +33,6 @@ export function check(attrs: Attrs, keys: QAttr[], diff: number, roll: number) {
   const ok = roll < p;
   return { ok, txt: `🎲 ${keys.map((k) => ATTR_NAMES[k]).join(" + ")} → ${ok ? "✅ te sale" : "❌ no te sale"}` };
 }
-/** Aplica lo que devuelve una opción. */
-export function applyPick(st: StepsState, r: StepResult) {
-  if (typeof r.pts === "number") {
-    const w = r.w === undefined ? 1 : r.w;
-    st.total += clamp(r.pts, 0, 100) * w;
-    st.wsum += w;
-  }
-}
-export const stepsScore = (st: StepsState, m?: Maxi) => {
-  const base = st.wsum ? st.total / st.wsum : 50;
-  return clamp(m?.finish ? m.finish(st, base) : base, 0, 100);
-};
 
 // ---------- Retos clásicos ----------
 function kit(c: MaxiCtx) {
@@ -549,32 +536,3 @@ export const MAXI: Record<string, { titulo: string; attrs: QAttr[]; make: (c: Ma
   lalaparuza: { titulo: "Lalaparuza: el torneo de lip syncs", attrs: ["lipsync", "baile"], make: () => ({ tipo: "lalaparuza", title: "Lalaparuza", icon: "💃", steps: [] }), noRunway: true, special: true },
 };
 
-// ---------- Retos escritos en directo ----------
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
-/** Lo que se pide para escribir un reto entero en directo (la reina juega sus pasos igual que en los clásicos). */
-export function aiMaxiPrompt(o: { titulo: string; attrs: QAttr[]; reina: string; companeras: string[] }) {
-  return {
-    system: "Eres guionista de los retos de Drag Race España. Escribes situaciones concretas, con humor drag, y opciones que de verdad se diferencian. Las reinas son personajes de ficción de un videojuego.",
-    user: `Reto: «${o.titulo}». Lo juega ${o.reina}; en el taller están ${o.companeras.slice(0, 6).join(", ")}.
-Escribe 4 momentos del reto en orden. En cada uno, una situación (máximo 20 palabras) y 3 opciones de la reina (máximo 12 palabras cada una): una brillante y arriesgada ("buena"), una correcta y segura ("regular") y una que sale mal ("mala"). Cada opción dice qué atributo pone a prueba: ${o.attrs.join(" o ")}.
-Devuelve JSON {"pasos":[{"q":"...","opciones":[{"t":"...","calidad":"buena|regular|mala","attr":"${o.attrs[0]}"}]}]}`,
-    opts: { json: true as const, max: 900, temp: 0.9 },
-  };
-}
-/** Monta el reto con lo que llega (o null si no sirve). Lo bueno pide un chequeo; lo seguro no falla; lo malo, mal. */
-export function maxiFromAI(r: any, base: { tipo: string; title: string; icon: string; attrs: QAttr[] }, c: MaxiCtx, clean: (t: string) => string): Maxi | null {
-  const pasos = r && Array.isArray(r.pasos) ? r.pasos.filter((p: any) => p && str(p.q) && Array.isArray(p.opciones) && p.opciones.filter((x: any) => x && str(x.t)).length >= 3).slice(0, 4) : [];
-  if (pasos.length < 3) return null;
-  const { shuffle, chk, res } = kit(c);
-  const attrOf = (a: unknown): QAttr => (base.attrs.includes(a as QAttr) ? (a as QAttr) : base.attrs[0]);
-  const steps: StepFn[] = pasos.map((p: any, n: number): StepFn => () => ({
-    q: `${base.icon} ${n + 1}/${pasos.length}: ${clean(str(p.q))}`,
-    opts: shuffle(p.opciones.filter((x: any) => x && str(x.t)).slice(0, 3)).map((x: any): Opt => {
-      const k = str(x.calidad), a = attrOf(x.attr), t = clean(str(x.t));
-      if (/buena/.test(k)) return { t, d: ATTR_NAMES[a], go: () => res(chk([a], 55), 95, 35, "¡Funciona! El taller entero lo comenta.", "Arriesgas... y no sale.") };
-      if (/mala/.test(k)) return { t, go: () => ({ pts: 28, msg: "Se te nota perdida. Mala idea." }) };
-      return { t, d: "Seguro", go: () => ({ pts: 62, msg: "Correcto, sin brillar." }) };
-    }),
-  }));
-  return { tipo: base.tipo, title: base.title, icon: base.icon, steps };
-}

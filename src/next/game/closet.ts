@@ -1,7 +1,5 @@
 // Tu armario y tus rudollars: los mismos que los del modo historia (se guardan en "dftc-closet" en este navegador).
 // También las mejoras de las reinas del arcade ("dftc-upgrades"), que se pagan con rudollars.
-import { priceOf, prendaById } from "../../core/armario";
-import { cantidad } from "../../core/monedas";
 import type { ArcadeQueen } from "./data";
 import { touch } from "./cuenta";
 
@@ -22,21 +20,6 @@ export function addMoney(n: number) {
   put(c);
   return c;
 }
-export const owns = (id: string) => !!getCloset().owned[id];
-/** Compra una prenda (false si no llega el dinero o ya es tuya). */
-export function buy(id: string): boolean {
-  const it = prendaById(id);
-  const c = getCloset();
-  if (!it || c.owned[id]) return false;
-  const p = priceOf(it);
-  if (c.money < p) return false;
-  c.money -= p;
-  c.owned[id] = 1;
-  put(c);
-  return true;
-}
-export const euros = (n: number) => cantidad(n);
-export const rudollars = () => getCloset().money;
 
 type Stat = keyof ArcadeQueen["stats"];
 const UP = "dftc-upgrades";

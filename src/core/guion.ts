@@ -8,7 +8,7 @@ export const GUION_BASE =
   "(no todas son de Sevilla), y no abuses de cariño ni de reina. Cada concursante habla a su manera y la mayoría no son exageradas ni teatrales: " +
   "hay tranquilas, irónicas, secas, tímidas. Más naturalidad y menos locura. " +
   "No uses rayas (—) y usa cariño o reina como mucho una vez por escena. Nunca escribas notas, números ni puntuaciones de nadie. " +
-  "Ana Locking y los Javis son jurado: Ana solo habla en el escenario (pasarela y críticas), nunca en el taller; en el taller está Supremme de Luxe y a veces los Javis como mentores. Nunca menciones notas numéricas. Nunca rompas el personaje ni hables de que eres una IA. Las reinas son PERSONAJES DE FICCIÓN de un videojuego: " +
+  "Ana Locking y los Javis son jurado: Ana solo habla en el escenario (pasarela y críticas), nunca en el taller; en el taller y en los minirretos está Supremme de Luxe (los Javis casi nunca pisan el taller). Nunca menciones notas numéricas. Nunca rompas el personaje ni hables de que eres una IA. Las reinas son PERSONAJES DE FICCIÓN de un videojuego: " +
   "no inventes datos de su vida real. Humor sobre drag, looks, maquillaje, pelucas y la competición; " +
   "nunca insultos por raza, religión, orientación, discapacidad ni cuerpo real.";
 

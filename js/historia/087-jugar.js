@@ -3,9 +3,9 @@
   // y un momento de arriesgar o asegurar que se hace con las manos. Todas devuelven una nota de 0 a 100, igual que
   // la versión con opciones, así que el jurado, las relaciones y la eliminación no notan la diferencia.
   // Los atributos no deciden: dan margen (la ventana de acierto, el pulso de la aguja, el ancho del remate...).
-  // «Modo tranquilo»: la versión con opciones, sin reflejos ni tiempo. En el multijugador se usa siempre esa.
+  // «Modo tranquilo»: la versión con opciones, sin reflejos. Cada jugadora elige la suya, también en el multijugador.
   const JG_KEY = "dftc-modo-tranquilo";
-  const jgCalm = () => !!(S && S.mp) || !!window.__jgCalma || !!store.get(JG_KEY, false);
+  const jgCalm = () => !!window.__jgCalma || !!store.get(JG_KEY, false);
   const jgSetCalm = (v) => { window.__jgCalma = false; store.set(JG_KEY, !!v); };
   // Qué se hace en cada uno (lo enseña la tarjeta del reto)
   const JG_TXT = {
@@ -24,6 +24,17 @@
     branding: ["Lanza tu marca y haz la foto de campaña: encuadra y dispara en la pose.", "Apunta y suelta (o clic)"],
     lalaparuza: ["Duelos de lip sync con todo el reparto. Quien gana se salva; las dos que lo pierdan todo se la juegan en el último duelo.", "Toca los carriles (o D, F, J y K)"],
   };
+  /** El selector «Jugar / Modo tranquilo»; al cambiar, se guarda y se vuelve a pintar la tarjeta. */
+  const jgModoHTML = () => { const c = jgCalm(); return `<div class="jg-modo" role="group" aria-label="Cómo jugar los retos"><button data-jg="0" class="${c ? "" : "on"}">🎮 Jugar</button><button data-jg="1" class="${c ? "on" : ""}">🧘 Modo tranquilo</button><small>${c ? "Con opciones, sin reflejos ni tiempo." : "Con las manos: ritmo, pulso y puntería."}</small></div>`; };
+  const jgModoBind = (el, repinta) => el.querySelectorAll("[data-jg]").forEach((b) => b.addEventListener("click", () => { jgSetCalm(b.dataset.jg === "1"); repinta(); }));
+  /** En la sala no hay tarjeta del reto: se elige aquí cómo hacerlo y se empieza. */
+  function jgEntrada(el, tipo, titulo, empieza) {
+    if (window.__jgCalma || !JG_TXT[tipo]) return empieza();
+    const t = jgCalm() ? [RETOS[tipo].desc, RETOS[tipo].ctrl] : JG_TXT[tipo];
+    el.innerHTML = `<div class="story-card"><p class="eyebrow">Maxirreto</p><h3>${esc(titulo)}</h3><p>${t[0]}</p><p class="muted">🎮 ${t[1]}</p>${jgModoHTML()}<button class="btn btn-primary" id="story-go">¡Empezar!</button></div>`;
+    jgModoBind(el, () => jgEntrada(el, tipo, titulo, empieza));
+    el.querySelector("#story-go").addEventListener("click", () => { el.innerHTML = ""; empieza(); }, { once: true });
+  }
   /** Una sola pregunta con las tarjetas de siempre; then recibe lo que has elegido. */
   const jgDecide = (el, title, icon, step, then) => runSteps(el, { title, icon, steps: [].concat(step), finish: (st, base) => (st.wsum ? base : 0) }, (sc, st) => { cleanup = null; el.innerHTML = ""; then(st, sc); });
   const jgImgs = {};
