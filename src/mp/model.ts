@@ -1009,6 +1009,23 @@ export const ppeOf = (s: RoomState, k: string) => ppe(labelsOf(s, k));
 export const winsOf = (s: RoomState, k: string) => labelsOf(s, k).filter((l) => l === "WIN" || l === "BWIN" || l === "WINNER").length;
 /** Orden del último episodio con resultados (como en el modo historia). */
 const ORDER: Record<string, number> = { WINNER: 0, WIN: 1, BWIN: 1, "RUNNER-UP": 2, TOP2: 3, BTOP: 3, HIGH: 4, "3ª": 5, QOSD: 5.5, LOST2: 5.6, LOST1: 5.9, SAFE: 6, MC: 6, RTRN: 6.5, LOW: 7, BTM2: 8, BTM3: 8, ELIMF: 8.5, ELIM: 9 };
+// All Stars por brackets: en la sala los tres brackets compiten a la vez (tres semanas), pero en el programa van seguidos:
+// el primero del 1 al 3, el segundo del 4 al 6 y el tercero del 7 al 9. Al juntarse, se cuenta así (la semana 4 es el capítulo 10).
+const brExtra = (s: Pick<RoomState, "br">, ep: number) => (s.br && s.br.per > 0 && s.br.done && ep >= s.br.start + s.br.per ? s.br.per * (s.br.groups.length - 1) : 0);
+/** Número de capítulo que se enseña. */
+export const numEp = (s: Pick<RoomState, "br" | "ep">, ep = s.ep): number => ep + brExtra(s, ep);
+/** Columnas del track record: número que se enseña, semana de la sala y, si es de un bracket, cuál y quiénes compitieron. */
+export interface ColTrack { n: number; ep: number; gi?: number; solo?: string[] }
+export function columnasTrack(s: Pick<RoomState, "br" | "ep" | "epNames">): ColTrack[] {
+  const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b), B = s.br;
+  if (!B || !B.per || !B.done) return eps.map((ep) => ({ n: ep, ep }));
+  const deBr = (ep: number) => ep >= B.start && ep < B.start + B.per;
+  return [
+    ...eps.filter((ep) => ep < B.start).map((ep) => ({ n: ep, ep })),
+    ...B.groups.flatMap((g, gi) => eps.filter(deBr).map((ep) => ({ n: ep + gi * B.per, ep, gi, solo: g }))),
+    ...eps.filter((ep) => ep >= B.start + B.per).map((ep) => ({ n: numEp(s, ep), ep })),
+  ];
+}
 /** Clasificación para el track record: arriba las que siguen (por su última semana y su temporada); debajo las eliminadas, de la última a la primera. */
 export function standings(s: RoomState): { key: string; place: string; out: boolean }[] {
   const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);

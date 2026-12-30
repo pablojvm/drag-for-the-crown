@@ -1,7 +1,8 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
 import { lalaElimina } from "../core/lala";
 import { INVITADAS, invitadaPorId, criticasInvitada, resumenInvitada } from "../core/invitadas";
-import { casilla, ppeTxt } from "../core/track";
+import { casilla, esRetoFinal, ppeTxt } from "../core/track";
+import { codigoHTML, idDeNombre } from "../core/codigos";
 import { llamadaJurado } from "../core/llamada";
 import { APERTURA_FINAL, decisionFinal } from "../core/critica-final";
 import { corazonesTxt } from "../core/dinamicas";
@@ -12,7 +13,7 @@ import { attrsDeTipo } from "./engine-core";
 import { xpDeLabels } from "../core/nivel";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { ultimoDuelo, mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
+import { numEp, columnasTrack, type ColTrack, ultimoDuelo, mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -133,7 +134,7 @@ function header(s: RoomState | null) {
   if (ex && $("#screen-story")?.classList.contains("mp")) ex.innerHTML = s && !s.paused ? "<i>←</i><span>Salir de la sala</span>" : "<i>←</i><span>Volver</span>";
   const se = s ? W.seasonById(s.season) : null;
   $("#story-season")!.textContent = s ? `👯 Temporada en directo · ${s.season === CUSTOM ? `Personalizada · ${FORMATOS[(s.fmt || "normal") as Formato].n}` : se ? se.name : ""} · Sala ${s.code}` : "👯 Temporada en directo";
-  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: s?.fmt === "brackets" && s.br?.final ? "La Lalaparuza" : "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
+  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s ? numEp(s) : ""}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: s?.fmt === "brackets" && s.br?.final ? "La Lalaparuza" : "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
   $("#story-ep")!.innerHTML = `${esc(s ? (s.paused ? "Pausada" : title[s.phase]) : "Multijugador")} <span class="mp-timer" id="mp-timer"></span>`;
   // Pausa (con acuerdo de todas): solo con la temporada en marcha
   let pb = $("#mp-pause");
@@ -673,7 +674,7 @@ function render(s0: RoomState) {
       // Supremme cierra siempre el anuncio del reto con su frase
       if (!s.finalRun) lines.push(["host", "¡Y no, la, caguéis!"]);
       return lines;
-    }, () => `${heartChoice(s)}${myStatus(s)}<p class="eyebrow">Episodio ${s.ep}${s.fmt && s.fmt !== "normal" ? ` · ${FORMATOS[s.fmt as Formato].icon} ${FORMATOS[s.fmt as Formato].n}` : ""}</p><h3>${esc(s.reto!.titulo)}</h3><p>${esc(s.reto!.desc)}</p>${s.reto!.cat ? `<p class="muted">👠 Después del reto, pasarela: la categoría se anuncia entonces.</p>` : ""}${s.ia ? `<p class="muted">✍️ Con IA: puedes hacerlo en directo, escribiendo tus frases.</p>` : ""}<p class="muted">Quedan ${aliveKeys(s).length} reinas. ${s.reto!.tipo === "lalaparuza" ? "Hoy no hay taller ni pasarela: lip syncs eliminatorios, ronda a ronda." : s.ritmo === "libre" ? "Sin límite de tiempo: se espera a que entreguéis todas." : `Para jugar el reto tenéis ${Math.round(((DURACION[s.ritmo].reto * (s.ia ? IA_EXTRA : 1)) / 60))} minutos.`}</p>`);
+    }, () => `${heartChoice(s)}${myStatus(s)}<p class="eyebrow">Episodio ${numEp(s)}${s.fmt && s.fmt !== "normal" ? ` · ${FORMATOS[s.fmt as Formato].icon} ${FORMATOS[s.fmt as Formato].n}` : ""}</p><h3>${esc(s.reto!.titulo)}</h3><p>${esc(s.reto!.desc)}</p>${s.reto!.cat ? `<p class="muted">👠 Después del reto, pasarela: la categoría se anuncia entonces.</p>` : ""}${s.ia ? `<p class="muted">✍️ Con IA: puedes hacerlo en directo, escribiendo tus frases.</p>` : ""}<p class="muted">Quedan ${aliveKeys(s).length} reinas. ${s.reto!.tipo === "lalaparuza" ? "Hoy no hay taller ni pasarela: lip syncs eliminatorios, ronda a ronda." : s.ritmo === "libre" ? "Sin límite de tiempo: se espera a que entreguéis todas." : `Para jugar el reto tenéis ${Math.round(((DURACION[s.ritmo].reto * (s.ia ? IA_EXTRA : 1)) / 60))} minutos.`}</p>`);
   }
   if (s.phase === "mini" && s.mini) return miniPhase(s, me);
   if (s.phase === "equipos") return equiposPhase(s);
@@ -1528,17 +1529,21 @@ function mvqVoto(s: RoomState) {
   if (voters.includes(me) && !mio) return info(`<p class="eyebrow">⭐ Tu punto MVQ</p><h3>¿A quién le das tu punto?</h3><p class="muted">Las que no habéis hecho lip sync dais un punto a una compañera del bracket. Al acabar la tercera semana pasan las de más puntos: piensa a quién ayudas.</p><div class="hub-grid">${g.filter((k) => k !== me && al.has(k)).map((k) => `<button class="hub-q" data-pick="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span><small>${brPts(s, k)} pts${keyPlayer(s, k) ? ` · ${esc(keyPlayer(s, k)!)}` : ""}</small></button>`).join("")}</div><p class="muted">${quien}</p>`, bindPicks);
   return info(`<p class="eyebrow">⭐ Los puntos MVQ</p><h3>${mio ? `Le das tu punto a ${esc(keyName(s, mio))}` : "Las reinas reparten sus puntos MVQ..."}</h3><p class="muted">Esperando a las demás: ${quien}</p>${s.ritmo === "libre" && room.isHost ? skipBtn(s) : ""}`);
 }
+/** «El Rusical: homenaje a la revista» → «El Rusical» (el nombre entero, al pasar el ratón). */
+const cortoEp = (n = "") => (esRetoFinal(n) ? n : n.split(":")[0]);
 function track(s: RoomState) {
-  const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);
+  // All Stars por brackets: en cuanto se juntan, los tres capítulos de cada bracket van seguidos (del 1 al 9), como en el programa
+  const cols = columnasTrack(s);
   // All Stars por brackets: solo tu bracket, ordenado por puntos (y con la columna de puntos)
   const vis = brVisibles(s);
   const rows = vis ? standings(s).filter((r) => vis.has(r.key)).sort((a, b) => brPts(s, b.key) - brPts(s, a.key)).map((r, i) => ({ ...r, place: `${i + 1}º` })) : standings(s);
   const cls = (l: string) => ({ WIN: "t-win", BWIN: "t-win t-blocked", WINNER: "t-win", TOP2: "t-top2", BTOP: "t-top2 t-blocked", HIGH: "t-high", SAFE: "t-safe", LOW: "t-low", BTM2: "t-btm", BTM3: "t-btm", ELIM: "t-elim", ELIMF: "t-elim", RTRN: "t-rtrn", MC: "t-mc", "RUNNER-UP": "t-runner", "3ª": "t-third", P3: "t-third", P4: "t-third", QOSD: "t-qosd", LOST1: "t-lost", LOST2: "t-lost" } as Record<string, string>)[l] || "t-none";
   const lab = (l: string) => ({ WINNER: "GANADORA", "RUNNER-UP": "RUNNER-UP", "3ª": "3ª/4ª", BWIN: "WIN", BTOP: "TOP2", ELIMF: "ELIMINADA", QOSD: "QoSDADHH", P3: "3ª", P4: "4ª", LOST1: "PIERDE 1ª RONDA", LOST2: "PIERDE 2ª RONDA" } as Record<string, string>)[l] || l;
   const AW = s.fmt === "winners";
-  const lastEp = (k: string) => Math.max(0, ...eps.filter((e) => (s.track[k] || {})[e]));
-  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${eps.map((e) => `<th>Ep. ${e}<small>${esc(s.epNames[e])}</small></th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>${vis ? "Puntos" : "PPE"}</th></tr></thead><tbody>${rows
-    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${eps.map((e) => { const l = (s.track[k] || {})[e]; const x = casilla({ t: l ? lab(l) : "", c: l ? cls(l) : r.out && e > lastEp(k) ? "t-gone" : "t-none" }, s.epNames[e]); return `<td class="${x.c}">${x.t}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${vis ? brPts(s, k) : Object.keys(s.track[k] || {}).length ? ppeTxt(ppeOf(s, k)) : "–"}</td></tr>`; })
+  const ve = (k: string, c: ColTrack) => (!c.solo || c.solo.includes(k) ? (s.track[k] || {})[c.ep] : undefined);
+  const ultima = (k: string) => cols.reduce((m, c) => (ve(k, c) ? c.n : m), 0);
+  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${cols.map((c) => `<th${c.gi === undefined ? "" : ` class="th-br" style="--grp:${BR_COLOR[c.gi % 3]}"`} title="${esc(s.epNames[c.ep] || "")}">Ep. ${c.n}<small>${esc(cortoEp(s.epNames[c.ep]))}</small>${c.gi === undefined ? "" : `<small class="th-brn">${esc(BRACKET_NOMBRES[c.gi])}</small>`}</th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>${vis ? "Puntos" : "PPE"}</th></tr></thead><tbody>${rows
+    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${cols.map((c) => { const l = ve(k, c); const x = casilla({ t: l ? lab(l) : "", c: l ? cls(l) : r.out && c.n > ultima(k) ? "t-gone" : "t-none" }, s.epNames[c.ep]); return `<td class="${x.c}">${x.t}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${vis ? brPts(s, k) : Object.keys(s.track[k] || {}).length ? ppeTxt(ppeOf(s, k)) : "–"}</td></tr>`; })
     .join("")}</tbody></table></div>`;
 }
 // Ficha de la reina como en el modo normal: retrato, frase, atributos de historia, carácter y fortaleza
@@ -1589,6 +1594,7 @@ function lobby(s: RoomState) {
   const fmtTxt = `${FORMATOS[(s.fmt || "normal") as Formato].icon} ${FORMATOS[(s.fmt || "normal") as Formato].n}`;
   // All Winners: cada una solo se presenta con una de sus ganadoras (las de su modo historia)
   const AWr = s.fmt === "winners";
+  const codN = (n: string) => { const x = idDeNombre(n); return x ? codigoHTML(x) : esc(n); };
   const myW = new Map<string, string>(AWr ? (api().myWinners() as { id: string; season: string }[]).map((x) => [x.id, x.season]) : []);
   // Cartas: solo puedes presentarte con reinas de las que tienes carta (las rivales salen igual)
   const sinCarta = (id: string) => !isDrag(id) && !!W.Cartas && !W.Cartas.tiene(id);
@@ -1600,7 +1606,7 @@ function lobby(s: RoomState) {
     const isRival = rivals.includes(id);
     const cls = mode === "pick" ? `${t && t.id === room.me ? "selected" : ""} ${other ? "taken" : ""} ${isRival ? "rival" : ""}` : `${isRival ? "selected" : ""} ${t ? "taken" : ""}`;
     const canonS = canonAW.find((x) => x.id === id)?.season;
-    const aw = AWr && mode === "pick" ? (!myW.has(id) && canonS ? `<span class="aw-origin canon" title="Ganadora ${esc(canonS)}">👑 ${esc(canonS.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : myW.has(id) ? `<span class="aw-origin" title="Ganadora ${esc(myW.get(id)!)}">👑 ${esc(myW.get(id)!.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : "") : "";
+    const aw = AWr && mode === "pick" ? (!myW.has(id) && canonS ? `<span class="aw-origin canon" title="Ganadora ${esc(canonS)}">👑 ${codN(canonS)}</span>` : myW.has(id) ? `<span class="aw-origin" title="Ganadora ${esc(myW.get(id)!)}">👑 ${codN(myW.get(id)!)}</span>` : "") : "";
     return `<button class="queen-card ${cls} ${mode === "pick" && !canPick(id) ? "aw-lock" : ""}" title="${mode === "pick" && sinCarta(id) ? "🔒 Aún no tienes su carta" : ""} ${id === lobbyFocus ? "active" : ""}" data-${mode === "pick" ? "q" : "r"}="${id}">${aw}<span class="portrait" style="background-image:url('${Q(id).photo}')"></span><span class="name">${esc(Q(id).name)}</span><span class="check" aria-hidden="true">✓</span>${t && (other || mode === "rival") ? `<span class="mp-taken">🎮 ${esc(t.name)}</span>` : isRival && mode === "pick" ? `<span class="mp-taken">⚔️ Rival</span>` : ""}</button>`;
   };
   info(`

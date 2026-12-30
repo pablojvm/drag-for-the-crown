@@ -92,6 +92,8 @@ for (let i = 0; time() && !done; i++) {
 }
 if (SHOT) await page.screenshot({ path: `${SHOT}/hn-fin.png` });
 // Salir: vuelve a la portada nueva
+// (si justo se ha abierto el track record del episodio, primero se cierra: tapa el botón de salir)
+for (let i = 0; i < 40 && (i < 4 || (await page.$(".nx-htrack-next"))); i++) { await page.click(".nx-htrack-next", { timeout: 500 }).catch(() => {}); await page.waitForTimeout(150); }
 await fr.locator("#story-exit").click();
 await page.waitForSelector(".nx-historia", { state: "detached", timeout: 10000 }).catch(() => fail("volver a la portada"));
 const seguir = !!(await page.$(".nx-mode.s-story .ms-cta.alt"));

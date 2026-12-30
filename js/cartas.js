@@ -191,7 +191,6 @@ const Cartas = (() => {
   const temporadasGrid = () => [...DFTC.temporada.REGULARES(), ...DFTC.temporada.ALLSTARS()];
   const esTempAS = (tid) => DFTC.temporada.ALLSTARS().some((t) => t.id === tid);
   const nombreT = (id) => (TEMPORADAS_ES.find((t) => t.id === id) || {}).name || id;
-  const corto = (id) => nombreT(id).replace(/^Temporada /, "T").replace(/^All Stars /, "AS");
   const pend = () => data().sobres.length;
   const tieneAlguna = () => Object.values(data().niveles).some((n) => n > 0) || Object.values(data().nivelesAS).some((n) => n > 0);
   const num = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
@@ -213,7 +212,7 @@ const Cartas = (() => {
     const listo = c.nivel && c.puede;
     // Con las copias ya juntas pero sin rudollars: también se avisa (en ámbar)
     const casi = !listo && c.nivel && c.lista;
-    const pr = c.nivel ? barra(c) : !kAS && !kv && has ? `<small>Tienes otra de sus cartas</small>` : `<small>🔒 ${kAS ? "Consigue su carta All Stars en un sobre" : kv ? `Aún no tienes su carta de la ${esc(corto(kv))}` : "Consigue su carta en un sobre"}</small>`;
+    const pr = c.nivel ? barra(c) : !kAS && !kv && has ? `<small>Tienes otra de sus cartas</small>` : `<small>🔒 ${kAS ? "Consigue su carta All Stars en un sobre" : kv ? `Aún no tienes su carta de la ${DFTC.codigoHTML(kv)}` : "Consigue su carta en un sobre"}</small>`;
     return `<button class="kc-card r-${r} ${kAS ? "kc-card-as" : ""} ${c.nivel || (!kv && has) ? "" : "locked"} ${listo ? "listo" : ""}" data-id="${esc(id)}" data-t="${esc(t || "")}" style="--rc:${R.color};--i:${i % 24}" aria-label="${esc(q.name)}${kAS ? " (All Stars)" : ""}, ${R.n}${c.nivel ? `, nivel ${c.nivel}` : ", bloqueada"}${listo ? ", se puede mejorar" : ""}">
       <span class="kc-art" style="background-image:url('${esc(kAS ? fotoAS(id) : foto(id, t))}')"></span>
       <span class="kc-rar">${R.icon} ${R.n}</span>
@@ -265,7 +264,7 @@ const Cartas = (() => {
       </div>
       ${d.sobres.length ? `<div class="kc-cola">${d.sobres.map((x, i) => sobreHTML(x, i)).join("")}</div>` : ""}
       <div class="kc-filters" role="toolbar" aria-label="Filtros">
-        <div class="kc-chips">${[["all", "Todas"], ...temporadasGrid().map((t) => [sid(t), corto(t.id)])].map(([k, n]) => `<button class="chip ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : ""}">${esc(n)}</button>`).join("")}</div>
+        <div class="kc-chips">${[["all", "Todas"], ...temporadasGrid().map((t) => [sid(t), DFTC.codigoHTML(t.id)])].map(([k, n]) => `<button class="chip ${k === "all" ? "" : "con-cod"} ${k === filtroT ? "on" : ""} ${k !== "all" && !ab.has(k) ? "dim" : ""}" data-ft="${k}" title="${k !== "all" && !ab.has(k) ? "Aún no tienes esta temporada abierta: sus cartas no salen en los sobres" : k !== "all" ? esc(nombreT(k)) : ""}">${n}</button>`).join("")}</div>
         <div class="kc-chips">${[["all", "Todas las rarezas"], ...C.ORDEN_RAREZA.slice().reverse().map((r) => [r, `${C.RAREZAS[r].icon} ${C.RAREZAS[r].n}`])].map(([k, n]) => `<button class="chip ${k === filtroR ? "on" : ""}" data-fr="${k}">${esc(n)}</button>`).join("")}</div>
       </div>
       <div class="kc-grid">${shown.map((x, i) => cartaHTML(x.id, i, x.t)).join("") || `<p class="muted">No hay reinas con ese filtro.</p>`}</div>`;
@@ -288,7 +287,7 @@ const Cartas = (() => {
     const p = k === true ? C.puestoAS(id) : k ? C.puestoVersion(id, k) : C.puestoDe(id);
     const tempN = k === true ? (p && p.temporada) : k || C.temporadaDe(id);
     const art = k === true ? fotoAS(id) : foto(id, k || C.temporadaDe(id));
-    const titulo = k === true ? `${q.name} · All Stars` : k ? `${q.name} · ${corto(k)}` : q.name;
+    const titulo = k === true ? `${q.name} · All Stars` : k ? `${q.name} · ${DFTC.codigoT(k)}` : q.name;
     const base = typeof Story !== "undefined" && Story.baseAttrs ? Story.baseAttrs(q) : null;
     const lv = Math.max(1, cc.nivel);
     const ahora = base ? C.conNivel(base, lv) : null;

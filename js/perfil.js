@@ -22,7 +22,6 @@ const Perfil = (() => {
   const temporadaN = (id) => { try { return (seasonById(id) || {}).name || id; } catch (e) { return id; } };
   const reinaDe = (id) => QUEENS.find((x) => x.id === id) || null;
   const lookDe = (id, sid) => { const q = reinaDe(id); return q ? lookOf(q, sid) : null; };
-  const codigoT = (sid) => { const m = /^es(as)?(\d+)$/.exec(sid); return m ? `${m[1] ? "AS" : "T"}${m[2]}` : { esaw: "AW", escustom: "AS+", esbr: "ASB", espj: "ASP" }[sid] || "AS"; };
   const reinaN = (id) => { if (PF.esDrag(id)) return "su drag"; const q = typeof QUEENS !== "undefined" && QUEENS.find((x) => x.id === id); return q ? q.name : id; };
   const fecha = (s) => { try { return new Date(s).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
 
@@ -285,7 +284,7 @@ const Perfil = (() => {
     };
     const cara = (id, sid) => (PF.esDrag(id) ? `<img class="pf-mini" ${fotoDe(p)} alt="">` : `<img class="pf-mini" src="${escP((lookDe(id, sid) || {}).portrait || "")}" alt="" loading="lazy">`);
     return `${G.length ? `<p class="pf-label">👑 Sus ganadoras</p><div class="pf-reinas">${G.map((g) => { const T = seasonById(g.s); return `<div class="reign mine ${g.s === "esaw" ? "aw" : ""} ${g.d ? "duo" : ""}">
-          <span class="tag-mini reign-code" style="background:${escP((T && T.franchise && T.franchise.color) || "#d10a6e")}">${escP(codigoT(g.s))}</span>
+          ${DFTC.codigoHTML(g.s, "grande")}
           <div class="reign-stage">${pic(g.q, g.s, g.d ? "duo" : "")}${g.d ? pic(g.d, g.s, "duo") : ""}</div>
           <strong>${escP(nombre(g.q))}${g.d ? ` &amp; ${escP(nombre(g.d))}` : ""}</strong><small class="reign-season">${escP(temporadaN(g.s))}</small></div>`; }).join("")}</div>` : ""}
       ${M.length ? `<p class="pf-label">📈 Mejores track records <small>· pulsa una para ver la partida</small></p><div class="pf-tr">${M.map((g, i) => `<button class="pf-tr-f" data-tr="${i}" ${g.t ? "" : "disabled"}>

@@ -25,6 +25,7 @@ export * from "./logros";
 export * from "./criticas";
 export * from "./invitadas";
 export * from "./llamada";
+export * from "./codigos";
 export * from "./critica-final";
 export * from "./gemelos";
 export * as lala from "./lala";

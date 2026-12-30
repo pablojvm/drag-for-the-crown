@@ -75,7 +75,9 @@
   function jgGame(el, cfg, done) {
     if (cleanup) cleanup();
     const vert = document.body.classList.contains("portrait");
-    const W = vert ? 660 : 940, H = vert ? (innerHeight / innerWidth > 1.9 ? 960 : 800) : 570; // en móviles altos se aprovecha el hueco
+    // Con botones en la pantalla, en vertical el tablero es más bajo para que quepan
+    const conBot = vert && cfg.botones && window.matchMedia && matchMedia("(any-pointer: coarse)").matches ? 170 : 0;
+    const W = vert ? 660 : 940, H = vert ? (innerHeight / innerWidth > 1.9 ? 960 : 800) - conBot : 570; // en móviles altos se aprovecha el hueco
     el.innerHTML = `
       <div class="mg jg">
         <div class="jg-top"><b>${cfg.icon} ${esc(cfg.title)}</b><span class="jg-pub" title="Público"><i id="jg-pub"></i></span><em id="jg-t"></em></div>
@@ -83,6 +85,7 @@
           <canvas id="jg-cv" aria-label="${esc(cfg.title)}"></canvas>
           <div class="jg-over" id="jg-over"></div>
         </div>
+        ${cfg.botones ? `<div class="jg-btns">${cfg.botones.map(([k, ic, n]) => `<button type="button" class="jg-b" data-k="${k}" aria-label="${n}">${ic}</button>`).join("")}</div>` : ""}
         <p class="jg-keys">${cfg.keys || ""}</p>
       </div>`;
     const cv = el.querySelector("#jg-cv"), over = el.querySelector("#jg-over"), pubEl = el.querySelector("#jg-pub"), tEl = el.querySelector("#jg-t");
@@ -190,6 +193,13 @@
     const pd = (e) => { if (state !== "play") return; e.preventDefault(); [g.px, g.py] = pos(e); dedos.add(e.pointerId); g.held = true; g.touch = e.pointerType !== "mouse"; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ya suelto */ } if (cfg.down) cfg.down(g, g.px, g.py, e.pointerId); };
     const pm = (e) => { if (state !== "play") return; [g.px, g.py] = pos(e); if (cfg.move) cfg.move(g, g.px, g.py); };
     const pu = (e) => { if (state !== "play") return; if (e.type === "pointerup") [g.px, g.py] = pos(e); if (!dedos.delete(e.pointerId)) return; g.held = dedos.size > 0; if (cfg.up) cfg.up(g, g.px, g.py, e.pointerId); };
+    // Botones grandes para jugar con los dedos (tablet y móvil): mantener pulsado es como mantener la tecla
+    el.querySelectorAll(".jg-b").forEach((b) => {
+      const on = (e) => { e.preventDefault(); if (state !== "play") return; g.keys[b.dataset.k] = true; b.classList.add("on"); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ya suelto */ } };
+      const off = () => { delete g.keys[b.dataset.k]; b.classList.remove("on"); };
+      b.addEventListener("pointerdown", on); ["pointerup", "pointercancel", "lostpointercapture"].forEach((x) => b.addEventListener(x, off));
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
     const vis = () => { if (document.hidden) pausa(); };
     cv.addEventListener("pointerdown", pd); cv.addEventListener("pointermove", pm); cv.addEventListener("pointerup", pu); cv.addEventListener("pointercancel", pu);
     docOn("keydown", kd); docOn("keyup", ku); docOn("visibilitychange", vis);
@@ -455,7 +465,7 @@
   function jgLluvia(el, o, done) {
     const m = jgMargen(o.attrs), DUR = o.dur || 45, R0 = 46 + m * 3;
     jgGame(el, {
-      icon: o.icon, title: o.title, sub: o.sub, dur: DUR, auto: o.auto, how: o.how, keys: "Arrastra para moverte · teclado: flechas",
+      icon: o.icon, title: o.title, sub: o.sub, dur: DUR, auto: o.auto, how: o.how, keys: "Arrastra para moverte · teclado: flechas", botones: [["ArrowLeft", "◀", "Izquierda"], ["ArrowRight", "▶", "Derecha"]],
       init(g) { Object.assign(g, { x: g.W / 2, tx: g.W / 2, it: [], sp: 0.6, buenas: 0, cog: 0, malas: 0, ev: 9, luz: 0, dec: null }); },
       step(g, dt) {
         const p = g.t / DUR, prisa = g.t > DUR - 8;
