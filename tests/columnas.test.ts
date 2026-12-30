@@ -25,7 +25,8 @@ describe("abreviaturas de las temporadas", () => {
   it("cada insignia tiene su imagen y las que faltan salen con letras", () => {
     CON_INSIGNIA.forEach((id) => expect(existsSync(`public/images/codigos/${id}.webp`), id).toBe(true));
     expect(codigoHTML("es3")).toContain('alt="T3"');
-    expect(codigoHTML("esas1")).toContain(">AS1<");
+    expect(codigoHTML("esas1")).toContain('alt="AS1"');
+    expect(codigoHTML("esas3")).toContain(">AS3<");
     expect([codigoT("esbr"), codigoT("escustom"), codigoT("esas2")]).toEqual(["ASB", "AS+", "AS2"]);
     expect(idDeNombre("Temporada 4")).toBe("es4");
     expect(idDeNombre("All Winners")).toBe("esaw");

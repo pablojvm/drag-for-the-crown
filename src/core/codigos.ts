@@ -2,7 +2,7 @@
 import { TEMPORADAS_ES } from "./reinas";
 const ESPECIALES: Record<string, string> = { esaw: "AW", escustom: "AS+", esbr: "ASB", espj: "ASP" };
 /** Las que tienen insignia propia; el resto sale con sus letras. */
-export const CON_INSIGNIA = ["es1", "es2", "es3", "es4", "es5", "es6", "es7", "esas2", "esaw", "escustom", "esbr", "espj"];
+export const CON_INSIGNIA = ["es1", "es2", "es3", "es4", "es5", "es6", "es7", "esas1", "esas2", "esaw", "escustom", "esbr", "espj"];
 export function codigoT(id: string): string {
   const m = /^es(as)?(\d+)$/.exec(id);
   return m ? `${m[1] ? "AS" : "T"}${m[2]}` : ESPECIALES[id] || "AS";
