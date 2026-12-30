@@ -415,6 +415,15 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
   .nx-mode .ms-desc { font-size: 14px; max-width: 62%; }
   .nx-mode-arrow { display: none; }
 }
+/* Móvil horizontal muy bajo (p. ej. 667x375): tarjeta más compacta para que los botones no queden cortados */
+@media (max-height: 380px) and (orientation: landscape) {
+  .nx-modes-track { padding-top: 12px; padding-bottom: 12px; }
+  .nx-mode { height: auto; min-height: 0; }
+  .nx-mode .ms-copy { gap: 4px; padding: 16px 24px 0; }
+  .nx-mode .ms-desc { font-size: 13px; line-height: 1.3; }
+  .nx-mode .ms-ctas { margin-top: 6px; }
+  .nx-mode .ms-cta { padding: 8px 18px; }
+}
 @media (prefers-reduced-motion: reduce) { .nx-mode, .nx-mode .ms-art, .nx-modes-dots button { transition: none; } }
 
 /* Elegir franquicia y temporada (como en la versión clásica) */
