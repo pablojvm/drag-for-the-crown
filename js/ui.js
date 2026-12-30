@@ -566,7 +566,7 @@ const UI = (() => {
   let scoresTab = "arcade";
   const seasonTag = (id) => {
     const s = id && seasonById(id);
-    return s ? `<small class="muted">${esc(s.franchise.tag)} ${esc(s.name.replace("Temporada ", "T").replace("All Stars ", ""))}</small> ` : "";
+    return s ? `${/^es/.test(s.id) ? DFTC.codigoHTML(s.id) : `<small class="muted">${esc(s.franchise.tag)} ${esc(s.name)}</small>`} ` : "";
   };
   function renderAchievements() {
     Achievements.revisa();
@@ -588,8 +588,6 @@ const UI = (() => {
     const R = store.get("dftc-reinantes", {});
     const fmtD = (d) => new Date(d).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" });
     // Arriba la Reina de reinas (All Winners), luego los All Stars y después las temporadas normales
-    // Código de la temporada en la esquina: T1, AS2, AW...
-    const code = (s) => { const m = /^es(\d+)$/.exec(s.id) || null, a = /^esas(\d+)$/.exec(s.id) || null; return m ? `T${m[1]}` : a ? `AS${a[1]}` : ({ esaw: "AW", escustom: "AS+", esbr: "ASB", espj: "ASP" })[s.id] || "AS"; };
     const card = (s, i, cls = "") => {
       const r = R[s.id];
       const orig = s.enEmision || s.special ? null : queenById(s.winner);
@@ -611,7 +609,7 @@ const UI = (() => {
       const look2 = q2 ? lookOf(q2, s.id) : null;
       const pic = look && look.sprite && look2 && look2.sprite ? `<img class="reign-full duo" src="${look.sprite}" alt="" loading="lazy"><img class="reign-full duo" src="${look2.sprite}" alt="" loading="lazy">` : look && look.sprite ? `<img class="reign-full" src="${look.sprite}" alt="" loading="lazy">` : look || PORTADAS[s.id] ? `<i class="reign-pic" style="background-image:url('${look ? look.portrait : PORTADAS[s.id]}')"></i>` : `<span class="reign-empty" aria-hidden="true">👑</span>`;
       return `<div class="reign ${cls} ${q2 ? "duo" : ""} ${r ? (r.mine ? "mine" : "played") : ""}" style="--i:${i}">
-          <span class="tag-mini reign-code" style="background:${s.franchise.color}">${code(s)}</span>
+          ${DFTC.codigoHTML(s.id, "grande")}
           <div class="reign-stage">${pic}</div>
           ${r && r.pair ? `<small class="reign-pair">👯 ${esc(r.pair)}</small>` : ""}
           <strong>${esc(q ? q.name : "¿?")}${q2 ? ` &amp; ${esc(q2.name)}` : ""}</strong>
@@ -638,7 +636,7 @@ const UI = (() => {
     const q = queenById(e.queen), s = seasonById(e.season);
     const m = document.createElement("div");
     m.className = "track-modal";
-    m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${esc(s ? s.name : "")} · ${esc(e.name || "Anónima")} con ${esc(q ? q.name : e.queen)}</p><h3>Track record</h3>${e.track}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
+    m.innerHTML = `<div class="story-card track-card"><p class="eyebrow">${esc(s ? s.name : "")} · ${esc(e.name || "Anónima")} con ${esc(q ? q.name : e.queen)}</p><h3>Track record</h3>${DFTC.trackSobre10(e.track)}<button class="btn btn-primary" id="tm-close">Cerrar</button></div>`;
     document.body.append(m);
     const close = () => m.remove();
     m.querySelector("#tm-close").addEventListener("click", close);
@@ -679,7 +677,7 @@ const UI = (() => {
           <td>${esc(e.name || "Anónima")}</td>
           <td><span class="mini" style="background-image:url('${pic}')"></span>${esc(q ? q.name : e.queen)}</td>
           <td>${seasonTag(e.season)}${res}${story && e.track ? ' <span class="trk-ico">📊</span>' : ""}</td>
-          <td class="pts">${story ? (() => { const m = storyMetrics(e); return `<b>${m.ppe.toFixed(2)}</b> PPE · ${m.wins} ${m.wins === 1 ? "win" : "wins"}`; })() : fmt(e.score)}</td>
+          <td class="pts">${story ? (() => { const m = storyMetrics(e); return `<b>${DFTC.ppeTxt(m.ppe)}</b> PPE · ${m.wins} ${m.wins === 1 ? "win" : "wins"}`; })() : fmt(e.score)}</td>
           <td class="muted">${date}</td>
         </tr>`;
       })

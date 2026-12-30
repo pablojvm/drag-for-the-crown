@@ -9,6 +9,7 @@ import { TrackTabla } from "./Track";
 import { sequins, rudollars, nivelInfo, recogerNivel, revisaMenu } from "../game/logros";
 import { isMusicOn, setMusic } from "../game/music";
 import { premioNivel, sobreTxt } from "../../core/nivel";
+import { ppeTxt, trackSobre10 } from "../../core/track";
 import { SOBRES } from "../../core/cartas";
 import { LOGROS } from "../../core/logros";
 import { REINAS_ES, queenImg } from "../../core/reinas";
@@ -163,7 +164,7 @@ function Fama() {
       <div className="nx-hof-track">
         <p className="nx-eyebrow">{seasonName(open.season)} · {open.name || "Anónima"} con {queenName(open.queen)}</p>
         <h2>Track record</h2>
-        {open.trackData ? <TrackTabla snap={open.trackData} /> : <div className="nx-legacy" dangerouslySetInnerHTML={{ __html: open.track || "" }} />}
+        {open.trackData ? <TrackTabla snap={open.trackData} /> : <div className="nx-legacy" dangerouslySetInnerHTML={{ __html: trackSobre10(open.track || "") }} />}
         <button className="nx-btn" onClick={() => setOpen(null)}>‹ Volver al Hall of Fame</button>
       </div>
     );
@@ -190,7 +191,7 @@ function Fama() {
           {rows.length ? (
             <div className="nx-hof-scroll">
               <table className="nx-hof-table">
-                <thead><tr><th>#</th><th>Nombre</th><th>Reina</th><th>Resultado</th><th title="PPE: media de tus resultados (WIN 5, HIGH 4, SAFE 3, LOW 2, BTM 1, ELIM 0). A igualdad, gana quien tenga más wins.">Track record</th><th>Fecha</th></tr></thead>
+                <thead><tr><th>#</th><th>Nombre</th><th>Reina</th><th>Resultado</th><th title="PPE: media de tus resultados (WIN 10, HIGH 8, SAFE 6, LOW 4, BTM 2, ELIM 0). A igualdad, gana quien tenga más wins.">Track record</th><th>Fecha</th></tr></thead>
                 <tbody>
                   {rows.slice(0, 20).map((r, i) => {
                     const can = hasTrack(r);
@@ -202,7 +203,7 @@ function Fama() {
                         <td>{r.name || "Anónima"}</td>
                         <td><span className="mini" style={{ backgroundImage: `url('./${queenImg(r.queen, r.season, true)}')` }} />{queenName(r.queen)}</td>
                         <td><span className="stag">{seasonName(r.season)}</span>{r.won ? "👑 Ganadora" : `Puesto ${r.place || "?"}`}{can && <span className="trk"> 📊</span>}</td>
-                        <td className="pts"><b>{Number(r.ppe || 0).toFixed(2)}</b> PPE · {w} {w === 1 ? "win" : "wins"}</td>
+                        <td className="pts"><b>{ppeTxt(r.ppe)}</b> PPE · {w} {w === 1 ? "win" : "wins"}</td>
                         <td className="muted">{r.date ? new Date(r.date).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }) : ""}</td>
                       </tr>
                     );

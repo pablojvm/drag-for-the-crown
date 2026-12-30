@@ -28,6 +28,19 @@ describe("jueces como personajes", () => {
     expect(m.mem.judge!.length).toBe(J.MEM_MAX);
   });
 
+  it("no le enseña a la IA las críticas de otras semanas, y pilla si las repite", () => {
+    const m = J.memNueva();
+    const vieja = "Tu elección del lote de materiales no me ha convencido, faltaba costura.";
+    J.recordar(m, "host", { ep: 1, op: "dudas", t: vieja, consejo: "Más costura" });
+    expect(J.memoriaTxt(m, "host", 2)).not.toContain("lote");
+    expect(J.memoriaTxt(m, "host", 2)).toContain("Más costura");
+    expect(J.memoriaTxt(m, "host", 5)).not.toContain("Más costura"); // ya queda lejos
+    J.recordar(m, "host", { ep: 2, op: "dudas", t: "Otra cosa", consejo: "Más costura" });
+    expect(J.memoriaTxt(m, "host", 3)).not.toContain("Más costura"); // ya se lo ha dicho dos veces
+    expect(J.seRepite("La elección del lote de materiales sigue sin convencerme: faltaba costura", J.yaDicho(m, "host", 3))).toBe(true);
+    expect(J.seRepite("Ese homenaje a Chanel en Eurovisión tenía baile, brillo y mucho descaro.", J.yaDicho(m, "host", 3))).toBe(false);
+  });
+
   it("las réplicas sientan distinto a cada juez y la simpatía tiene tope", () => {
     expect(J.efectoReplica("judge", "chispa", "dudas")).toBeLessThan(0);
     expect(J.efectoReplica("calvo", "chispa", "gusta")).toBeGreaterThan(0);

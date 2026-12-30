@@ -8,6 +8,8 @@ import { tocaInvitada, invitadaPorId, efectoInvitada } from "../core/invitadas";
 import { lookRival } from "../core/reinas";
 import { familiaPasarela } from "../core/temas";
 import { TALENTO_ABRE } from "../core/temporada";
+import { gemeloDe } from "../core/gemelos";
+import { criticaFinal } from "../core/critica-final";
 import { bottomSize, weekLabels, allCritiqued } from "../core/week";
 import { BANDAS, COLORES_GRUPO, grupoCritica, NOMBRE_JURADO } from "../core/criticas";
 import { opinionNota, opinionDe, anclaDe, desacuerdo, recordar, retomar, discusion, consejoDe, bonoSim, aQuienContestar, ORDEN_OP, type JuezId, type Opinion, type MemJueces, type Replica } from "../core/jueces";
@@ -397,7 +399,10 @@ export function makePlan(n: number, e: Pick<Engine, "retos" | "categorias" | "rn
   let pool = all.filter((r) => r.tipo !== abre?.tipo); // el que abre no se repite hasta que salgan todos
   for (let i = 0; i < n; i++) {
     if (!pool.length) pool = all.slice();
-    const r = i === 0 && abre ? abre : pool.splice(Math.floor(e.rnd() * pool.length), 1)[0];
+    // (los que se juegan igual que otro ya planeado, solo si no queda otra cosa)
+    const nuevos = pool.filter((x) => !gemeloDe(x.tipo, out.map((o) => o.tipo))), de = nuevos.length ? nuevos : pool;
+    const r = i === 0 && abre ? abre : de[Math.floor(e.rnd() * de.length)];
+    if (pool.includes(r)) pool.splice(pool.indexOf(r), 1);
     const ep: PlanEp = { tipo: r.tipo };
     if (!r.noRunway) {
       // Ni repetida ni parecida a otra de la temporada (mientras queden)
@@ -465,6 +470,8 @@ function episodioNuevo(s0: RoomState, now: number, e: Engine): RoomState {
     if (!r.noRunway) r.cat = planned.cat || e.categorias()[0];
   } else {
     let pool = all.filter((x) => !s.used.includes(x.tipo) && x.tipo !== TALENTO);
+    const nuevos = pool.filter((x) => !gemeloDe(x.tipo, s.used));
+    if (nuevos.length) pool = nuevos;
     if (!pool.length) pool = all.filter((x) => x.tipo !== TALENTO);
     if (!pool.length) pool = all;
     r = { ...pool[Math.floor(e.rnd() * pool.length)] };
@@ -821,6 +828,12 @@ export function scoreWeek(s: RoomState, e: Engine): RoomState {
     .sort(() => e.rnd() - 0.5) // desordenadas: que el orden no delate posiciones
     // Supremme: «Hablamos con» a la primera y «Ahora hablamos con» a las demás
     .map((c, i) => (c.lines[0] && /^(Ahora h|H)ablamos con /.test(c.lines[0][1]) ? { ...c, lines: [[c.lines[0][0], c.lines[0][1].replace(/^(Ahora h|H)ablamos con /, i ? "Ahora hablamos con " : "Hablamos con ")] as [string, string], ...c.lines.slice(1)] } : c));
+  // Final por reto: a todas se les habla bien, del reto y de su temporada (ni peros ni réplicas)
+  if (s.finalRun) {
+    const usadas = new Set<string>();
+    const deFinal = crit.map((c, i) => ({ key: c.key, lines: criticaFinal({ nombre: e.queenName(isP(c.key) ? queenOfKey(s, c.key) : idOf(c.key)), tipo, labels: Object.entries(s.track[c.key] || {}).filter(([ep]) => +ep < s.ep).map(([, l]) => l), pasarela: !s.reto?.noRunway, primera: !i, usadas, rnd: e.rnd }).map(([k, t]) => [NOMBRE_JURADO[k], t] as [string, string]) }));
+    return { ...s, rows, crit: deFinal, gcrit: undefined, brTop, pjTray };
+  }
   // Por grupos: antes de las críticas una a una, el jurado valora cada grupo por su nombre
   const gcrit = G ? (isAW(s) ? order.slice(0, 1) : order).map((gi, pos) => ({ name: G.names[gi], keys: G.members[gi], lines: grupoCritica(G.names[gi], pos === 0 ? "top" : pos === order.length - 1 || (pjPhase(s) && order.length >= 3 && pos === order.length - 2) ? "low" : "mid", e.rnd).map(([k, t]) => [NOMBRE_JURADO[k], t] as [string, string]) })) : undefined;
   return { ...s, ...(invEf ? { inv: { ...s.inv!, ef: invEf } } : {}), rows, crit, gcrit, brTop, pjTray, jueces };
@@ -996,6 +1009,23 @@ export const ppeOf = (s: RoomState, k: string) => ppe(labelsOf(s, k));
 export const winsOf = (s: RoomState, k: string) => labelsOf(s, k).filter((l) => l === "WIN" || l === "BWIN" || l === "WINNER").length;
 /** Orden del último episodio con resultados (como en el modo historia). */
 const ORDER: Record<string, number> = { WINNER: 0, WIN: 1, BWIN: 1, "RUNNER-UP": 2, TOP2: 3, BTOP: 3, HIGH: 4, "3ª": 5, QOSD: 5.5, LOST2: 5.6, LOST1: 5.9, SAFE: 6, MC: 6, RTRN: 6.5, LOW: 7, BTM2: 8, BTM3: 8, ELIMF: 8.5, ELIM: 9 };
+// All Stars por brackets: en la sala los tres brackets compiten a la vez (tres semanas), pero en el programa van seguidos:
+// el primero del 1 al 3, el segundo del 4 al 6 y el tercero del 7 al 9. Al juntarse, se cuenta así (la semana 4 es el capítulo 10).
+const brExtra = (s: Pick<RoomState, "br">, ep: number) => (s.br && s.br.per > 0 && s.br.done && ep >= s.br.start + s.br.per ? s.br.per * (s.br.groups.length - 1) : 0);
+/** Número de capítulo que se enseña. */
+export const numEp = (s: Pick<RoomState, "br" | "ep">, ep = s.ep): number => ep + brExtra(s, ep);
+/** Columnas del track record: número que se enseña, semana de la sala y, si es de un bracket, cuál y quiénes compitieron. */
+export interface ColTrack { n: number; ep: number; gi?: number; solo?: string[] }
+export function columnasTrack(s: Pick<RoomState, "br" | "ep" | "epNames">): ColTrack[] {
+  const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b), B = s.br;
+  if (!B || !B.per || !B.done) return eps.map((ep) => ({ n: ep, ep }));
+  const deBr = (ep: number) => ep >= B.start && ep < B.start + B.per;
+  return [
+    ...eps.filter((ep) => ep < B.start).map((ep) => ({ n: ep, ep })),
+    ...B.groups.flatMap((g, gi) => eps.filter(deBr).map((ep) => ({ n: ep + gi * B.per, ep, gi, solo: g }))),
+    ...eps.filter((ep) => ep >= B.start + B.per).map((ep) => ({ n: numEp(s, ep), ep })),
+  ];
+}
 /** Clasificación para el track record: arriba las que siguen (por su última semana y su temporada); debajo las eliminadas, de la última a la primera. */
 export function standings(s: RoomState): { key: string; place: string; out: boolean }[] {
   const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);
@@ -1586,6 +1616,8 @@ function advanceRaw(s: RoomState, now: number, e: Engine): RoomState {
       return { ...scored, phase: "resultados", deadline: limite(now, secs), v: s.v + 1 };
     }
     case "resultados":
+      // En la final por reto no hay Untucked: valoraciones, decisión y al lip sync
+      if (s.finalRun) return at("veredicto", D.veredicto, { track: writeTrack(s, s.rows || []) });
       return at("untucked", D.untucked);
     case "untucked":
       return at("veredicto", D.veredicto, { track: writeTrack(s, s.rows || []) });

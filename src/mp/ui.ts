@@ -1,15 +1,19 @@
 // Pantallas de la temporada en directo (dentro de la pantalla del modo historia, con su propio flujo)
 import { lalaElimina } from "../core/lala";
 import { INVITADAS, invitadaPorId, criticasInvitada, resumenInvitada } from "../core/invitadas";
+import { casilla, esRetoFinal, ppeTxt } from "../core/track";
+import { codigoHTML, idDeNombre } from "../core/codigos";
+import { llamadaJurado } from "../core/llamada";
+import { APERTURA_FINAL, decisionFinal } from "../core/critica-final";
 import { corazonesTxt } from "../core/dinamicas";
 import { puntos, BRACKET_NOMBRES } from "../core/alianzas";
-import { FICHAS, REPLICAS, replicaTxt, type Replica, type JuezId } from "../core/jueces";
+import { FICHAS, REPLICAS, replicaTxt, memoriaTxt, yaDicho, type Replica, type JuezId } from "../core/jueces";
 import { Room, wakeServer, liveGet } from "./room";
 import { attrsDeTipo } from "./engine-core";
 import { xpDeLabels } from "../core/nivel";
 import { carousel } from "../ui/carousel";
 import { ask } from "../ui/confirm";
-import { ultimoDuelo, mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
+import { numEp, columnasTrack, type ColTrack, ultimoDuelo, mcOf, rpPlayers, capOf, brPhase, brVisibles, pjPhase, draftPool, FINALES, finalVoters, type FinalFmt, type LzMatch, type DuelMove, DUEL_STEP_MS, DURACION, IA_EXTRA, FORMATOS, topeEpisodio, alivePlayers, aliveKeys, standings, ppeOf, planCats, isWatch, isP, idOf, pkey, type RoomState, type Engine, type Ritmo, type Formato, type DragInfo } from "./model";
 
 const W = window as any;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
@@ -130,7 +134,7 @@ function header(s: RoomState | null) {
   if (ex && $("#screen-story")?.classList.contains("mp")) ex.innerHTML = s && !s.paused ? "<i>←</i><span>Salir de la sala</span>" : "<i>←</i><span>Volver</span>";
   const se = s ? W.seasonById(s.season) : null;
   $("#story-season")!.textContent = s ? `👯 Temporada en directo · ${s.season === CUSTOM ? `Personalizada · ${FORMATOS[(s.fmt || "normal") as Formato].n}` : se ? se.name : ""} · Sala ${s.code}` : "👯 Temporada en directo";
-  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s?.ep}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: s?.fmt === "brackets" && s.br?.final ? "La Lalaparuza" : "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
+  const title: Record<string, string> = { lobby: "Sala de espera", maletas: "Maletas", cajas: "El Roscón de Reinas", lalaparuza: "Lalaparuza", anuncio: `Episodio ${s ? numEp(s) : ""}`, mini: "Minirreto", equipos: s?.groups && s.groups.ep === s.ep ? (s.groups.size === 2 ? "Las parejas" : "Los grupos") : "Las parejas", reto: s?.reto?.titulo || "El reto", pasarela: "Pasarela", resultados: "Las críticas", untucked: "Untucked", veredicto: "El veredicto", lipsync: s && s.fmt === "winners" ? "Lip sync por la estrella" : s && s.fmt === "allstars" ? "Lip sync por el poder" : s?.triple ? "Lip sync a tres bandas" : s && brPhase(s) ? "Lip sync por la victoria" : s && pjPhase(s) && (s.bottom || []).length >= 3 ? "Lip sync por parejas" : "Lip sync for your life", decision: "Los pintalabios", quien: "¿Quién hace el lip sync?", pintalabios: "El pintalabios", comodin: s?.twist ? ({ suerte: "La reina de la suerte", corazon: "El corazón", moneda: "La moneda", bloqueo: "El bloqueo", corte: "El corte del top 4" } as Record<string, string>)[s.twist.kind] : "Momento clave", sorpresa: "¡Sorpresa!", track: "Track record", reencuentro: "El reencuentro", finalistas: s?.fmt === "brackets" && s.br?.final ? "La Lalaparuza" : "Las finalistas", votacion: "Votan las eliminadas", final: "Gran final", corona: "¡Tenemos ganadora!", mvq: "Los puntos MVQ" };
   $("#story-ep")!.innerHTML = `${esc(s ? (s.paused ? "Pausada" : title[s.phase]) : "Multijugador")} <span class="mp-timer" id="mp-timer"></span>`;
   // Pausa (con acuerdo de todas): solo con la temporada en marcha
   let pb = $("#mp-pause");
@@ -479,8 +483,8 @@ function juecesAsk(s: RoomState) {
   setTimeout(() => send([]), 30000);
   const items = (s.crit || []).filter((c) => c.ops && c.javi).map((c) => {
     const mem = s.jueces?.[c.key] || { mem: {}, sim: {} };
-    const memTxt = (j: JuezId) => (mem.mem[j] || []).filter((x) => x.ep < ep).map((x) => `Ep. ${x.ep}: «${x.t}»${x.consejo ? ` (le pediste: ${x.consejo})` : ""}`).join(" ") || "";
-    return { key: c.key, nombre: keyName(s, c.key), nivel: c.nivel, partes: c.partes, javi: c.javi, ops: c.ops, pelea: c.pelea || null, mem: { host: memTxt("host"), judge: memTxt("judge"), [c.javi!]: memTxt(c.javi!) }, sim: mem.sim };
+    const memTxt = (j: JuezId) => memoriaTxt(mem, j, ep), dicho = (j: JuezId) => yaDicho(mem, j, ep);
+    return { key: c.key, nombre: keyName(s, c.key), nivel: c.nivel, partes: c.partes, javi: c.javi, ops: c.ops, pelea: c.pelea || null, mem: { host: memTxt("host"), judge: memTxt("judge"), [c.javi!]: memTxt(c.javi!) }, dicho: { host: dicho("host"), judge: dicho("judge"), [c.javi!]: dicho(c.javi!) }, sim: mem.sim };
   });
   Promise.resolve(api().juecesIA?.({ temporada: W.seasonById?.(s.season)?.name || "Temporada", ep, reto: s.reto?.titulo || "", cat: s.reto?.cat?.n, items }))
     .then((r: any) => send(Array.isArray(r) ? r : []))
@@ -546,11 +550,13 @@ function watch(s: RoomState, set: string, build: () => [string, string][], card:
       if (who === "@siren" && typedKey !== `${key}:${i}`) { typedKey = `${key}:${i}`; const snd = (window as any).Sound; snd && snd.countdown && snd.countdown(true); }
       return;
     }
-    const w = api().speaker(who);
+    const paso = who.startsWith("paso:") ? who.slice(5).split("+") : null;
+    const w = api().speaker(paso ? "host" : who);
     const lineKey = `${key}:${i}`;
     body().innerHTML = `
       <div class="dlg mp-dlg">
-        ${w.img ? `<img class="dlg-char ${w.side}" src="${esc(w.img)}" alt="">` : ""}
+        ${w.img ? `<img class="dlg-char ${w.side}${paso ? " cede" : ""}" src="${esc(w.img)}" alt="">` : ""}
+        ${paso ? `<div class="dlg-paso n${paso.length}">${paso.map((k) => `<img src="${esc(api().speaker(`q:${keyQueen(s, k)}`).img)}" alt="">`).join("")}</div>` : ""}
         <div class="dlg-box">
           <p class="dlg-name">${esc(w.name)} <small>${esc(w.role)}</small></p>
           <p class="dlg-text"></p>
@@ -668,7 +674,7 @@ function render(s0: RoomState) {
       // Supremme cierra siempre el anuncio del reto con su frase
       if (!s.finalRun) lines.push(["host", "¡Y no, la, caguéis!"]);
       return lines;
-    }, () => `${heartChoice(s)}${myStatus(s)}<p class="eyebrow">Episodio ${s.ep}${s.fmt && s.fmt !== "normal" ? ` · ${FORMATOS[s.fmt as Formato].icon} ${FORMATOS[s.fmt as Formato].n}` : ""}</p><h3>${esc(s.reto!.titulo)}</h3><p>${esc(s.reto!.desc)}</p>${s.reto!.cat ? `<p class="muted">👠 Después del reto, pasarela: la categoría se anuncia entonces.</p>` : ""}${s.ia ? `<p class="muted">✍️ Con IA: puedes hacerlo en directo, escribiendo tus frases.</p>` : ""}<p class="muted">Quedan ${aliveKeys(s).length} reinas. ${s.reto!.tipo === "lalaparuza" ? "Hoy no hay taller ni pasarela: lip syncs eliminatorios, ronda a ronda." : s.ritmo === "libre" ? "Sin límite de tiempo: se espera a que entreguéis todas." : `Para jugar el reto tenéis ${Math.round(((DURACION[s.ritmo].reto * (s.ia ? IA_EXTRA : 1)) / 60))} minutos.`}</p>`);
+    }, () => `${heartChoice(s)}${myStatus(s)}<p class="eyebrow">Episodio ${numEp(s)}${s.fmt && s.fmt !== "normal" ? ` · ${FORMATOS[s.fmt as Formato].icon} ${FORMATOS[s.fmt as Formato].n}` : ""}</p><h3>${esc(s.reto!.titulo)}</h3><p>${esc(s.reto!.desc)}</p>${s.reto!.cat ? `<p class="muted">👠 Después del reto, pasarela: la categoría se anuncia entonces.</p>` : ""}${s.ia ? `<p class="muted">✍️ Con IA: puedes hacerlo en directo, escribiendo tus frases.</p>` : ""}<p class="muted">Quedan ${aliveKeys(s).length} reinas. ${s.reto!.tipo === "lalaparuza" ? "Hoy no hay taller ni pasarela: lip syncs eliminatorios, ronda a ronda." : s.ritmo === "libre" ? "Sin límite de tiempo: se espera a que entreguéis todas." : `Para jugar el reto tenéis ${Math.round(((DURACION[s.ritmo].reto * (s.ia ? IA_EXTRA : 1)) / 60))} minutos.`}</p>`);
   }
   if (s.phase === "mini" && s.mini) return miniPhase(s, me);
   if (s.phase === "equipos") return equiposPhase(s);
@@ -704,6 +710,11 @@ function render(s0: RoomState) {
     }
     // Como en la historia: primero se dice quién está a salvo y quiénes son las mejores y las peores; luego, sus críticas
     const { safe, judged, allCrit } = callOf(s);
+    // La jueza invitada comenta a cada reina en su turno, con el resto del jurado (la misma frase en todas las pantallas)
+    const inv = s.inv?.ef ? invDe(s) : null, invK = inv ? `inv-${inv.id}` : "";
+    const invC = inv ? criticasInvitada(inv, judged.map((k) => ({ key: k, nombre: keyName(s, k), ef: s.inv!.ef![k] || 0 })), s.ep * 7 + inv.n.length, s.fmt === "winners") : {};
+    const invDice = (k: string) => (invC[k] ? [invC[k]] : []);
+    const invP = (k: string) => invDice(k).map((t) => `<p><b>${esc(inv!.n)}:</b> ${esc(t)}</p>`).join("");
     return watch(s, "panel", () => {
       const sh = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
       const n = (s.rows || []).length;
@@ -712,25 +723,23 @@ function render(s0: RoomState) {
       // (en los brackets se valora a todas desde el principio: no hay «a partir de ahora»)
       const firstAll = allCrit && !brPhase(s) && (s.ep === 1 || prevN > 6);
       const pjW = pjPhase(s) && !!s.gcrit?.length;
-      const nmL = (ks: string[]) => (pjW ? pjList(s, ks) : names(s, ks));
-      const safeL: [string, string][] = safe.length ? [["host", `${nmL(sh(safe))}: estáis salvadas. Podéis volver al backstage.`]] : [];
-      const judgedL: [string, string][] = [["host", allCrit ? (firstAll ? `Quedáis ${n}: a partir de ahora ya no hay salvadas. ${names(s, sh(judged))}, todas recibís la valoración del jurado.` : `${nmL(sh(judged))}: todas recibís la valoración del jurado.`) : s.fmt === "winners" ? `${names(s, sh(judged))}: esta semana recibís las críticas del jurado.` : `${nmL(sh(judged))}... sois las ${pjW ? "mejores y las peores parejas" : "mejores y las peores"} del programa de hoy.`]];
+      // Supremme nombra a un grupo, reina a reina (o pareja a pareja): "paso:" lleva a las que dan el paso al frente
+      const grupos = (ks: string[]) => sh(pjW ? pjNames(s, ks).map((nombre) => ({ nombre, keys: ks.filter((k) => pjNames(s, [k])[0] === nombre) })) : ks.map((k) => ({ nombre: keyName(s, k), keys: [k] })));
+      const llama = llamadaJurado({ salvadas: grupos(safe), juzgadas: grupos(judged), llamaSalvadas: Math.random() < 0.5, quedan: firstAll ? n : 0, winners: s.fmt === "winners", parejas: pjW, torneo: !!s.lala?.done })
+        .map((x): [string, string] => [x.keys ? `paso:${x.keys.join("+")}` : "host", x.t]);
       // Lalaparuza: primero, cómo ha quedado el cuadro
       const lz: [string, string][] = s.lala?.done ? [["host", `${names(s, s.lala.bottom || [])}: habéis perdido todos vuestros duelos.`], ["@lala", ""]] : [];
-      const lines: [string, string][] = [...lz, ["host", s.lala?.done ? "Reinas, el torneo ha terminado. Tengo algo que deciros..." : "Reinas, la pasarela ha terminado. Tengo algo que deciros..."], ...(Math.random() < 0.5 ? [...safeL, ...judgedL] : [...judgedL, ...(safe.length ? [["host", `Las demás, ${nmL(sh(safe))}: estáis a salvo.`] as [string, string]] : [])]), ["@call", ""]];
-      if (safe.length) lines.push(["host", "Reinas salvadas, al backstage. Jurado, es vuestro turno."]);
-      const inv = s.inv?.ef ? invDe(s) : null, invK = inv ? `inv-${inv.id}` : "";
+      const lines: [string, string][] = s.finalRun ? APERTURA_FINAL.slice() : [...lz, ...llama, ["@call", ""]];
+      if (safe.length) lines.push(["host", "Jurado, es vuestro turno."]);
       if (inv) lines.push(["host", `Esta semana nos acompaña en el jurado... ¡${inv.n}!`], [invK, inv.entrada]);
-      // Y al final, una frase para cada una (la misma en todas las pantallas)
-      const despide = (): [string, string][] => { if (!inv) return []; const L = judged.slice(0, 6).map((k) => ({ key: k, nombre: keyName(s, k), ef: s.inv!.ef![k] || 0 })), C = criticasInvitada(inv, L, s.ep * 7 + inv.n.length, s.fmt === "winners"); return [["host", `${inv.n}, ¿qué te han parecido?`], ...L.map((x) => [invK, C[x.key]] as [string, string])]; };
       // Por grupos: primero cada grupo, por su nombre
       // En parejas, el jurado valora a cada pareja (no una a una)
       // (solo las parejas que reciben valoración: las salvadas ya se han ido al backstage)
-      if (pjW) { s.gcrit!.filter((g) => g.keys.some((k) => judged.includes(k))).forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); return [...lines, ...despide()]; }
+      if (pjW) { s.gcrit!.filter((g) => g.keys.some((k) => judged.includes(k))).forEach((g) => { g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])); g.keys.forEach((k) => invDice(k).forEach((t) => lines.push([invK, t]))); }); return lines; }
       if (s.gcrit?.length) { lines.push(["host", "Vamos a empezar por los grupos."]); s.gcrit.forEach((g) => g.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t]))); lines.push(["host", "Y ahora, una a una."]); }
-      (s.crit || []).forEach((c) => c.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])));
-      return [...lines, ...despide()];
-    }, () => `<p class="eyebrow">Las críticas del jurado</p>${replicasHTML(s, pjPhase(s) && !!s.gcrit?.length)}${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}</div></div>`).join("")}</div>`, () =>
+      (s.crit || []).forEach((c) => { c.lines.forEach(([who, t]) => lines.push([SPEAKER[who] || "host", t])); invDice(c.key).forEach((t) => lines.push([invK, t])); });
+      return lines;
+    }, () => `<p class="eyebrow">Las críticas del jurado</p>${replicasHTML(s, pjPhase(s) && !!s.gcrit?.length)}${(s.gcrit || []).filter((g) => !(pjPhase(s) && s.gcrit?.length) || g.keys.some((k) => judged.includes(k))).map((g) => `<div class="mp-crit-row mp-gcrit"><div class="call-faces">${g.keys.map((k) => face(s, k)).join("")}</div><div><p><b>${esc(g.name)}</b></p>${g.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}${pjPhase(s) ? g.keys.map(invP).join("") : ""}</div></div>`).join("")}<div class="mp-crit">${(pjPhase(s) && s.gcrit?.length ? [] : s.crit || []).map((c) => `<div class="mp-crit-row">${face(s, c.key)}<div>${c.lines.map(([who, t]) => `<p><b>${esc(who)}:</b> ${esc(t)}</p>`).join("")}${invP(c.key)}</div></div>`).join("")}</div>`, () =>
       document.querySelectorAll<HTMLElement>("[data-rep]").forEach((b) => (b.onclick = () => room.replica(b.dataset.rep!))));
   }
   if (s.phase === "untucked") return untucked(s);
@@ -743,8 +752,8 @@ function render(s0: RoomState) {
     const btm = [...of("BTM2"), ...of("BTM3")];
     const triple = btm.length === 3;
     const block = s.block && s.block.ep === s.ep ? s.block : null;
-    if (s.finalRun) return watch(s, "panel", () => [["host", "Reinas, he tomado una decisión."], ["host", `${names(s, of("TOP2"))}: sois el top 2 de la gran final. Os jugáis la corona en un último lip sync.`], ["host", `${names(s, of("3ª"))}: habéis llegado hasta la final, y eso ya es historia. Pero esta noche la corona no es para vosotras.`]],
-      () => `<p class="eyebrow">👑 Gran final · las decisiones del jurado</p><div class="verdict">${grp(["TOP2"], "👑 Top 2: lip sync por la corona", "win")}${grp(["3ª"], "💐 Finalistas: terceras", "high")}</div>`);
+    if (s.finalRun) return watch(s, "panel", () => [...decisionFinal({ ganadora: keyName(s, rows[0].key), pasan: of("TOP2").map((k) => keyName(s, k)), pase: s.pase ? keyName(s, s.pase) : null, fuera: of("3ª").map((k) => keyName(s, k)) })],
+      () => `<p class="eyebrow">👑 Gran final · las decisiones del jurado</p><div class="verdict"><div class="v-row win"><b>👑 Gana el último reto</b><div class="call-faces">${face(s, rows[0].key)}</div></div>${grp(["TOP2"], "💋 Lip sync por la corona", "high")}${grp(["3ª"], "💔 Hasta aquí", "btm")}</div>`);
     // All Stars en parejas: se gana y se pierde en pareja (nada de «doble victoria» ni de premios para una sola)
     if (pjPhase(s)) {
       // Cada pareja en su tarjeta (nombre arriba, las dos debajo), todas iguales; la etiqueta, en una columna fija
@@ -1134,7 +1143,7 @@ function comodin(s: RoomState) {
     const intro = `Empate a ${s.stars?.[t.options[0]] || 0} ${LL} entre ${esc(names(s, t.options))}.`;
     if (iDecide) {
       const chosen: string[] = [];
-      return info(`<p class="eyebrow">👑 Gran final All Winners</p><h3>Empate en el corte: decides tú</h3><p>Tienes más estrellas que nadie. ${intro} Elige ${need === 1 ? "quién pasa" : `a las ${need} que pasan`} a la final por la corona.</p><div class="hub-grid">${t.options.map((k, i) => `<button class="hub-q" style="--i:${i}" data-cut="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span><small>PPE ${ppeOf(s, k).toFixed(2).replace(".", ",")}</small></button>`).join("")}</div>${starsTable(s)}`, () =>
+      return info(`<p class="eyebrow">👑 Gran final All Winners</p><h3>Empate en el corte: decides tú</h3><p>Tienes más estrellas que nadie. ${intro} Elige ${need === 1 ? "quién pasa" : `a las ${need} que pasan`} a la final por la corona.</p><div class="hub-grid">${t.options.map((k, i) => `<button class="hub-q" style="--i:${i}" data-cut="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span><small>PPE ${ppeTxt(ppeOf(s, k)).replace(".", ",")}</small></button>`).join("")}</div>${starsTable(s)}`, () =>
         document.querySelectorAll<HTMLButtonElement>("[data-cut]").forEach((b) => (b.onclick = () => {
           chosen.push(b.dataset.cut!); b.disabled = true;
           if (chosen.length === need) { playing = null; room.submit({ pick: chosen.join(",") }); info(`<p class="eyebrow">✔ Decidido</p><h3>Esperando...</h3>`); }
@@ -1276,14 +1285,14 @@ function decision(s: RoomState) {
   const d = s.decision!;
   const mineKey = pkey(room.me);
   const sc = (k: string) => (s.rows || []).find((r) => r.key === k)?.score ?? 0;
-  const ppeTxt = (k: string) => ppeOf(s, k).toFixed(2).replace(".", ",");
+  const ppeDe = (k: string) => ppeTxt(ppeOf(s, k)).replace(".", ",");
   const worst = d.options.slice().sort((a, b) => sc(a) - sc(b))[0];
   const mePick = d.top.includes(mineKey) && !(s.subs[room.me] || {}).elim;
   if (mePick) {
     if (playing && playing.phase === "decision" && playing.ep === s.ep) return;
     playing = { ep: s.ep, phase: "decision" };
     return info(`<p class="eyebrow">💄 Elige tu pintalabios</p><h3>Si ganas el lip sync, ¿a quién mandas a casa?</h3><p>Tu rival también elige el suyo en secreto. Puedes mirar la semana, la temporada... o hacer la jugarreta.</p>${trackPeek()}
-      <div class="ls-pick">${d.options.map((k, i) => `<button class="ls-choice" style="--i:${i}" data-k="${esc(k)}">${lipstick(keyName(s, k))}<span class="ls-face"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i>${keyPlayer(s, k) ? esc(keyPlayer(s, k)) : ""}</span><em class="as-tag ${k === worst ? "worst" : "ok"}">${k === worst ? "📉 La peor esta semana" : "Mejor esta semana"}</em><em class="as-tag ok">📈 PPE ${ppeTxt(k)}</em></button>`).join("")}</div>
+      <div class="ls-pick">${d.options.map((k, i) => `<button class="ls-choice" style="--i:${i}" data-k="${esc(k)}">${lipstick(keyName(s, k))}<span class="ls-face"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i>${keyPlayer(s, k) ? esc(keyPlayer(s, k)) : ""}</span><em class="as-tag ${k === worst ? "worst" : "ok"}">${k === worst ? "📉 La peor esta semana" : "Mejor esta semana"}</em><em class="as-tag ok">📈 PPE ${ppeDe(k)}</em></button>`).join("")}</div>
       <details class="mp-track-peek"><summary>📊 Ver track record</summary>${track(s)}</details>`, () => {
       document.querySelectorAll<HTMLElement>(".ls-choice[data-k]").forEach((b) => (b.onclick = () => { playing = null; room.submit({ elim: b.dataset.k! }); info(`<p class="eyebrow">💄 Pintalabios guardado</p><h3>Si ganas, se va ${esc(keyName(s, b.dataset.k!))}</h3><p class="muted">Esperando a que tu rival elija el suyo...</p>`); }));
     });
@@ -1298,8 +1307,8 @@ function lipstickReveal(s: RoomState) {
   if (!d.by || !d.go) return info(`<p class="muted">...</p>`);
   const go: string = d.go, by: string = d.by;
   const stay = d.options.find((k) => k !== go) || go;
-  const ppeTxt = (k: string) => ppeOf(s, k).toFixed(2).replace(".", ",");
-  const why = d.kind === "semana" ? "Ha mandado a casa a la peor de la semana." : d.kind === "trayectoria" ? `Ha mirado toda la temporada: ${keyName(s, stay)} (PPE ${ppeTxt(stay)}) iba mejor que ${keyName(s, go)} (PPE ${ppeTxt(go)}).` : `😈 Jugarreta: ${keyName(s, go)} lo hizo mejor esta semana y lleva igual o mejor temporada.`;
+  const ppeDe = (k: string) => ppeTxt(ppeOf(s, k)).replace(".", ",");
+  const why = d.kind === "semana" ? "Ha mandado a casa a la peor de la semana." : d.kind === "trayectoria" ? `Ha mirado toda la temporada: ${keyName(s, stay)} (PPE ${ppeDe(stay)}) iba mejor que ${keyName(s, go)} (PPE ${ppeDe(go)}).` : `😈 Jugarreta: ${keyName(s, go)} lo hizo mejor esta semana y lleva igual o mejor temporada.`;
   return watch(s, "panel", () => [["host", `${keyName(s, by)}, has ganado el lip sync y el reto.`], ["host", "Ha llegado el momento... Saca tu pintalabios."]],
     () => `<p class="eyebrow">💄 El pintalabios de ${esc(keyName(s, by))}</p><div class="ls-reveal">${lipstick(keyName(s, go), "reveal")}</div><p class="ls-name">${esc(keyName(s, go))}, sashay away</p><div class="mp-vs">${face(s, stay)}<span>💄</span>${face(s, go, "gone")}</div><p class="${d.kind === "jugarreta" ? "twist-note" : "muted"}">${esc(why)}</p>`);
 }
@@ -1520,17 +1529,21 @@ function mvqVoto(s: RoomState) {
   if (voters.includes(me) && !mio) return info(`<p class="eyebrow">⭐ Tu punto MVQ</p><h3>¿A quién le das tu punto?</h3><p class="muted">Las que no habéis hecho lip sync dais un punto a una compañera del bracket. Al acabar la tercera semana pasan las de más puntos: piensa a quién ayudas.</p><div class="hub-grid">${g.filter((k) => k !== me && al.has(k)).map((k) => `<button class="hub-q" data-pick="${esc(k)}"><i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}</span><small>${brPts(s, k)} pts${keyPlayer(s, k) ? ` · ${esc(keyPlayer(s, k)!)}` : ""}</small></button>`).join("")}</div><p class="muted">${quien}</p>`, bindPicks);
   return info(`<p class="eyebrow">⭐ Los puntos MVQ</p><h3>${mio ? `Le das tu punto a ${esc(keyName(s, mio))}` : "Las reinas reparten sus puntos MVQ..."}</h3><p class="muted">Esperando a las demás: ${quien}</p>${s.ritmo === "libre" && room.isHost ? skipBtn(s) : ""}`);
 }
+/** «El Rusical: homenaje a la revista» → «El Rusical» (el nombre entero, al pasar el ratón). */
+const cortoEp = (n = "") => (esRetoFinal(n) ? n : n.split(":")[0]);
 function track(s: RoomState) {
-  const eps = Object.keys(s.epNames).map(Number).sort((a, b) => a - b);
+  // All Stars por brackets: en cuanto se juntan, los tres capítulos de cada bracket van seguidos (del 1 al 9), como en el programa
+  const cols = columnasTrack(s);
   // All Stars por brackets: solo tu bracket, ordenado por puntos (y con la columna de puntos)
   const vis = brVisibles(s);
   const rows = vis ? standings(s).filter((r) => vis.has(r.key)).sort((a, b) => brPts(s, b.key) - brPts(s, a.key)).map((r, i) => ({ ...r, place: `${i + 1}º` })) : standings(s);
   const cls = (l: string) => ({ WIN: "t-win", BWIN: "t-win t-blocked", WINNER: "t-win", TOP2: "t-top2", BTOP: "t-top2 t-blocked", HIGH: "t-high", SAFE: "t-safe", LOW: "t-low", BTM2: "t-btm", BTM3: "t-btm", ELIM: "t-elim", ELIMF: "t-elim", RTRN: "t-rtrn", MC: "t-mc", "RUNNER-UP": "t-runner", "3ª": "t-third", P3: "t-third", P4: "t-third", QOSD: "t-qosd", LOST1: "t-lost", LOST2: "t-lost" } as Record<string, string>)[l] || "t-none";
   const lab = (l: string) => ({ WINNER: "GANADORA", "RUNNER-UP": "RUNNER-UP", "3ª": "3ª/4ª", BWIN: "WIN", BTOP: "TOP2", ELIMF: "ELIMINADA", QOSD: "QoSDADHH", P3: "3ª", P4: "4ª", LOST1: "PIERDE 1ª RONDA", LOST2: "PIERDE 2ª RONDA" } as Record<string, string>)[l] || l;
   const AW = s.fmt === "winners";
-  const lastEp = (k: string) => Math.max(0, ...eps.filter((e) => (s.track[k] || {})[e]));
-  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${eps.map((e) => `<th>Ep. ${e}<small>${esc(s.epNames[e])}</small></th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>${vis ? "Puntos" : "PPE"}</th></tr></thead><tbody>${rows
-    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${eps.map((e) => { const l = (s.track[k] || {})[e]; return `<td class="${l ? cls(l) : r.out && e > lastEp(k) ? "t-gone" : "t-none"}">${l ? lab(l) : ""}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${vis ? brPts(s, k) : Object.keys(s.track[k] || {}).length ? ppeOf(s, k).toFixed(2) : "–"}</td></tr>`; })
+  const ve = (k: string, c: ColTrack) => (!c.solo || c.solo.includes(k) ? (s.track[k] || {})[c.ep] : undefined);
+  const ultima = (k: string) => cols.reduce((m, c) => (ve(k, c) ? c.n : m), 0);
+  return `<div class="track-wrap"><table class="track"><thead><tr><th>#</th><th>Reina</th>${cols.map((c) => `<th${c.gi === undefined ? "" : ` class="th-br" style="--grp:${BR_COLOR[c.gi % 3]}"`} title="${esc(s.epNames[c.ep] || "")}">Ep. ${c.n}<small>${esc(cortoEp(s.epNames[c.ep]))}</small>${c.gi === undefined ? "" : `<small class="th-brn">${esc(BRACKET_NOMBRES[c.gi])}</small>`}</th>`).join("")}${AW ? `<th>${LL}</th>` : ""}<th>${vis ? "Puntos" : "PPE"}</th></tr></thead><tbody>${rows
+    .map((r, i) => { const k = r.key; return `<tr class="${k === pkey(room.me) ? "me" : ""} ${r.out ? "out" : ""}" style="--i:${i}"><td class="rk">${esc(r.place)}</td>${((c, t) => `<td class="qn${c ? " grp" : ""}"${c ? ` style="--grp:${c}"${t ? ` title="${esc(t)}"` : ""}` : ""}>`)(...grpOfKey(s, k))}<i style="background-image:url('${Q(keyQueen(s, k)).photo}')"></i><span>${esc(keyName(s, k))}${keyPlayer(s, k) ? ` <b>(${esc(keyPlayer(s, k))})</b>` : ""}</span></td>${cols.map((c) => { const l = ve(k, c); const x = casilla({ t: l ? lab(l) : "", c: l ? cls(l) : r.out && c.n > ultima(k) ? "t-gone" : "t-none" }, s.epNames[c.ep]); return `<td class="${x.c}">${x.t}</td>`; }).join("")}${AW ? `<td class="ppe">${s.stars?.[k] || 0}</td>` : ""}<td class="ppe">${vis ? brPts(s, k) : Object.keys(s.track[k] || {}).length ? ppeTxt(ppeOf(s, k)) : "–"}</td></tr>`; })
     .join("")}</tbody></table></div>`;
 }
 // Ficha de la reina como en el modo normal: retrato, frase, atributos de historia, carácter y fortaleza
@@ -1581,6 +1594,7 @@ function lobby(s: RoomState) {
   const fmtTxt = `${FORMATOS[(s.fmt || "normal") as Formato].icon} ${FORMATOS[(s.fmt || "normal") as Formato].n}`;
   // All Winners: cada una solo se presenta con una de sus ganadoras (las de su modo historia)
   const AWr = s.fmt === "winners";
+  const codN = (n: string) => { const x = idDeNombre(n); return x ? codigoHTML(x) : esc(n); };
   const myW = new Map<string, string>(AWr ? (api().myWinners() as { id: string; season: string }[]).map((x) => [x.id, x.season]) : []);
   // Cartas: solo puedes presentarte con reinas de las que tienes carta (las rivales salen igual)
   const sinCarta = (id: string) => !isDrag(id) && !!W.Cartas && !W.Cartas.tiene(id);
@@ -1592,7 +1606,7 @@ function lobby(s: RoomState) {
     const isRival = rivals.includes(id);
     const cls = mode === "pick" ? `${t && t.id === room.me ? "selected" : ""} ${other ? "taken" : ""} ${isRival ? "rival" : ""}` : `${isRival ? "selected" : ""} ${t ? "taken" : ""}`;
     const canonS = canonAW.find((x) => x.id === id)?.season;
-    const aw = AWr && mode === "pick" ? (!myW.has(id) && canonS ? `<span class="aw-origin canon" title="Ganadora ${esc(canonS)}">👑 ${esc(canonS.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : myW.has(id) ? `<span class="aw-origin" title="Ganadora ${esc(myW.get(id)!)}">👑 ${esc(myW.get(id)!.replace(/^Temporada /, "T").replace(/^All Stars /, "AS"))}</span>` : "") : "";
+    const aw = AWr && mode === "pick" ? (!myW.has(id) && canonS ? `<span class="aw-origin canon" title="Ganadora ${esc(canonS)}">👑 ${codN(canonS)}</span>` : myW.has(id) ? `<span class="aw-origin" title="Ganadora ${esc(myW.get(id)!)}">👑 ${codN(myW.get(id)!)}</span>` : "") : "";
     return `<button class="queen-card ${cls} ${mode === "pick" && !canPick(id) ? "aw-lock" : ""}" title="${mode === "pick" && sinCarta(id) ? "🔒 Aún no tienes su carta" : ""} ${id === lobbyFocus ? "active" : ""}" data-${mode === "pick" ? "q" : "r"}="${id}">${aw}<span class="portrait" style="background-image:url('${Q(id).photo}')"></span><span class="name">${esc(Q(id).name)}</span><span class="check" aria-hidden="true">✓</span>${t && (other || mode === "rival") ? `<span class="mp-taken">🎮 ${esc(t.name)}</span>` : isRival && mode === "pick" ? `<span class="mp-taken">⚔️ Rival</span>` : ""}</button>`;
   };
   info(`

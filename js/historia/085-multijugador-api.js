@@ -103,7 +103,7 @@
       const agente = (j, items) => (items.length ? __REAL_IA.chat(
         `Eres ${J.fichaTxt(j)} ${J.LIMITES} Estás en la mesa del jurado de Drag Race España. ${ctx}`,
         `Las reinas a las que valoras ahora:\n${items.map((it, i) => `${i + 1}. ${it.nombre}: reto ${it.partes.reto}/100${it.partes.pasarela != null ? `, pasarela ${it.partes.pasarela}/100` : ""}. Valoración global de la semana: ${VAL[it.nivel] || "correcta"}. A ti ${J.OPINION_TXT[it.ops[j]] || "te ha gustado"}. Lo que recuerdas de ella: ${it.mem[j] || "nada todavía"}${(it.sim[j] || 0) > 0 ? " Te cae bien por cómo te ha contestado." : (it.sim[j] || 0) < 0 ? " Te molestó cómo te contestó." : ""}`).join("\n")}
-Devuelve JSON {"criticas":[{"n":1,"t":"...","consejo":"..."}]} con una crítica por reina (n es su número): en segunda persona, máximo 32 palabras, como hablas tú y coherente con TU opinión; "consejo" (máximo 8 palabras) es lo que quieres verle la próxima semana, vacío si no pides nada. Si le pediste algo antes, di si te ha hecho caso. ${reglas}`,
+Devuelve JSON {"criticas":[{"n":1,"t":"...","consejo":"..."}]} con una crítica por reina (n es su número): en segunda persona, máximo 32 palabras, como hablas tú y coherente con TU opinión; "consejo" (máximo 8 palabras) es lo que quieres verle la próxima semana, vacío si no pides nada. Habla SOLO del reto y del look de esta semana, nunca de los de otras; si le pediste algo la última vez, como mucho di en media frase si te ha hecho caso. ${reglas}`,
         { json: true, max: 140 + 110 * items.length, temp: 0.85, timeout: 22000 },
       ).catch(() => null) : Promise.resolve(null));
       const its = inp.items;
@@ -120,9 +120,11 @@ Devuelve JSON {"discusiones":[{"n":1,"lineas":[{"juez":"host|judge|ambrossi|calv
       const out = [];
       its.forEach((it) => {
         const h = de(rh, its, it), a = de(rj, its, it), jv = de(it.javi === "calvo" ? rc : ra, javiOf(it.javi), it);
-        if (!h || !h.t || !a || !a.t) return;
+        // (si un juez repite lo de otra semana, se quedan las críticas ya escritas para esta)
+        const rep = (j, x) => J.seRepite(x.t, (it.dicho || {})[j] || []);
+        if (!h || !h.t || !a || !a.t || rep("host", h) || rep("judge", a)) return;
         const lines = [[N.host, h.t], [N.judge, a.t]];
-        if (jv && jv.t) lines.push([N[it.javi], jv.t]);
+        if (jv && jv.t && !rep(it.javi, jv)) lines.push([N[it.javi], jv.t]);
         const pi = peleas.indexOf(it);
         const D = pi >= 0 && rd && Array.isArray(rd.discusiones) ? rd.discusiones.find((d) => +d.n === pi + 1) || rd.discusiones[pi] : null;
         if (D && Array.isArray(D.lineas)) D.lineas.slice(0, 3).forEach((l) => { const k = String(l && l.juez || ""); if (N[k] && clean(l)) lines.push([N[k], clean(l)]); });

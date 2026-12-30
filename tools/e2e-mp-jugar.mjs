@@ -71,6 +71,13 @@ const r = await est(A, () => { const s = window.__mpRoom.state; return { f: s.ph
 ok(r.f === "resultados" && r.subs.length === 2 && r.subs.every((x) => typeof x === "number"), "las dos notas llegan a la sala", JSON.stringify(r));
 ok(r.ef && Object.keys(r.ef).length === r.n, "la invitada mueve la nota de todas", JSON.stringify(r));
 const oye = async (p) => est(p, () => document.querySelector(".mp-dlg .dlg-name")?.innerText.includes("Pilu") ? document.querySelector(".mp-dlg .dlg-text")?.innerText || document.querySelector(".mp-dlg").innerText : "");
+// La llamada de Supremme y el turno de cada reina, tal como lo ven todas (el guion de la sala)
+await A.waitForFunction(() => window.__mpRoom.state.script, null, { timeout: 8000 }).catch(() => {});
+const guion = await est(B, () => window.__mpRoom.state.script?.lines || []), pasos = guion.filter(([k]) => k.startsWith("paso:")), iPrim = guion.findIndex(([k]) => k.startsWith("paso:"));
+ok(pasos.length >= 2 && new Set(pasos.map((x) => x[1])).size === pasos.length && /un paso al frente/.test(guion[iPrim - 1][1]) && guion.some((x) => /abandonar el escenario/.test(x[1])), `Supremme nombra a las reinas de una en una (${pasos.length})`, JSON.stringify(guion.slice(0, 12)));
+const turnosInv = guion.map(([k], i) => (k === "inv-pilu" ? i : -1)).filter((i) => i >= 0);
+ok(turnosInv.length >= 3 && turnosInv.every((i, j) => !j || i - turnosInv[j - 1] > 1), "Pilu habla en el turno de cada reina, no de seguido", JSON.stringify(turnosInv));
+if (process.env.FOTO) { for (let i = 0; i < 25 && !(await B.$(".dlg-paso")); i++) { await est(A, () => window.__mpRoom.next()); await A.waitForTimeout(300); } await B.waitForTimeout(900); await B.screenshot({ path: `${process.env.FOTO}-paso.png` }); }
 const a = new Set(), b = new Set();
 for (let i = 0; i < 120 && (await est(A, () => window.__mpRoom.state.phase)) === "resultados"; i++) { await A.waitForTimeout(350); const x = await oye(A), y = await oye(B); if (x) a.add(await est(A, () => window.__mpRoom.state.script.i)); if (y) b.add(await est(B, () => window.__mpRoom.state.script.i)); if (y && process.env.FOTO && b.size === 2) await B.screenshot({ path: `${process.env.FOTO}-pilu.png` }); await est(A, () => document.querySelector("#mp-next")?.click()); }
 ok(a.size >= 3 && b.size >= 3 && [...a].join() === [...b].join(), "Pilu entra y comenta, a la vez en las dos pantallas", JSON.stringify([[...a], [...b]]));
