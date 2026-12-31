@@ -12,6 +12,13 @@ describe("reparto de la Temporada 3", () => {
     expect(i("bestiah")).toBeLessThan(i("clover-bish"));
     expect(new Set(c).size).toBe(13);
   });
+  // #69: doble expulsión en el episodio 7
+  it("Pakita y Pink Chadora cayeron a la vez y comparten el 7º/8º", () => {
+    expect(puestoDe("pakita")!.texto).toBe("7º/8º");
+    expect(puestoDe("pink-chadora")!.texto).toBe("7º/8º");
+    expect(puestoDe("bestiah")!.texto).toBe("6º");
+    expect(puestoDe("visa")!.texto).toBe("9º");
+  });
 });
 
 // #27: cayeron en la misma gala y comparten puesto

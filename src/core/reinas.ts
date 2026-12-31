@@ -73,7 +73,9 @@ export const TEMPORADAS_ES: Temporada[] = [
       "hornella-gongora",
       "vania-vainilla",
       "pitita"
-    ]
+    ],
+    // Doble expulsión en el episodio 7: Pitita ganó el lip sync a las dos (#69)
+    "empate": [["pink-chadora", "pakita"]]
   },
   {
     "franchise": "es",
