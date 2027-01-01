@@ -24,6 +24,9 @@ export function validResume(s: RoomState, sig: unknown): boolean {
   return timingSafeEqual(Buffer.from(signState(s), "hex"), Buffer.from(sig, "hex"));
 }
 
+export const YA_REABIERTA = "sala ya reabierta";
+const REABRIENDO = new Set<string>();
+
 export interface JoinOpts { id: string; secret: string; name: string; joined?: number; create?: { season: string; ritmo: Ritmo; fmt?: Formato; ia?: boolean; custom?: RoomState["custom"]; content?: Content }; resume?: RoomState; sig?: string; code?: string }
 
 export class Sala extends Room {
@@ -36,6 +39,7 @@ export class Sala extends Room {
   who = new Map<string, string>();
   secrets = new Map<string, string>();
   hostGone = 0;
+  reservado = "";
   /** Sesiones cortadas sin querer (pestaña cerrada, wifi): se les guarda el sitio, pero no cuentan como presentes. */
   away = new Set<string>();
   /** Escala de tiempos (solo pruebas: MP_FAST=4 divide todos los relojes entre 4). */
@@ -44,7 +48,14 @@ export class Sala extends Room {
   async onCreate(o: JoinOpts) {
     if (o.resume && !validResume(o.resume, o.sig)) throw new Error("partida guardada no válida");
     let code = o.resume?.code && /^[A-Z]{5}$/.test(o.resume.code) ? o.resume.code : newCode();
-    for (let i = 0; i < 20 && (await matchMaker.query({ roomId: code })).length; i++) code = newCode();
+    if (o.resume && code === o.resume.code) {
+      // Dos jugadoras que pulsan «Continuar» a la vez piden reabrir la misma sala: solo la primera la reabre
+      // (se reserva el código antes de ningún await) y la otra recibe este aviso y se une a ella.
+      if (REABRIENDO.has(code) || (await matchMaker.query({ roomId: code })).length) throw new Error(YA_REABIERTA);
+      REABRIENDO.add(code);
+      this.reservado = code;
+    }
+    for (let i = 0; i < 20 && (await matchMaker.query({ roomId: code })).length && code !== this.reservado; i++) code = newCode();
     this.roomId = code;
     this.content = cleanContent(o.create?.content);
     this.onMessage("op", (c, op: Op) => this.apply(c, op));
@@ -59,6 +70,8 @@ export class Sala extends Room {
     this.onMessage("hello", (c) => this.sendState(c));
     this.clock.setInterval(() => this.beat(), 500);
   }
+
+  onDispose() { if (this.reservado) REABRIENDO.delete(this.reservado); }
 
   onAuth(_c: Client, o: JoinOpts) {
     if (!o || !okId(o.id) || typeof o.secret !== "string" || o.secret.length < 8) throw new Error("datos de jugadora no válidos");

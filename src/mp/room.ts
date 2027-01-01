@@ -307,7 +307,11 @@ export class Room {
     this.me = myOldId;
     sessionStorage.setItem("dftc-mp-id", myOldId);
     return serverUp(this.onWait).then((up) => {
-      if (up) return void this.serverJoin({ name: saved.players.find((p) => p.id === myOldId)?.name || "Reina", resume: saved, sig, create: { season: saved.season, ritmo: saved.ritmo, content: this.content() } }).catch((e) => this.fail(e));
+      if (up) return void this.serverJoin({ name: saved.players.find((p) => p.id === myOldId)?.name || "Reina", resume: saved, sig, create: { season: saved.season, ritmo: saved.ritmo, content: this.content() } }).catch(async (e) => {
+        // Otra jugadora acaba de reabrirla a la vez: se entra en su sala
+        if (/sala ya reabierta/i.test(String((e as Error)?.message))) { try { await this.serverJoin({ name: saved.players.find((p) => p.id === myOldId)?.name || "Reina" }, saved.code); return; } catch (e2) { return this.fail(e2); } }
+        this.fail(e);
+      });
       this.connect(saved.code);
       this.state = resumeRoom(saved, this.me, Date.now());
       this.onChange(this.state);
