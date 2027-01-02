@@ -582,6 +582,11 @@ body:has(.nx-dlg) .nx-ts-panel { visibility: hidden; }
 /* Tableta: «Nueva» y «Seguir» en la misma fila, siempre dentro de la tarjeta */
 .nx-mode .ms-ctas { flex-wrap: nowrap; }
 .nx-mode .ms-cta { white-space: nowrap; }
+/* Móvil vertical: la tarjeta no crece con los botones (min-width auto) y, si no caben en fila, se apilan */
+@media (max-width: 560px) {
+  .nx-mode { min-width: 0; }
+  .nx-mode .ms-ctas { flex-wrap: wrap; }
+}
 @media (max-width: 1100px) {
   .nx-mode .ms-long { display: none; }
   .nx-mode .ms-cta.alt { font-size: 14px; background: rgba(59, 13, 79, .55); }
