@@ -37,6 +37,7 @@
     "e2e:mp-nueva": "node tools/e2e-mp-nueva.mjs http://localhost:4173/",
     "e2e:grupos": "node tools/e2e-grupos.mjs http://localhost:4173/",
     "e2e:historia-nueva": "node tools/e2e-historia-nueva.mjs http://localhost:4173/",
+    "e2e:continuar-movil": "node tools/e2e-continuar-movil.mjs http://localhost:4173/",
     "e2e:jurado": "JURADO=1 node tools/e2e-historia.mjs http://localhost:4173/",
     "e2e:doble-clic": "node tools/e2e-doble-clic-franquicia.mjs http://localhost:4173/",
     "e2e:doble-clic-comprar": "node tools/e2e-doble-clic-comprar.mjs http://localhost:4173/",
